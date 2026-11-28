@@ -6,7 +6,6 @@ import type {
 import {
   sharedClientDefaults,
   type SharedPgClientAdaptor,
-  type SharedPgClientOptions,
 } from "./sharedClient.ts";
 
 type PromiseOrDirect<T> = T | PromiseLike<T>;
@@ -36,63 +35,13 @@ export function isPromiseLike<T>(
   return t != null && typeof (t as any).then === "function";
 }
 
-interface PoolCounters {
-  options: { max: number };
-  totalCount: number;
-  idleCount: number;
-  waitingCount: number;
-}
-
-function hasPoolCounters(pool: object): pool is PoolCounters {
-  const counters = pool as Partial<PoolCounters>;
-  return (
-    typeof counters.options?.max === "number" &&
-    typeof counters.totalCount === "number" &&
-    typeof counters.idleCount === "number" &&
-    typeof counters.waitingCount === "number"
-  );
-}
-
-/** Services can supply a budget explicitly or expose a pool with public counters. */
-function servicePoolOptions(
-  service: GraphileConfig.PgServiceConfiguration<any>,
-  watch: boolean,
-): SharedPgClientOptions {
-  const settings = service.adaptorSettings as
-    | { pool?: unknown; poolClient?: unknown }
-    | undefined;
-  const pool = settings?.pool;
-  const poolClient = settings?.poolClient;
-  const options = service.sharedClientOptions;
-  if (pool != null && typeof pool === "object" && hasPoolCounters(pool)) {
-    const reserved = Number(service.pgSubscriber != null) + Number(watch);
-    return {
-      pool,
-      poolSize: Math.max(1, pool.options.max - reserved),
-      canAcquireImmediately: () =>
-        pool.waitingCount === 0 &&
-        (pool.idleCount > 0 || pool.totalCount < pool.options.max),
-      isPoolWaiting: () => pool.waitingCount > 0,
-      ...options,
-    };
-  }
-  if (poolClient != null && typeof poolClient === "object") {
-    return { pool: poolClient, poolSize: 1, ...options };
-  }
-  return {
-    pool: pool != null && typeof pool === "object" ? pool : service,
-    ...options,
-  };
-}
-
-/** Keep request wrappers on the service's physical pool budget. */
+/** Carry the service's borrower options and adaptor helpers through request wrappers. */
 export function registerPgServiceWithPgClient(
   withPgClient: WithPgClient,
   service: GraphileConfig.PgServiceConfiguration<any>,
-  watch = false,
 ) {
   sharedClientDefaults.set(withPgClient, {
-    options: servicePoolOptions(service, watch),
+    options: service.sharedClientOptions,
     adaptor: service.adaptor,
   });
 }

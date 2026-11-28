@@ -1,6 +1,7 @@
 import { hookArgs } from "grafast";
 import { buildSchema, parse } from "grafast/graphql";
 import { resolvePreset } from "graphile-config";
+import type { PoolClient } from "pg";
 
 import * as adaptor from "../dist/adaptors/pg.js";
 import { makePgAdaptorWithPgClient } from "../dist/adaptors/pg.js";
@@ -9,6 +10,7 @@ import {
   makeWithSharedPgClient,
   PgContextPlugin,
   PgExecutor,
+  withSharedPgClient,
 } from "../dist/index.js";
 import { useTestPool } from "./sharedHelpers.ts";
 
@@ -31,7 +33,6 @@ test.each([false, true])(
     const context = {
       withPgClient: makePgAdaptorWithPgClient(pool),
       pgSettings: settings ? { application_name: "shared-client-test" } : null,
-      sharedClientOptions: { pool, poolSize: 1 },
     };
     const inputs = [{ context, queryValues: [] }];
     await makeWithSharedPgClient(context)(async (client) => {
@@ -115,6 +116,39 @@ test("a transaction failure wakes an idle borrower and frees the shared slot", a
   await shared((client) => client.query({ text: "select 1" }));
 });
 
+test("physical pool pressure can reclaim a checkout below the shared quota", async () => {
+  const pool = getPool();
+  const context = {
+    pgSettings: null,
+    withPgClient: makePgAdaptorWithPgClient(pool),
+    sharedClientOptions: { idleReservationMs: 0 },
+  };
+  const ready = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const holder = withSharedPgClient(context, () => {
+    ready.resolve();
+    return release.promise;
+  });
+  await ready.promise;
+  const occupied: PoolClient[] = [];
+  try {
+    for (let i = 1, l = pool.options.max!; i < l; i++) {
+      occupied.push(await pool.connect());
+    }
+    const reclaimed = expect(holder).rejects.toThrow("reservation reclaimed");
+    await withSharedPgClient({ ...context }, (client) =>
+      client.query({ text: "select 1" }),
+    );
+    await reclaimed;
+  } finally {
+    release.resolve();
+    for (const client of occupied) {
+      client.release();
+    }
+    await Promise.allSettled([holder]);
+  }
+});
+
 describe("executor routing", () => {
   const getPool = useTestPool();
   test.each([
@@ -156,7 +190,6 @@ describe("executor routing", () => {
       const context = {
         pgSettings: null,
         withPgClient,
-        sharedClientOptions: { pool, poolSize: 5 },
       };
       const affinities = Array.from({ length: groupCount }, () => Symbol());
       const timer = setTimeout(
@@ -253,3 +286,56 @@ test.each(["standalone", "configured service", "manual service"])(
     }
   },
 );
+
+describe.each([undefined, 40])("pg sharedClientPercentage %s", (percentage) => {
+  const getPool = useTestPool();
+  test("two wrappers share a quota and leave room for a listener and dedicated work", async () => {
+    const pool = getPool();
+    const service = adaptor.makePgService({
+      pool,
+      sharedClientPercentage: percentage,
+    });
+    const first = adaptor.createWithPgClient(service.adaptorSettings);
+    const second = makePgAdaptorWithPgClient(pool);
+    const limit = Math.floor(
+      ((pool.options.max! - 1) * (percentage ?? 80)) / 100,
+    );
+    const release = Promise.withResolvers<void>();
+    const onFull = jest.fn();
+    const connect = jest.spyOn(pool, "connect");
+    const holders = Array.from({ length: limit }, (_, i) =>
+      (i % 2 === 0 ? first : second)(null, () => release.promise, {
+        purpose: "shared",
+        onFull,
+      }),
+    );
+    const controller = new AbortController();
+    const callback = jest.fn();
+    const excess = second(null, callback, {
+      purpose: "shared",
+      signal: controller.signal,
+    });
+    try {
+      expect(onFull).toHaveBeenCalled();
+      expect(connect).toHaveBeenCalledTimes(limit);
+      // Neither omitted purpose nor an explicitly dedicated checkout uses the quota.
+      await first(null, (client) => client.query({ text: "select 1" }));
+      await second(null, (client) => client.query({ text: "select 2" }), {
+        purpose: "dedicated",
+      });
+      controller.abort();
+      await expect(excess).rejects.toThrow();
+      expect(callback).not.toHaveBeenCalled();
+      expect(connect).toHaveBeenCalledTimes(limit + 2);
+    } finally {
+      connect.mockRestore();
+      controller.abort();
+      release.resolve();
+      await Promise.allSettled([excess, ...holders]);
+      await service.release?.();
+    }
+    await second(null, (client) => client.query({ text: "select 3" }), {
+      purpose: "shared",
+    });
+  });
+});

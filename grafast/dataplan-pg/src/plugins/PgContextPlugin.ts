@@ -79,12 +79,7 @@ export const PgContextPlugin: GraphileConfig.Plugin = {
             }
             const withPgClient: WithPgClient = (...args) =>
               withPgClientFromPgService(pgService, ...args);
-            registerPgServiceWithPgClient(
-              withPgClient,
-              pgService,
-              (config as { grafserv?: { watch?: boolean } }).grafserv?.watch ===
-                true,
-            );
+            registerPgServiceWithPgClient(withPgClient, pgService);
             contextValue[withPgClientKey] = withPgClient;
           }
         }

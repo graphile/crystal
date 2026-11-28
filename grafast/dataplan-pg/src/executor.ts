@@ -20,10 +20,10 @@ import type { SQLRawValue } from "pg-sql2";
 
 import { formatSQLForDebugging } from "./formatSQLForDebugging.ts";
 import {
-  makeWithSharedPgClient,
   type SharedPgClient,
   type SharedPgClientAdaptor,
   type SharedPgClientOptions,
+  withSharedPgClient,
 } from "./sharedClient.ts";
 
 const DEFAULT_MAX_CLIENT_QUEUES = 3;
@@ -134,6 +134,11 @@ export interface PgClient {
 }
 
 export interface WithPgClientOptions {
+  /** Omit for an ordinary, dedicated checkout. */
+  purpose?: "listen" | "shared" | "dedicated";
+  /** Called on a held shared checkout when its adaptor needs a slot.
+   * Return true if the callback has started releasing this checkout. */
+  onFull?: () => boolean | void;
   /** Cancels client acquisition until the callback starts. */
   signal?: AbortSignal;
 }
@@ -401,15 +406,18 @@ ${duration}
     // PERF: we could probably make this more efficient by grouping the
     // deferreds further, DataLoader-style, and running one SQL query for
     // everything.
-    return await context.withPgClient(context.pgSettings, (client) =>
-      this._executeWithClient<TData>(
-        client,
-        text,
-        values,
-        name,
-        publish,
-        false,
-      ),
+    return await context.withPgClient(
+      context.pgSettings,
+      (client) =>
+        this._executeWithClient<TData>(
+          client,
+          text,
+          values,
+          name,
+          publish,
+          false,
+        ),
+      { purpose: "dedicated" },
     );
   }
 
@@ -421,7 +429,8 @@ ${duration}
     publish: PublishFunction | undefined,
     affinity: symbol | undefined,
   ): Promise<PgClientResult<TData>> {
-    return makeWithSharedPgClient(context)(
+    return withSharedPgClient(
+      context,
       (client) =>
         this._executeWithClient<TData>(
           client,
@@ -799,7 +808,8 @@ ${duration}
           }
         };
 
-        makeWithSharedPgClient(context)(
+        withSharedPgClient(
+          context,
           (client) => {
             resolveExecute((text, values) =>
               this._executeWithClient(
@@ -988,6 +998,7 @@ ${duration}
       useTransaction === false
         ? callback
         : (client) => client.withTransaction(callback),
+      { purpose: "dedicated" },
     );
   }
 }

@@ -64,22 +64,30 @@ for the duration of the callback.
 
 The optional `options.signal` can cancel acquisition until the callback starts.
 Wrappers should pass the options object through to the underlying provider.
+The optional `purpose` identifies a shared checkout (`"shared"`), an ordinary
+checkout (`"dedicated"` or omitted), or a connection reserved for listening
+for notifications (`"listen"`). Each adaptor sets its own capacity policy.
+
+When a shared checkout is waiting for capacity, the adaptor can call
+`options.onFull?.()` on the shared checkouts **already held** against that
+limit. The callback returns `true` when it starts releasing an idle checkout.
+The adaptor can then stop asking other holders and retry if demand persists.
 
 ## Shared clients
 
-Import `makeWithSharedPgClient` from `@dataplan/pg` and pass the executor
-context containing `withPgClient` and `pgSettings`. This works with any
-PostgreSQL adaptor. Each call to the returned function receives a shared
-client with its own tracked `query` method.
+Pass the executor context containing `withPgClient` and `pgSettings` to
+`withSharedPgClient`. This works with any PostgreSQL adaptor. Each borrower
+receives a shared client with its own tracked `query` method.
 
 ```ts
-import { makeWithSharedPgClient } from "@dataplan/pg";
+import { withSharedPgClient } from "@dataplan/pg";
 
-const withSharedPgClient = makeWithSharedPgClient(executorContext);
-const result = await withSharedPgClient((client) =>
+const result = await withSharedPgClient(executorContext, (client) =>
   client.query({ text: "select current_user" }),
 );
 ```
+
+Use `makeWithSharedPgClient(executorContext)` to bind the same API to a context.
 
 Reusing the same executor context allows regular reads and `@stream` cursors
 to share a checkout. A new executor context has a separate queue, even when its

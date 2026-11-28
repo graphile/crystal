@@ -53,21 +53,19 @@ features. Typical deployments use 10–100 connections. Smaller pools risk
 deadlocks and acquisition timeouts. With a single connection, disable
 subscriptions, streaming and watch mode.
 
-The PostgreSQL service option `sharedClientOptions.sharedClientPercentage`
-defaults to 80. This percentage applies after reserving one connection each
-for subscriptions and watch mode when enabled, rounding down with a minimum of
-one shared connection.
-A shared borrower keeps its idle reservation for `idleReservationMs` (default
-5,000 ms). It can continue using the connection after that interval until
-another borrower needs the capacity. `acquisitionTimeoutMs` controls how long
-a borrower waits for a shared client and also defaults to 5,000 ms. Set these
-options on the service's `sharedClientOptions` object.
+The `pg` adaptor's `makePgService({ sharedClientPercentage })` option defaults
+to 80. The adaptor reserves one connection per configured `PgSubscriber`.
+Watch mode and GraphQL subscriptions use the same subscriber for a service.
+Of the remaining connections, the configured percentage can serve shared
+checkouts, rounded down with a minimum of one. Services using the same pool
+share this limit. If they specify different percentages, the lowest applies.
+Dedicated checkouts can use any available connection.
 
-Services that expose a pool with capacity counters use its physical limit.
-Custom executor contexts can supply `sharedClientOptions.pool` (the stable
-pool identity) and `poolSize` (the capacity available to the application).
-Use the same pool identity for wrappers sharing a physical pool. When capacity
-is unknown the default shared checkout limit is three per provider or service.
+A borrower's `idleReservationMs` defaults to 5,000 ms. After that interval it
+keeps its checkout until another shared checkout needs the capacity. While a
+request is waiting, the adaptor checks for expired reservations every 100 ms.
+`acquisitionTimeoutMs` controls how long a borrower waits and also defaults to
+5,000 ms. Set these two options on the service's `sharedClientOptions` object.
 
 Within that pool-wide budget, each executor context can use up to three shared
 connections for concurrent reads. Set `gather.pgExecutorMaxClientQueues` to

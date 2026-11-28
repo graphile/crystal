@@ -33,6 +33,7 @@ import type {
 } from "../executor.ts";
 import type { MakePgServiceOptions } from "../interfaces.ts";
 import type { PgAdaptor } from "../pgServices.ts";
+import { getPgClientSlots } from "./pgClientSlots.ts";
 
 declare global {
   namespace Grafast {
@@ -357,8 +358,9 @@ async function makeNodePostgresWithPgClient_inner<T>(
 export function makePgAdaptorWithPgClient(
   pool: Pool,
   release: () => PromiseOrDirect<void> = () => {},
+  settings?: Pick<PgAdaptorSettings, "sharedClientPercentage">,
 ): WithPgClient<NodePostgresPgClient> {
-  const withPgClient: WithPgClient<NodePostgresPgClient> = async (
+  const checkout: WithPgClient<NodePostgresPgClient> = async (
     pgSettings,
     callback,
     options,
@@ -392,6 +394,13 @@ export function makePgAdaptorWithPgClient(
     }
   };
 
+  const slots = getPgClientSlots(pool, settings?.sharedClientPercentage);
+  const withPgClient: WithPgClient<NodePostgresPgClient> = (
+    pgSettings,
+    callback,
+    options,
+  ) => slots.withSlot(options, () => checkout(pgSettings, callback, options));
+
   let released = false;
   const releaseOnce = () => {
     if (released) {
@@ -422,7 +431,7 @@ export function makeWithPgClientViaPgClientAlreadyInTransaction(
     );
   }
   const release = () => {};
-  const withPgClient: WithPgClient<NodePostgresPgClient> = async (
+  const checkout: WithPgClient<NodePostgresPgClient> = async (
     pgSettings,
     callback,
     options,
@@ -437,6 +446,13 @@ export function makeWithPgClientViaPgClientAlreadyInTransaction(
       options,
     );
   };
+
+  const slots = getPgClientSlots(pgClient);
+  const withPgClient: WithPgClient<NodePostgresPgClient> = (
+    pgSettings,
+    callback,
+    options,
+  ) => slots.withSlot(options, () => checkout(pgSettings, callback, options));
 
   let released = false;
   const releaseOnce = () => {
@@ -464,6 +480,8 @@ export interface PgAdaptorSettings extends CommonPgAdaptorAndServiceSettings {
 }
 
 interface CommonPgAdaptorAndServiceSettings {
+  /** Maximum percentage of non-listener connections available for shared checkouts. */
+  sharedClientPercentage?: number;
   pool?: Pool;
   poolConfig?: Omit<PoolConfig, "connectionString">;
   connectionString?: string;
@@ -482,7 +500,11 @@ export function createWithPgClient(
 ): WithPgClient<NodePostgresPgClient> {
   if (variant === "SUPERUSER") {
     if (options.superuserPool) {
-      return makePgAdaptorWithPgClient(options.superuserPool);
+      return makePgAdaptorWithPgClient(
+        options.superuserPool,
+        undefined,
+        options,
+      );
     } else if (options.superuserPoolClient) {
       return makeWithPgClientViaPgClientAlreadyInTransaction(
         options.superuserPoolClient,
@@ -494,12 +516,12 @@ export function createWithPgClient(
         connectionString: options.superuserConnectionString,
       });
       const release = () => pool.end();
-      return makePgAdaptorWithPgClient(pool, release);
+      return makePgAdaptorWithPgClient(pool, release, options);
     }
     // Otherwise, fall through to default handling
   }
   if (options.pool != null) {
-    return makePgAdaptorWithPgClient(options.pool);
+    return makePgAdaptorWithPgClient(options.pool, undefined, options);
   } else if (options.poolClient) {
     return makeWithPgClientViaPgClientAlreadyInTransaction(
       options.poolClient,
@@ -511,7 +533,7 @@ export function createWithPgClient(
       connectionString: options.connectionString,
     });
     const release = () => pool.end();
-    return makePgAdaptorWithPgClient(pool, release);
+    return makePgAdaptorWithPgClient(pool, release, options);
   }
 }
 
@@ -541,9 +563,11 @@ export class PgSubscriber<
   private eventEmitter = new EventEmitter();
   private alive = true;
   private pool: Pool;
+  private readonly releaseListenerSlot: () => void;
 
   constructor(pool: Pool) {
     this.pool = pool;
+    this.releaseListenerSlot = getPgClientSlots(pool).reserveListener();
   }
 
   private recordNotification = (notification: Notification): void => {
@@ -784,6 +808,7 @@ export class PgSubscriber<
   public release(): void {
     if (this.alive) {
       this.alive = false;
+      this.releaseListenerSlot();
       for (const topic of Object.keys(this.topics)) {
         for (const asyncIterableIterator of this.topics[topic]!) {
           if (asyncIterableIterator.return) {
@@ -918,6 +943,7 @@ export function makePgService(
       adaptorSettings: {
         pool,
         superuserPool,
+        sharedClientPercentage: options.sharedClientPercentage,
       },
       async release() {
         // Release in reverse order

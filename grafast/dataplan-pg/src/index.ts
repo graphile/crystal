@@ -133,7 +133,7 @@ import {
   withSuperuserPgClientFromPgService,
 } from "./pgServices.ts";
 import { PgContextPlugin } from "./plugins/PgContextPlugin.ts";
-import { makeWithSharedPgClient } from "./sharedClient.ts";
+import { makeWithSharedPgClient, withSharedPgClient } from "./sharedClient.ts";
 import {
   pgClassExpression,
   PgClassExpressionStep,
@@ -401,6 +401,7 @@ export {
   withPgClient,
   withPgClientFromPgService,
   withPgClientTransaction,
+  withSharedPgClient,
   withSuperuserPgClientFromPgService,
 };
 
@@ -418,6 +419,7 @@ exportAsMany("@dataplan/pg", {
   makeRegistryBuilder,
   makeRegistry,
   makeWithSharedPgClient,
+  withSharedPgClient,
   pgResourceOptions,
   TYPES,
   LIST_TYPES,
@@ -489,7 +491,7 @@ declare global {
       adaptor: PgAdaptor<TAdaptor>;
       adaptorSettings?: GraphileConfig.PgAdaptors[TAdaptor]["adaptorSettings"];
 
-      /** Pool-wide shared checkout policy for this service. */
+      /** Shared borrower reservation and acquisition timeouts. */
       sharedClientOptions?: import("./sharedClient.ts").SharedPgClientOptions;
 
       /** The key on 'context' where the withPgClient function will be sourced */

@@ -23,13 +23,6 @@ export type SharedPgClient<TAdaptor = unknown> = QueryClient &
     : unknown);
 
 export interface SharedPgClientOptions {
-  /** Stable identity shared by all services or wrappers using this pool. */
-  pool?: object;
-  /** Connections available to shared and dedicated checkouts. */
-  poolSize?: number;
-  sharedClientPercentage?: number;
-  isPoolWaiting?: () => boolean;
-  canAcquireImmediately?: () => boolean;
   idleReservationMs?: number;
   acquisitionTimeoutMs?: number;
 }
@@ -129,29 +122,6 @@ interface Transaction {
   reservations: number;
   queries: Set<Promise<unknown>>;
 }
-interface PoolState {
-  limit: number;
-  active: Set<Checkout>;
-  waiters: Set<() => void>;
-}
-const pools = new WeakMap<object, PoolState>();
-
-function reclaim(pool: PoolState) {
-  const now = performance.now();
-  for (const checkout of pool.active) {
-    if (
-      !checkout.closed &&
-      checkout.borrowers.size > 0 &&
-      checkout.isIdle(now)
-    ) {
-      checkout.fail(
-        new Error("Shared PostgreSQL client reservation reclaimed"),
-      );
-      return;
-    }
-  }
-}
-
 function startTransaction(checkout: Checkout, base: PgClient): Transaction {
   const tx: Transaction = {
     ready: Promise.withResolvers(),
@@ -218,7 +188,7 @@ async function submitQuery<TData>(
 export const sharedClientDefaults = new WeakMap<
   object,
   {
-    options: SharedPgClientOptions;
+    options?: SharedPgClientOptions;
     adaptor?: SharedPgClientAdaptor;
   }
 >();
@@ -247,16 +217,9 @@ export function makeWithSharedPgClient(
       : { ...service?.options, ...context.sharedClientOptions };
   const adaptor: SharedPgClientAdaptor | undefined =
     context.adaptor ?? service?.adaptor;
-  const {
-    pool = service?.options.pool ?? context.withPgClient,
-    poolSize,
-    sharedClientPercentage = 80,
-    idleReservationMs = 5000,
-    acquisitionTimeoutMs = 5000,
-  } = options ?? {};
+  const { idleReservationMs = 5000, acquisitionTimeoutMs = 5000 } =
+    options ?? {};
   if (
-    (poolSize !== undefined && (!Number.isInteger(poolSize) || poolSize < 1)) ||
-    !(sharedClientPercentage > 0 && sharedClientPercentage <= 100) ||
     !Number.isFinite(idleReservationMs) ||
     idleReservationMs < 0 ||
     !Number.isFinite(acquisitionTimeoutMs) ||
@@ -264,36 +227,18 @@ export function makeWithSharedPgClient(
   ) {
     throw new Error("Invalid shared PostgreSQL client limits");
   }
-  const maxClients =
-    poolSize === undefined
-      ? 3
-      : Math.max(1, Math.floor((poolSize * sharedClientPercentage) / 100));
-  let poolState = pools.get(pool);
-  if (poolState === undefined) {
-    poolState = { limit: maxClients, active: new Set(), waiters: new Set() };
-    pools.set(pool, poolState);
-  } else {
-    poolState.limit = Math.min(poolState.limit, maxClients);
-  }
-  const budget = poolState;
   const checkouts = new Set<Checkout>();
   const pending = new Set<Pending>();
   let scheduled: Promise<void> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function open(speculative: boolean): Checkout {
+  function open(): Checkout {
     const checkout = new Checkout();
     const { signal } = checkout.controller;
     checkouts.add(checkout);
-    budget.active.add(checkout);
     checkout.finished = Promise.resolve()
       .then(() => {
         signal.throwIfAborted();
-        // Another checkout in this burst may have just taken the last connection.
-        if (speculative && options?.canAcquireImmediately?.() === false) {
-          checkout.closed = true;
-          return;
-        }
         return context.withPgClient(
           context.pgSettings,
           async (client) => {
@@ -311,7 +256,22 @@ export function makeWithSharedPgClient(
               throw checkout.failure.error;
             }
           },
-          { signal },
+          {
+            signal,
+            purpose: "shared",
+            onFull() {
+              if (
+                checkout.closed ||
+                checkout.borrowers.size === 0 ||
+                !checkout.isIdle(performance.now())
+              )
+                return false;
+              checkout.fail(
+                new Error("Shared PostgreSQL client reservation reclaimed"),
+              );
+              return true;
+            },
+          },
         );
       })
       .catch((error) => {
@@ -330,10 +290,7 @@ export function makeWithSharedPgClient(
       })
       .finally(() => {
         checkouts.delete(checkout);
-        budget.active.delete(checkout);
-        for (const wake of budget.waiters) {
-          wake();
-        }
+        if (pending.size > 0) dispatch();
       });
     checkout.finished.catch(() => {});
     return checkout;
@@ -349,10 +306,10 @@ export function makeWithSharedPgClient(
     pending.add(request);
     scheduled ??= Promise.resolve().then(() => {
       scheduled = undefined;
-      dispatch(true);
+      dispatch();
     });
   }
-  function dispatch(checkPressure = false) {
+  function dispatch() {
     // All requests in this context have the same acquisition timeout.
     const now = performance.now();
     for (const request of pending) {
@@ -388,7 +345,6 @@ export function makeWithSharedPgClient(
 
     // Keep an acquisition only if at least one remaining waiter can use it.
     const unused = new Set(openings);
-    let underPressure = false;
     for (const request of pending) {
       const matches = (checkout: Checkout) =>
         matchesQueryAffinity(checkout, request.hints);
@@ -406,28 +362,17 @@ export function makeWithSharedPgClient(
         continue;
       }
       let opening = openings.find(matches) ?? unused.values().next().value;
-      if (opening === undefined && live < request.limit) {
-        if (
-          budget.active.size >= budget.limit ||
-          (live > 0 && options?.canAcquireImmediately?.() === false)
-        ) {
-          underPressure = true;
-        } else if (request.acquisitionError === null) {
-          opening = open(live > 0);
-          openings.push(opening);
-        }
+      if (
+        opening === undefined &&
+        live < request.limit &&
+        request.acquisitionError === null
+      ) {
+        opening = open();
+        openings.push(opening);
       }
       if (opening !== undefined) {
         unused.delete(opening);
         recordQueryAffinity(opening, request.hints);
-        // Without driver counters, an acquisition still waiting on the next
-        // pressure check is our signal that the pool may be full.
-        if (
-          checkPressure &&
-          (options?.isPoolWaiting?.() ?? request.opening === opening)
-        ) {
-          underPressure = true;
-        }
       }
       request.opening = opening ?? null;
     }
@@ -438,21 +383,16 @@ export function makeWithSharedPgClient(
     }
     const first = pending.values().next().value;
     if (first === undefined) {
-      budget.waiters.delete(dispatch);
       clearTimeout(timer);
       timer = undefined;
     } else {
-      budget.waiters.add(dispatch);
       timer ??= setTimeout(
         () => {
           timer = undefined;
-          dispatch(true);
+          dispatch();
         },
-        Math.min(100, first.deadline - performance.now()),
+        Math.min(first.deadline - performance.now(), 2_147_483_647),
       );
-      if (checkPressure && underPressure) {
-        reclaim(budget);
-      }
     }
   }
 
@@ -557,4 +497,27 @@ export function makeWithSharedPgClient(
   };
   byContext.set(context, withSharedPgClient);
   return withSharedPgClient;
+}
+
+/** Borrow a shared client for the duration of the callback. */
+export function withSharedPgClient<
+  T,
+  TAdaptor extends object,
+  TPgClient extends PgClient,
+>(
+  context: PgExecutorContext<any, TPgClient, TAdaptor> & { adaptor: TAdaptor },
+  callback: (client: SharedPgClient<TAdaptor>) => Promise<T> | T,
+  options?: Parameters<WithSharedPgClient>[1],
+): Promise<T>;
+export function withSharedPgClient<T>(
+  context: PgExecutorContext<any, PgClient, object>,
+  callback: (client: SharedPgClient) => Promise<T> | T,
+  options?: Parameters<WithSharedPgClient>[1],
+): Promise<T>;
+export function withSharedPgClient<T>(
+  context: PgExecutorContext<any, PgClient, object>,
+  callback: (client: SharedPgClient) => Promise<T> | T,
+  options?: Parameters<WithSharedPgClient>[1],
+): Promise<T> {
+  return makeWithSharedPgClient(context)(callback, options);
 }
