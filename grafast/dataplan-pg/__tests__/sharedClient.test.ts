@@ -21,7 +21,6 @@ test("idle reservations expire only under pressure from another wrapper on the s
     const borrowed = Promise.withResolvers<SharedPgClient>();
     const result = first(
       { pgSettings: null, withPgClient: checkout },
-      {},
       async (client) => {
         borrowed.resolve(client);
         await new Promise<void>(() => {});
@@ -33,7 +32,6 @@ test("idle reservations expire only under pressure from another wrapper on the s
     const rejected = expect(result).rejects.toThrow("reservation reclaimed");
     const next = second(
       { pgSettings: null, withPgClient: otherCheckout },
-      {},
       async () => 2,
     );
     expect(otherCheckout).not.toHaveBeenCalled();
@@ -72,7 +70,7 @@ test("late physical checkout is released after the acquisition deadline", async 
     const callback = jest.fn();
     const context = { pgSettings: null, withPgClient: checkout };
     const request = () =>
-      expect(shared(context, {}, callback)).rejects.toThrow(
+      expect(shared(context, callback)).rejects.toThrow(
         "acquisition timed out",
       );
     const first = request();
@@ -113,16 +111,22 @@ test("a pending query protects its checkout from reclamation", async () => {
       maxClients: 1,
       idleReservationMs: 10,
     });
-    const first = shared({ pgSettings: null, withPgClient }, {}, (client) =>
+    const context = { pgSettings: null, withPgClient };
+    const options = { signature: "select 1" };
+    const read = jest.fn((client: SharedPgClient) =>
       client.query({ text: "select 1" }),
     );
+    const first = shared(context, read, options);
     await started.promise;
-    const second = shared({ pgSettings: null, withPgClient }, {}, () => 42);
+    // The new context needs its own checkout even with identical settings and SQL.
+    const second = shared({ ...context }, read, options);
     await jest.advanceTimersByTimeAsync(1000);
+    expect(read).toHaveBeenCalledTimes(1);
     expect(withPgClient).toHaveBeenCalledTimes(1);
     finishQuery.resolve();
     await first;
-    expect(await second).toBe(42);
+    await second;
+    expect(withPgClient).toHaveBeenCalledTimes(2);
   } finally {
     jest.useRealTimers();
   }
@@ -145,9 +149,10 @@ test("a checkout pulls matching reads past an older unrelated waiter", async () 
   const context = { withPgClient, pgSettings: null };
   const affinity = Symbol();
   const run = (signature: string, hint?: symbol) =>
-    shared(context, { affinity: hint, signature }, (client) =>
-      client.query({ text: signature }),
-    );
+    shared(context, (client) => client.query({ text: signature }), {
+      affinity: hint,
+      signature,
+    });
   const running = run("first", affinity);
   await jest.advanceTimersByTimeAsync(0);
   const unrelated = run("unrelated");
@@ -213,14 +218,10 @@ test.each([
   });
   const context = { withPgClient, pgSettings: { role: "reader" } };
   const run = (text: string) =>
-    shared(
-      context,
-      {
-        signature: text,
-        maxClientQueues: scenario === "context limit" ? 2 : 3,
-      },
-      (client) => client.query({ text }),
-    );
+    shared(context, (client) => client.query({ text }), {
+      signature: text,
+      maxClientQueues: scenario === "context limit" ? 2 : 3,
+    });
   const a = run("A");
   await running[0].promise;
   const b = run("B");

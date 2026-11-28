@@ -66,7 +66,7 @@ function queuedWPC(withPgClient: WithPgClient): WithPgClient {
     });
     return result;
   };
-  queued.withSharedPgClient = withPgClient.withSharedPgClient;
+  queued.shared = withPgClient.shared;
   return queued;
 }
 
@@ -238,8 +238,7 @@ export async function withTestWithPgClient<T>(
 
           return result;
         };
-        withPgClientWithSavepoints.withSharedPgClient =
-          withPgClient.withSharedPgClient;
+        withPgClientWithSavepoints.shared = withPgClient.shared;
         return await callback(queuedWPC(withPgClientWithSavepoints));
       } finally {
         await new Promise((resolve) => setTimeout(resolve, 0));

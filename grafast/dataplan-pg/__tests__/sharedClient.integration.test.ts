@@ -35,7 +35,7 @@ test.each([false, true])(
       withSharedPgClient,
     };
     const inputs = [{ context, queryValues: [] }];
-    await withSharedPgClient(context, {}, async (client) => {
+    await withSharedPgClient(context, async (client) => {
       expect(Object.keys(client)).toEqual(["query"]);
       const { rows: before } = await client.query<{ id: string }>({
         text: "select txid_current() as id",
@@ -119,19 +119,23 @@ test("a transaction failure wakes an idle borrower and frees the shared slot", a
     withPgClient: makePgAdaptorWithPgClient(pool),
   };
   const ready = Promise.withResolvers<void>();
-  const holder = shared(context, { needsTransaction: true }, async () => {
-    ready.resolve();
-    await new Promise<void>(() => {});
-  });
+  const holder = shared(
+    context,
+    async () => {
+      ready.resolve();
+      await new Promise<void>(() => {});
+    },
+    { needsTransaction: true },
+  );
   await ready.promise;
-  const read = shared(context, {}, (client) =>
+  const read = shared(context, (client) =>
     client.query({ text: "select 1 / 0" }),
   );
   await Promise.all([
     expect(read).rejects.toThrow("division by zero"),
     expect(holder).rejects.toThrow("division by zero"),
   ]);
-  await shared(context, {}, (client) => client.query({ text: "select 1" }));
+  await shared(context, (client) => client.query({ text: "select 1" }));
 });
 
 describe("executor routing", () => {

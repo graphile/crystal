@@ -438,7 +438,7 @@ export function makePgAdaptorWithPgClient(
 
   // Only register standalone defaults if the service hasn't supplied its own facility.
   let shared: ReturnType<typeof makeWithSharedPgClient> | undefined;
-  withPgClient.withSharedPgClient = (...args) =>
+  withPgClient.shared = (...args) =>
     (shared ??= makePoolWithSharedPgClient(pool))(...args);
   withPgClient.release = releaseOnce;
   return withPgClient;
@@ -486,7 +486,7 @@ export function makeWithPgClientViaPgClientAlreadyInTransaction(
     }
   };
 
-  withPgClient.withSharedPgClient = makeWithSharedPgClient({
+  withPgClient.shared = makeWithSharedPgClient({
     pool: pgClient,
     maxClients: 1,
   });

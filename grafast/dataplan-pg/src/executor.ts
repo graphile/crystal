@@ -150,7 +150,7 @@ export interface WithPgClient<
   ): Promise<T>;
 
   /** Pool-backed providers can supply sharing to existing executor contexts. */
-  withSharedPgClient?: WithSharedPgClient;
+  shared?: WithSharedPgClient;
   release?(): PromiseOrDirect<void>;
 }
 
@@ -168,7 +168,7 @@ export type PgExecutorContext<
 };
 
 function getWithSharedPgClient(context: PgExecutorContext) {
-  return context.withSharedPgClient ?? context.withPgClient.withSharedPgClient;
+  return context.withSharedPgClient ?? context.withPgClient.shared;
 }
 
 /** @deprecated Please use `Step<PgExecutorContext<TSettings>>` instead */
@@ -530,12 +530,6 @@ ${duration}
     if (withSharedPgClient) {
       return withSharedPgClient(
         context,
-        {
-          maxClientQueues: this.maxClientQueues,
-          name,
-          affinity,
-          signature: getSignature(text),
-        },
         (client) =>
           this._executeWithClient<TData>(
             client,
@@ -545,6 +539,12 @@ ${duration}
             publish,
             false,
           ),
+        {
+          maxClientQueues: this.maxClientQueues,
+          name,
+          affinity,
+          signature: getSignature(text),
+        },
       );
     }
     // Custom providers without sharing still use the original executor queue.
@@ -1051,13 +1051,6 @@ ${duration}
 
         withSharedPgClient(
           context,
-          {
-            needsTransaction: true,
-            maxClientQueues: this.maxClientQueues,
-            name: common.name,
-            affinity: common.affinity,
-            signature: getSignature(common.text),
-          },
           (client) => {
             resolveExecute((text, values) =>
               this._executeWithClient(
@@ -1070,6 +1063,13 @@ ${duration}
               ),
             );
             return tx;
+          },
+          {
+            needsTransaction: true,
+            maxClientQueues: this.maxClientQueues,
+            name: common.name,
+            affinity: common.affinity,
+            signature: getSignature(common.text),
           },
         ).then(null, handleFetchError);
         const execute = await executePromise;

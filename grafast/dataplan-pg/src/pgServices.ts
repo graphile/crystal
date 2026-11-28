@@ -13,7 +13,7 @@ export interface PgAdaptor<
   TAdaptor extends
     keyof GraphileConfig.PgAdaptors = keyof GraphileConfig.PgAdaptors,
 > {
-  /** Every provider created by this adaptor exposes withSharedPgClient. */
+  /** Every provider created by this adaptor exposes withPgClient.shared. */
   providesSharedPgClient?: boolean;
   createWithPgClient: (
     adaptorSettings: GraphileConfig.PgAdaptors[TAdaptor]["adaptorSettings"],
@@ -85,7 +85,7 @@ export function getWithPgClientFromPgService<
       const originalWithPgClient = await factory(config.adaptorSettings);
       const withPgClient = ((...args) =>
         originalWithPgClient.apply(null, args)) as WithPgClient;
-      withPgClient.withSharedPgClient = originalWithPgClient.withSharedPgClient;
+      withPgClient.shared = originalWithPgClient.shared;
       const cachedValue: PgClientBySourceCacheValue = {
         withPgClient,
         retainers: 1,
@@ -152,11 +152,11 @@ export function withPgClientFromPgService<T>(
 export function withSharedPgClientFromPgService<T>(
   config: GraphileConfig.PgServiceConfiguration,
   context: PgExecutorContext,
-  options: Parameters<WithSharedPgClient>[1],
   callback: (client: SharedPgClient) => T | Promise<T>,
+  options?: Parameters<WithSharedPgClient>[2],
 ): Promise<T> {
   return withProviderFromPgService(config, (provider) =>
-    provider.withSharedPgClient!(context, options, callback),
+    provider.shared!(context, callback, options),
   );
 }
 

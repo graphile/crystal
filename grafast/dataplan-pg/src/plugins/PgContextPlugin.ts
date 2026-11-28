@@ -97,16 +97,16 @@ export const PgContextPlugin: GraphileConfig.Plugin = {
                 shared = pgService.sharedClientFactory(watch);
                 cache.set(pgService, shared);
               }
-              withPgClient.withSharedPgClient = shared;
+              withPgClient.shared = shared;
             } else if (pgService.adaptor.providesSharedPgClient) {
-              withPgClient.withSharedPgClient = (...args) =>
+              withPgClient.shared = (...args) =>
                 withSharedPgClientFromPgService(pgService, ...args);
             }
-            if (key != null && withPgClient.withSharedPgClient) {
+            if (key != null && withPgClient.shared) {
               if (key in contextValue) {
                 throw new Error("Duplicate PostgreSQL context key " + key);
               }
-              contextValue[key] = withPgClient.withSharedPgClient;
+              contextValue[key] = withPgClient.shared;
             }
             contextValue[withPgClientKey] = withPgClient;
           }

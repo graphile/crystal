@@ -13,12 +13,13 @@ interface RoutingHints {
 }
 
 export type WithSharedPgClient = <T>(
+  /** Its identity determines which borrowers can share a checkout. */
   context: PgExecutorContext,
-  options: RoutingHints & {
+  callback: (client: SharedPgClient) => Promise<T> | T,
+  options?: RoutingHints & {
     needsTransaction?: boolean;
     maxClientQueues?: number;
   },
-  callback: (client: SharedPgClient) => Promise<T> | T,
 ) => Promise<T>;
 
 interface Borrower {
@@ -414,7 +415,7 @@ export function makeWithSharedPgClient(options: {
     return queue;
   }
 
-  return async (context, hints, callback) => {
+  return async (context, callback, hints = {}) => {
     const { needsTransaction = false, maxClientQueues = 3 } = hints;
     const queue = byContext.get(context) ?? makeQueue(context);
     const borrower: Borrower = {
