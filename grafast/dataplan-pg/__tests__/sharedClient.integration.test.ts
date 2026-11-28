@@ -28,14 +28,13 @@ test.each([false, true])(
   "shares cursors and releases the transaction (settings: %s)",
   async (settings) => {
     const pool = getPool();
-    const withSharedPgClient = makeWithSharedPgClient({ pool, maxClients: 1 });
     const context = {
       withPgClient: makePgAdaptorWithPgClient(pool),
       pgSettings: settings ? { application_name: "shared-client-test" } : null,
-      withSharedPgClient,
+      sharedClientOptions: { pool, poolSize: 1 },
     };
     const inputs = [{ context, queryValues: [] }];
-    await withSharedPgClient(context, async (client) => {
+    await makeWithSharedPgClient(context)(async (client) => {
       expect(Object.keys(client)).toEqual(["query"]);
       const { rows: before } = await client.query<{ id: string }>({
         text: "select txid_current() as id",
@@ -73,25 +72,6 @@ test.each([false, true])(
   },
 );
 
-test("buffered streaming returns its dedicated checkout before iteration", async () => {
-  const pool = getPool();
-  const base = makePgAdaptorWithPgClient(pool);
-  // A custom provider that only implements dedicated checkouts.
-  const withPgClient: typeof base = (settings, callback) =>
-    base(settings, callback);
-  const context = {
-    withPgClient,
-    pgSettings: null,
-  };
-  const { streams } = await executor.executeStream(
-    [{ context, queryValues: [] }],
-    { text: "select 42", rawSqlValues: [], eventEmitter: undefined },
-  );
-  expect(pool.idleCount).toBe(pool.totalCount);
-  const iterable = await streams[0];
-  expect((await iterable[Symbol.asyncIterator]().next()).value).toEqual([42]);
-});
-
 test("joining an ambient transaction skips its savepoint only when requested", async () => {
   const withPgClient = makePgAdaptorWithPgClient(getPool());
   await withPgClient({ application_name: "savepoint-test" }, async (client) => {
@@ -113,14 +93,13 @@ test("joining an ambient transaction skips its savepoint only when requested", a
 
 test("a transaction failure wakes an idle borrower and frees the shared slot", async () => {
   const pool = getPool();
-  const shared = makeWithSharedPgClient({ pool, maxClients: 1 });
   const context = {
     pgSettings: null,
     withPgClient: makePgAdaptorWithPgClient(pool),
   };
+  const shared = makeWithSharedPgClient(context);
   const ready = Promise.withResolvers<void>();
   const holder = shared(
-    context,
     async () => {
       ready.resolve();
       await new Promise<void>(() => {});
@@ -128,14 +107,12 @@ test("a transaction failure wakes an idle borrower and frees the shared slot", a
     { needsTransaction: true },
   );
   await ready.promise;
-  const read = shared(context, (client) =>
-    client.query({ text: "select 1 / 0" }),
-  );
+  const read = shared((client) => client.query({ text: "select 1 / 0" }));
   await Promise.all([
     expect(read).rejects.toThrow("division by zero"),
     expect(holder).rejects.toThrow("division by zero"),
   ]);
-  await shared(context, (client) => client.query({ text: "select 1" }));
+  await shared((client) => client.query({ text: "select 1" }));
 });
 
 describe("executor routing", () => {
@@ -179,7 +156,7 @@ describe("executor routing", () => {
       const context = {
         pgSettings: null,
         withPgClient,
-        withSharedPgClient: makeWithSharedPgClient({ pool, maxClients: 4 }),
+        sharedClientOptions: { pool, poolSize: 5 },
       };
       const affinities = Array.from({ length: groupCount }, () => Symbol());
       const timer = setTimeout(

@@ -5,17 +5,43 @@ import type {
   PgExecutorContext,
 } from "./executor.ts";
 
-export type SharedPgClient = Pick<PgClient, "query">;
+type QueryClient = Pick<PgClient, "query">;
+
+export interface SharedPgClientAdaptor<TPgClient extends PgClient = PgClient> {
+  /** Build per-borrower helpers. Issue SQL through client.query. */
+  extendSharedClient?(client: QueryClient, source: TPgClient): object;
+}
+
+export type SharedPgClient<TAdaptor = unknown> = QueryClient &
+  (TAdaptor extends {
+    extendSharedClient(
+      client: QueryClient,
+      source: never,
+    ): infer THelpers extends object;
+  }
+    ? Omit<THelpers, "query" | "withTransaction">
+    : unknown);
+
+export interface SharedPgClientOptions {
+  /** Stable identity shared by all services or wrappers using this pool. */
+  pool?: object;
+  /** Connections available to shared and dedicated checkouts. */
+  poolSize?: number;
+  sharedClientPercentage?: number;
+  isPoolWaiting?: () => boolean;
+  canAcquireImmediately?: () => boolean;
+  idleReservationMs?: number;
+  acquisitionTimeoutMs?: number;
+}
+
 interface RoutingHints {
   affinity?: symbol;
   name?: string;
   signature?: string;
 }
 
-export type WithSharedPgClient = <T>(
-  /** Its identity determines which borrowers can share a checkout. */
-  context: PgExecutorContext,
-  callback: (client: SharedPgClient) => Promise<T> | T,
+export type WithSharedPgClient<TAdaptor = unknown> = <T>(
+  callback: (client: SharedPgClient<TAdaptor>) => Promise<T> | T,
   options?: RoutingHints & {
     needsTransaction?: boolean;
     maxClientQueues?: number;
@@ -68,16 +94,9 @@ interface Pending {
   opening: Checkout | null;
   acquisitionError: { error: unknown } | null;
 }
-interface ContextQueue {
-  checkouts: Set<Checkout>;
-  pending: Set<Pending>;
-  enqueue: (request: Pending) => void;
-  dispatch: () => void;
-}
-
 type AffinityHistory = Pick<Checkout, "affinities" | "names" | "signatures">;
 
-export function recordQueryAffinity(
+function recordQueryAffinity(
   checkout: AffinityHistory,
   { affinity, name, signature }: RoutingHints,
 ) {
@@ -92,7 +111,7 @@ export function recordQueryAffinity(
   }
 }
 
-export function matchesQueryAffinity(
+function matchesQueryAffinity(
   checkout: AffinityHistory,
   { affinity, name, signature }: RoutingHints,
 ) {
@@ -195,26 +214,49 @@ async function submitQuery<TData>(
   }
 }
 
-/**
- * Create a sharing facility for a physical pool. The executor context identifies
- * compatible borrowers and supplies the effective (possibly wrapped) checkout.
- */
-export function makeWithSharedPgClient(options: {
-  pool: object;
-  maxClients: number;
-  isPoolWaiting?: () => boolean;
-  canAcquireImmediately?: () => boolean;
-  idleReservationMs?: number;
-  acquisitionTimeoutMs?: number;
-}): WithSharedPgClient {
+/** Service metadata for executor contexts assembled from a GraphQL context. */
+export const sharedClientDefaults = new WeakMap<
+  object,
+  {
+    options: SharedPgClientOptions;
+    adaptor?: SharedPgClientAdaptor;
+  }
+>();
+const byContext = new WeakMap<object, WithSharedPgClient>();
+
+/** Bind shared acquisition to this executor context, including its checkout wrapper. */
+export function makeWithSharedPgClient<
+  TAdaptor extends object,
+  TPgClient extends PgClient = PgClient,
+>(
+  context: PgExecutorContext<any, TPgClient, TAdaptor> & { adaptor: TAdaptor },
+): WithSharedPgClient<TAdaptor>;
+export function makeWithSharedPgClient(
+  context: PgExecutorContext<any, PgClient, object>,
+): WithSharedPgClient;
+export function makeWithSharedPgClient(
+  context: PgExecutorContext<any, PgClient, object>,
+): WithSharedPgClient {
+  const existing = byContext.get(context);
+  if (existing !== undefined) return existing;
+
+  const service = sharedClientDefaults.get(context.withPgClient);
+  const options =
+    context.sharedClientOptions === undefined
+      ? service?.options
+      : { ...service?.options, ...context.sharedClientOptions };
+  const adaptor: SharedPgClientAdaptor | undefined =
+    context.adaptor ?? service?.adaptor;
   const {
-    maxClients,
+    pool = service?.options.pool ?? context.withPgClient,
+    poolSize,
+    sharedClientPercentage = 80,
     idleReservationMs = 5000,
     acquisitionTimeoutMs = 5000,
-  } = options;
+  } = options ?? {};
   if (
-    !Number.isInteger(maxClients) ||
-    maxClients < 1 ||
+    (poolSize !== undefined && (!Number.isInteger(poolSize) || poolSize < 1)) ||
+    !(sharedClientPercentage > 0 && sharedClientPercentage <= 100) ||
     !Number.isFinite(idleReservationMs) ||
     idleReservationMs < 0 ||
     !Number.isFinite(acquisitionTimeoutMs) ||
@@ -222,30 +264,33 @@ export function makeWithSharedPgClient(options: {
   ) {
     throw new Error("Invalid shared PostgreSQL client limits");
   }
-  const pool: PoolState = pools.get(options.pool) ?? {
-    limit: maxClients,
-    active: new Set<Checkout>(),
-    waiters: new Set<() => void>(),
-  };
-  // Services sharing one physical pool must all honour its smallest budget.
-  pool.limit = Math.min(pool.limit, maxClients);
-  pools.set(options.pool, pool);
-  const byContext = new WeakMap<PgExecutorContext, ContextQueue>();
+  const maxClients =
+    poolSize === undefined
+      ? 3
+      : Math.max(1, Math.floor((poolSize * sharedClientPercentage) / 100));
+  let poolState = pools.get(pool);
+  if (poolState === undefined) {
+    poolState = { limit: maxClients, active: new Set(), waiters: new Set() };
+    pools.set(pool, poolState);
+  } else {
+    poolState.limit = Math.min(poolState.limit, maxClients);
+  }
+  const budget = poolState;
+  const checkouts = new Set<Checkout>();
+  const pending = new Set<Pending>();
+  let scheduled: Promise<void> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function open(
-    context: PgExecutorContext,
-    queue: ContextQueue,
-    speculative: boolean,
-  ): Checkout {
+  function open(speculative: boolean): Checkout {
     const checkout = new Checkout();
     const { signal } = checkout.controller;
-    queue.checkouts.add(checkout);
-    pool.active.add(checkout);
+    checkouts.add(checkout);
+    budget.active.add(checkout);
     checkout.finished = Promise.resolve()
       .then(() => {
         signal.throwIfAborted();
         // Another checkout in this burst may have just taken the last connection.
-        if (speculative && options.canAcquireImmediately?.() === false) {
+        if (speculative && options?.canAcquireImmediately?.() === false) {
           checkout.closed = true;
           return;
         }
@@ -256,7 +301,7 @@ export function makeWithSharedPgClient(options: {
               return;
             }
             checkout.client = client;
-            queue.dispatch();
+            dispatch();
             if (checkout.borrowers.size === 0) {
               checkout.closed = true;
               return;
@@ -272,8 +317,11 @@ export function makeWithSharedPgClient(options: {
       .catch((error) => {
         if (!signal.aborted) {
           checkout.fail(error);
-          for (const request of queue.pending) {
-            if (request.opening === checkout) {
+          for (const request of pending) {
+            if (
+              checkout.client === null &&
+              (request.opening === checkout || request.opening === null)
+            ) {
               request.acquisitionError = { error };
             }
           }
@@ -281,143 +329,138 @@ export function makeWithSharedPgClient(options: {
         }
       })
       .finally(() => {
-        queue.checkouts.delete(checkout);
-        pool.active.delete(checkout);
-        for (const dispatch of pool.waiters) {
-          dispatch();
+        checkouts.delete(checkout);
+        budget.active.delete(checkout);
+        for (const wake of budget.waiters) {
+          wake();
         }
       });
     checkout.finished.catch(() => {});
     return checkout;
   }
 
-  function makeQueue(context: PgExecutorContext): ContextQueue {
-    let scheduled: Promise<void> | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const queue: ContextQueue = {
-      checkouts: new Set(),
-      pending: new Set(),
-      enqueue,
-      dispatch,
-    };
-    function assign(request: Pending, checkout: Checkout) {
-      recordQueryAffinity(checkout, request.hints);
-      checkout.borrowers.add(request.borrower);
-      queue.pending.delete(request);
-      request.available.resolve(checkout);
+  function assign(request: Pending, checkout: Checkout) {
+    recordQueryAffinity(checkout, request.hints);
+    checkout.borrowers.add(request.borrower);
+    pending.delete(request);
+    request.available.resolve(checkout);
+  }
+  function enqueue(request: Pending) {
+    pending.add(request);
+    scheduled ??= Promise.resolve().then(() => {
+      scheduled = undefined;
+      dispatch(true);
+    });
+  }
+  function dispatch(checkPressure = false) {
+    // All requests in this context have the same acquisition timeout.
+    const now = performance.now();
+    for (const request of pending) {
+      if (request.deadline > now) {
+        break;
+      }
+      pending.delete(request);
+      request.available.reject(
+        new Error("Shared PostgreSQL client acquisition timed out"),
+      );
     }
-    function enqueue(request: Pending) {
-      queue.pending.add(request);
-      scheduled ??= Promise.resolve().then(() => {
-        scheduled = undefined;
-        dispatch(true);
-      });
-    }
-    function dispatch(checkPressure = false) {
-      // All requests in this context have the same acquisition timeout.
-      const now = performance.now();
-      for (const request of queue.pending) {
-        if (request.deadline > now) {
-          break;
-        }
-        queue.pending.delete(request);
-        request.available.reject(
-          new Error("Shared PostgreSQL client acquisition timed out"),
-        );
+    const ready: Checkout[] = [];
+    const openings: Checkout[] = [];
+    for (const checkout of checkouts) {
+      if (checkout.closed) {
+        continue;
       }
-      const ready: Checkout[] = [];
-      const openings: Checkout[] = [];
-      for (const checkout of queue.checkouts) {
-        if (checkout.closed) {
-          continue;
-        }
-        if (checkout.client === null) {
-          openings.push(checkout);
-        } else {
-          ready.push(checkout);
-          // Pull matching waiters before offering idle capacity in FIFO order.
-          for (const request of queue.pending) {
-            if (
-              request.opening === checkout ||
-              matchesQueryAffinity(checkout, request.hints)
-            ) {
-              assign(request, checkout);
-            }
-          }
-        }
-      }
-
-      // Keep an acquisition only if at least one remaining waiter can use it.
-      const unused = new Set(openings);
-      let underPressure = false;
-      for (const request of queue.pending) {
-        const matches = (checkout: Checkout) =>
-          matchesQueryAffinity(checkout, request.hints);
-        const checkout =
-          ready.find(matches) ?? ready.find((candidate) => candidate.isIdle());
-        if (checkout !== undefined) {
-          assign(request, checkout);
-          continue;
-        }
-
-        const live = ready.length + openings.length;
-        if (live === 0 && request.acquisitionError) {
-          queue.pending.delete(request);
-          request.available.reject(request.acquisitionError.error);
-          continue;
-        }
-        let opening = openings.find(matches) ?? unused.values().next().value;
-        if (opening === undefined && live < request.limit) {
-          if (
-            pool.active.size >= pool.limit ||
-            (live > 0 && options.canAcquireImmediately?.() === false)
-          ) {
-            underPressure = true;
-          } else if (request.acquisitionError === null) {
-            opening = open(context, queue, live > 0);
-            openings.push(opening);
-          }
-        }
-        request.opening = opening ?? null;
-        if (opening !== undefined) {
-          unused.delete(opening);
-          recordQueryAffinity(opening, request.hints);
-          if (checkPressure && options.isPoolWaiting?.() === true) {
-            underPressure = true;
-          }
-        }
-      }
-      // Withdraw unused demand before the next checkout can start or apply settings.
-      for (const checkout of unused) {
-        checkout.closed = true;
-        checkout.controller.abort();
-      }
-      const first = queue.pending.values().next().value;
-      if (first === undefined) {
-        pool.waiters.delete(dispatch);
-        clearTimeout(timer);
-        timer = undefined;
+      if (checkout.client === null) {
+        openings.push(checkout);
       } else {
-        pool.waiters.add(dispatch);
-        timer ??= setTimeout(
-          () => {
-            timer = undefined;
-            dispatch(true);
-          },
-          Math.min(100, first.deadline - performance.now()),
-        );
-        if (checkPressure && underPressure) {
-          reclaim(pool);
+        ready.push(checkout);
+        // Pull matching waiters before offering idle capacity in FIFO order.
+        for (const request of pending) {
+          if (
+            request.opening === checkout ||
+            matchesQueryAffinity(checkout, request.hints)
+          ) {
+            assign(request, checkout);
+          }
         }
       }
     }
-    byContext.set(context, queue);
-    return queue;
+
+    // Keep an acquisition only if at least one remaining waiter can use it.
+    const unused = new Set(openings);
+    let underPressure = false;
+    for (const request of pending) {
+      const matches = (checkout: Checkout) =>
+        matchesQueryAffinity(checkout, request.hints);
+      const checkout =
+        ready.find(matches) ?? ready.find((candidate) => candidate.isIdle());
+      if (checkout !== undefined) {
+        assign(request, checkout);
+        continue;
+      }
+
+      const live = ready.length + openings.length;
+      if (live === 0 && request.acquisitionError) {
+        pending.delete(request);
+        request.available.reject(request.acquisitionError.error);
+        continue;
+      }
+      let opening = openings.find(matches) ?? unused.values().next().value;
+      if (opening === undefined && live < request.limit) {
+        if (
+          budget.active.size >= budget.limit ||
+          (live > 0 && options?.canAcquireImmediately?.() === false)
+        ) {
+          underPressure = true;
+        } else if (request.acquisitionError === null) {
+          opening = open(live > 0);
+          openings.push(opening);
+        }
+      }
+      if (opening !== undefined) {
+        unused.delete(opening);
+        recordQueryAffinity(opening, request.hints);
+        // Without driver counters, an acquisition still waiting on the next
+        // pressure check is our signal that the pool may be full.
+        if (
+          checkPressure &&
+          (options?.isPoolWaiting?.() ?? request.opening === opening)
+        ) {
+          underPressure = true;
+        }
+      }
+      request.opening = opening ?? null;
+    }
+    // Withdraw unused demand before the next checkout can start or apply settings.
+    for (const checkout of unused) {
+      checkout.closed = true;
+      checkout.controller.abort();
+    }
+    const first = pending.values().next().value;
+    if (first === undefined) {
+      budget.waiters.delete(dispatch);
+      clearTimeout(timer);
+      timer = undefined;
+    } else {
+      budget.waiters.add(dispatch);
+      timer ??= setTimeout(
+        () => {
+          timer = undefined;
+          dispatch(true);
+        },
+        Math.min(100, first.deadline - performance.now()),
+      );
+      if (checkPressure && underPressure) {
+        reclaim(budget);
+      }
+    }
   }
 
-  return async (context, callback, hints = {}) => {
+  const withSharedPgClient: WithSharedPgClient = async (
+    callback,
+    hints = {},
+  ) => {
     const { needsTransaction = false, maxClientQueues = 3 } = hints;
-    const queue = byContext.get(context) ?? makeQueue(context);
     const borrower: Borrower = {
       reservedUntil: null,
       stopped: Promise.withResolvers(),
@@ -432,13 +475,14 @@ export function makeWithSharedPgClient(options: {
       opening: null,
       acquisitionError: null,
     };
-    queue.enqueue(request);
+    enqueue(request);
     const checkout = await request.available.promise;
     let valid = true;
     let transaction: Transaction | null = null;
     const outstanding = new Set<Promise<unknown>>();
     try {
       const base = checkout.client!;
+      let source = base;
       if (needsTransaction) {
         if (checkout.transaction?.reservations === 0) {
           await checkout.transaction.finished;
@@ -448,7 +492,7 @@ export function makeWithSharedPgClient(options: {
         }
         transaction = checkout.transaction ?? startTransaction(checkout, base);
         transaction.reservations++;
-        await transaction.ready.promise;
+        source = await transaction.ready.promise;
       }
       borrower.reservedUntil = performance.now() + idleReservationMs;
       const client: SharedPgClient = {
@@ -464,8 +508,8 @@ export function makeWithSharedPgClient(options: {
               outstanding.delete(result);
               if (outstanding.size === 0) {
                 borrower.reservedUntil = performance.now() + idleReservationMs;
-                if (queue.pending.size > 0) {
-                  queue.dispatch();
+                if (pending.size > 0) {
+                  dispatch();
                 }
               }
             },
@@ -474,9 +518,18 @@ export function makeWithSharedPgClient(options: {
           return result;
         },
       };
+      if (adaptor?.extendSharedClient) {
+        const helpers = adaptor.extendSharedClient(client, source);
+        if ("query" in helpers || "withTransaction" in helpers) {
+          throw new Error(
+            "Shared client helpers cannot replace query or expose withTransaction",
+          );
+        }
+        Object.assign(client, helpers);
+      }
       const result = callback(client);
-      if (outstanding.size === 0 && queue.pending.size > 0) {
-        queue.dispatch();
+      if (outstanding.size === 0 && pending.size > 0) {
+        dispatch();
       }
       return await Promise.race([result, borrower.stopped.promise]);
     } finally {
@@ -491,8 +544,8 @@ export function makeWithSharedPgClient(options: {
         }
       } finally {
         checkout.borrowers.delete(borrower);
-        if (queue.pending.size > 0) {
-          queue.dispatch();
+        if (pending.size > 0) {
+          dispatch();
         }
         if (checkout.borrowers.size === 0) {
           checkout.closed = true;
@@ -502,4 +555,6 @@ export function makeWithSharedPgClient(options: {
       }
     }
   };
+  byContext.set(context, withSharedPgClient);
+  return withSharedPgClient;
 }

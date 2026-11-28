@@ -2,11 +2,13 @@
 
 ## Clients and connections
 
-- **Borrower** — One invocation of `withSharedPgClient`. Each borrower has its
-  own idle reservation and can request a transaction.
-- **Shared client** (`SharedPgClient`) — The query-only object passed to one
+- **Borrower** — One invocation of the function returned by
+  `makeWithSharedPgClient(context)`. Each borrower has its own idle reservation
+  and can request a transaction.
+- **Shared client** (`SharedPgClient`) — The query interface passed to one
   borrower's callback. Separate objects let the scheduler track each borrower's
-  outstanding queries even when several borrowers share a checkout.
+  outstanding queries even when several borrowers share a checkout. Adaptors can
+  supply additional helpers backed by that borrower's query method.
 - **Checkout** — One acquisition through `withPgClient`, from the request for an
   adaptor client until its release. A shared checkout counts once towards the
   pool's shared-client limit, regardless of how many borrowers use it.

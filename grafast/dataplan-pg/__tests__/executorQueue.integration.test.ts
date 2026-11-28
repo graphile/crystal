@@ -207,7 +207,7 @@ test("root fields with the same SQL share a prepared statement client", async ()
   }
 });
 
-test("a failed read rolls back before queued reads get a new lease", async () => {
+test("a failed shared transaction rejects overlapping reads and subsequent reads recover", async () => {
   const { connectionString, databaseName } = await createTestDatabase();
   const pool = new Pool({ connectionString });
   try {
@@ -248,8 +248,10 @@ test("a failed read rolls back before queued reads get a new lease", async () =>
       expect(results.map((r) => r.status)).toEqual([
         "fulfilled",
         "rejected",
-        "fulfilled",
+        "rejected",
       ]);
+      expect(leases).toBe(1);
+      await expect(run("select 2")).resolves.toMatchObject({ values: [[[2]]] });
       expect(leases).toBe(2);
     });
   } finally {

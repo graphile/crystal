@@ -133,6 +133,7 @@ import {
   withSuperuserPgClientFromPgService,
 } from "./pgServices.ts";
 import { PgContextPlugin } from "./plugins/PgContextPlugin.ts";
+import { makeWithSharedPgClient } from "./sharedClient.ts";
 import {
   pgClassExpression,
   PgClassExpressionStep,
@@ -351,6 +352,7 @@ export {
   pgResourceOptions as makePgResourceOptions,
   makeRegistry,
   makeRegistryBuilder,
+  makeWithSharedPgClient,
   PgBooleanFilter,
   pgClassExpression,
   PgClassExpressionStep,
@@ -415,6 +417,7 @@ exportAsMany("@dataplan/pg", {
   sqlValueWithCodec,
   makeRegistryBuilder,
   makeRegistry,
+  makeWithSharedPgClient,
   pgResourceOptions,
   TYPES,
   LIST_TYPES,
@@ -466,8 +469,12 @@ exportAsMany("@dataplan/pg", {
   PgContextPlugin,
 });
 
-export type { SharedPgClient, WithSharedPgClient } from "./sharedClient.ts";
-export { makeWithSharedPgClient } from "./sharedClient.ts";
+export type {
+  SharedPgClient,
+  SharedPgClientAdaptor,
+  SharedPgClientOptions,
+  WithSharedPgClient,
+} from "./sharedClient.ts";
 export { version } from "./version.ts";
 
 declare global {
@@ -482,13 +489,8 @@ declare global {
       adaptor: PgAdaptor<TAdaptor>;
       adaptorSettings?: GraphileConfig.PgAdaptors[TAdaptor]["adaptorSettings"];
 
-      withSharedPgClientKey?: KeysOfType<
-        Grafast.Context,
-        import("./sharedClient.ts").WithSharedPgClient | undefined
-      >;
-      sharedClientFactory?: (
-        watch: boolean,
-      ) => import("./sharedClient.ts").WithSharedPgClient;
+      /** Pool-wide shared checkout policy for this service. */
+      sharedClientOptions?: import("./sharedClient.ts").SharedPgClientOptions;
 
       /** The key on 'context' where the withPgClient function will be sourced */
       withPgClientKey: KeysOfType<

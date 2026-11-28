@@ -1,10 +1,13 @@
 import type {
   PgClient,
-  PgExecutorContext,
   WithPgClient,
   WithPgClientOptions,
 } from "./executor.ts";
-import type { SharedPgClient, WithSharedPgClient } from "./sharedClient.ts";
+import {
+  sharedClientDefaults,
+  type SharedPgClientAdaptor,
+  type SharedPgClientOptions,
+} from "./sharedClient.ts";
 
 type PromiseOrDirect<T> = T | PromiseLike<T>;
 
@@ -12,9 +15,7 @@ type PromiseOrDirect<T> = T | PromiseLike<T>;
 export interface PgAdaptor<
   TAdaptor extends
     keyof GraphileConfig.PgAdaptors = keyof GraphileConfig.PgAdaptors,
-> {
-  /** Every provider created by this adaptor exposes withPgClient.shared. */
-  providesSharedPgClient?: boolean;
+> extends SharedPgClientAdaptor<GraphileConfig.PgAdaptors[TAdaptor]["client"]> {
   createWithPgClient: (
     adaptorSettings: GraphileConfig.PgAdaptors[TAdaptor]["adaptorSettings"],
     variant?: "SUPERUSER" | string | null,
@@ -33,6 +34,67 @@ export function isPromiseLike<T>(
   t: T | Promise<T> | PromiseLike<T>,
 ): t is PromiseLike<T> {
   return t != null && typeof (t as any).then === "function";
+}
+
+interface PoolCounters {
+  options: { max: number };
+  totalCount: number;
+  idleCount: number;
+  waitingCount: number;
+}
+
+function hasPoolCounters(pool: object): pool is PoolCounters {
+  const counters = pool as Partial<PoolCounters>;
+  return (
+    typeof counters.options?.max === "number" &&
+    typeof counters.totalCount === "number" &&
+    typeof counters.idleCount === "number" &&
+    typeof counters.waitingCount === "number"
+  );
+}
+
+/** Services can supply a budget explicitly or expose a pool with public counters. */
+function servicePoolOptions(
+  service: GraphileConfig.PgServiceConfiguration<any>,
+  watch: boolean,
+): SharedPgClientOptions {
+  const settings = service.adaptorSettings as
+    | { pool?: unknown; poolClient?: unknown }
+    | undefined;
+  const pool = settings?.pool;
+  const poolClient = settings?.poolClient;
+  const options = service.sharedClientOptions;
+  if (pool != null && typeof pool === "object" && hasPoolCounters(pool)) {
+    const reserved = Number(service.pgSubscriber != null) + Number(watch);
+    return {
+      pool,
+      poolSize: Math.max(1, pool.options.max - reserved),
+      canAcquireImmediately: () =>
+        pool.waitingCount === 0 &&
+        (pool.idleCount > 0 || pool.totalCount < pool.options.max),
+      isPoolWaiting: () => pool.waitingCount > 0,
+      ...options,
+    };
+  }
+  if (poolClient != null && typeof poolClient === "object") {
+    return { pool: poolClient, poolSize: 1, ...options };
+  }
+  return {
+    pool: pool != null && typeof pool === "object" ? pool : service,
+    ...options,
+  };
+}
+
+/** Keep request wrappers on the service's physical pool budget. */
+export function registerPgServiceWithPgClient(
+  withPgClient: WithPgClient,
+  service: GraphileConfig.PgServiceConfiguration<any>,
+  watch = false,
+) {
+  sharedClientDefaults.set(withPgClient, {
+    options: servicePoolOptions(service, watch),
+    adaptor: service.adaptor,
+  });
 }
 
 const isTest = process.env.NODE_ENV === "test";
@@ -85,7 +147,7 @@ export function getWithPgClientFromPgService<
       const originalWithPgClient = await factory(config.adaptorSettings);
       const withPgClient = ((...args) =>
         originalWithPgClient.apply(null, args)) as WithPgClient;
-      withPgClient.shared = originalWithPgClient.shared;
+      registerPgServiceWithPgClient(withPgClient, config);
       const cachedValue: PgClientBySourceCacheValue = {
         withPgClient,
         retainers: 1,
@@ -123,41 +185,22 @@ export function getWithPgClientFromPgService<
   }
 }
 
-async function withProviderFromPgService<T>(
-  config: GraphileConfig.PgServiceConfiguration,
-  callback: (provider: WithPgClient) => Promise<T>,
-): Promise<T> {
-  const result = getWithPgClientFromPgService(config);
-  const provider = isPromiseLike(result) ? await result : result;
-  try {
-    return await callback(provider);
-  } finally {
-    provider.release!();
-  }
-}
-
-export function withPgClientFromPgService<T>(
+export async function withPgClientFromPgService<T>(
   config: GraphileConfig.PgServiceConfiguration,
   pgSettings: Record<string, string | undefined> | null,
   callback: (client: GraphileConfig.DataplanPgClient) => T | Promise<T>,
   options?: WithPgClientOptions,
 ): Promise<T> {
-  return withProviderFromPgService(config, (provider) => {
+  const withPgClientFromPgService = getWithPgClientFromPgService(config);
+  const withPgClient = isPromiseLike(withPgClientFromPgService)
+    ? await withPgClientFromPgService
+    : withPgClientFromPgService;
+  try {
     options?.signal?.throwIfAborted();
-    return provider(pgSettings, callback, options);
-  });
-}
-
-/** Use the adaptor's physical pool when the service has no explicit sharing configuration. */
-export function withSharedPgClientFromPgService<T>(
-  config: GraphileConfig.PgServiceConfiguration,
-  context: PgExecutorContext,
-  callback: (client: SharedPgClient) => T | Promise<T>,
-  options?: Parameters<WithSharedPgClient>[2],
-): Promise<T> {
-  return withProviderFromPgService(config, (provider) =>
-    provider.shared!(context, callback, options),
-  );
+    return await withPgClient(pgSettings, callback, options);
+  } finally {
+    withPgClient.release!();
+  }
 }
 
 // We don't cache superuser withPgClients

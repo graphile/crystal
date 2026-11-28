@@ -3,17 +3,10 @@ import type {} from "grafast";
 import type { WithPgClient } from "../executor.ts";
 import type {} from "../interfaces.ts";
 import {
+  registerPgServiceWithPgClient,
   withPgClientFromPgService,
-  withSharedPgClientFromPgService,
 } from "../pgServices.ts";
 import { version } from "../version.ts";
-
-type SharedClientCache = WeakMap<
-  GraphileConfig.PgServiceConfiguration,
-  import("../sharedClient.ts").WithSharedPgClient
->;
-const sharedClients: SharedClientCache = new WeakMap();
-const watchSharedClients: SharedClientCache = new WeakMap();
 
 export const EMPTY_OBJECT: Record<string, never> = Object.freeze(
   Object.create(null),
@@ -86,28 +79,12 @@ export const PgContextPlugin: GraphileConfig.Plugin = {
             }
             const withPgClient: WithPgClient = (...args) =>
               withPgClientFromPgService(pgService, ...args);
-            const key = pgService.withSharedPgClientKey;
-            if (pgService.sharedClientFactory) {
-              const watch =
-                (config as { grafserv?: { watch?: boolean } }).grafserv
-                  ?.watch === true;
-              const cache = watch ? watchSharedClients : sharedClients;
-              let shared = cache.get(pgService);
-              if (shared === undefined) {
-                shared = pgService.sharedClientFactory(watch);
-                cache.set(pgService, shared);
-              }
-              withPgClient.shared = shared;
-            } else if (pgService.adaptor.providesSharedPgClient) {
-              withPgClient.shared = (...args) =>
-                withSharedPgClientFromPgService(pgService, ...args);
-            }
-            if (key != null && withPgClient.shared) {
-              if (key in contextValue) {
-                throw new Error("Duplicate PostgreSQL context key " + key);
-              }
-              contextValue[key] = withPgClient.shared;
-            }
+            registerPgServiceWithPgClient(
+              withPgClient,
+              pgService,
+              (config as { grafserv?: { watch?: boolean } }).grafserv?.watch ===
+                true,
+            );
             contextValue[withPgClientKey] = withPgClient;
           }
         }

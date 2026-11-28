@@ -20,12 +20,11 @@ import type { SQLRawValue } from "pg-sql2";
 
 import { formatSQLForDebugging } from "./formatSQLForDebugging.ts";
 import {
-  matchesQueryAffinity,
-  recordQueryAffinity,
+  makeWithSharedPgClient,
   type SharedPgClient,
-  type WithSharedPgClient,
+  type SharedPgClientAdaptor,
+  type SharedPgClientOptions,
 } from "./sharedClient.ts";
-import { setFind } from "./utils.ts";
 
 const DEFAULT_MAX_CLIENT_QUEUES = 3;
 
@@ -149,8 +148,6 @@ export interface WithPgClient<
     options?: WithPgClientOptions,
   ): Promise<T>;
 
-  /** Pool-backed providers can supply sharing to existing executor contexts. */
-  shared?: WithSharedPgClient;
   release?(): PromiseOrDirect<void>;
 }
 
@@ -161,15 +158,13 @@ export interface WithPgClient<
 export type PgExecutorContext<
   TSettings = any,
   TPgClient extends PgClient = GraphileConfig.DataplanPgClient,
+  TAdaptor extends object = object,
 > = {
   pgSettings: TSettings;
   withPgClient: WithPgClient<TPgClient>;
-  withSharedPgClient?: WithSharedPgClient;
+  sharedClientOptions?: SharedPgClientOptions;
+  adaptor?: TAdaptor & SharedPgClientAdaptor<TPgClient>;
 };
-
-function getWithSharedPgClient(context: PgExecutorContext) {
-  return context.withSharedPgClient ?? context.withPgClient.shared;
-}
 
 /** @deprecated Please use `Step<PgExecutorContext<TSettings>>` instead */
 export type PgExecutorContextPlans<
@@ -200,94 +195,6 @@ export type PgExecutorOptions = {
   useTransaction?: boolean;
 };
 
-type QueuedQuery = {
-  name: string | undefined;
-  affinity: symbol | undefined;
-  signature: string;
-  next: QueuedQuery | undefined;
-  text: string;
-  values: ReadonlyArray<SQLRawValue>;
-  publish: PublishFunction | undefined;
-  resolve: (result: PgClientResult<any>) => void;
-  reject: (error: unknown) => void;
-};
-
-type QueryQueue = {
-  /** WARNING: This grows until the queue is released; queues are expected to be short-lived. */
-  names: Set<string>;
-  /** WARNING: This grows until the queue is released; queues are expected to be short-lived. */
-  affinities: Set<symbol>;
-  /** WARNING: This grows until the queue is released; queues are expected to be short-lived. */
-  signatures: Set<string>;
-  closed: boolean;
-  first: QueuedQuery | undefined;
-  last: QueuedQuery | undefined;
-};
-
-type QueryQueueState = {
-  queues: Set<QueryQueue>;
-  pending: QueuedQuery[];
-};
-
-function getSignature(text: string): string {
-  return text; // TODO: make signature smarter
-}
-
-function queueMatches(
-  queue: QueryQueue,
-  item: Pick<QueuedQuery, "name" | "signature" | "affinity">,
-): boolean {
-  return !queue.closed && matchesQueryAffinity(queue, item);
-}
-
-function addToQueue(
-  queue: QueryQueue,
-  item: QueuedQuery,
-  justSignatures = false,
-): void {
-  recordQueryAffinity(queue, item);
-  if (justSignatures === false) {
-    if (queue.last !== undefined) queue.last.next = item;
-    else queue.first = item;
-    queue.last = item;
-  }
-}
-
-function takeFromQueue(queue: QueryQueue): QueuedQuery | undefined {
-  const item = queue.first;
-  if (item === undefined) return undefined;
-  queue.first = item.next;
-  if (queue.first === undefined) queue.last = undefined;
-  item.next = undefined;
-  return item;
-}
-
-function takePending(
-  queue: QueryQueue,
-  pending: QueuedQuery[],
-  skipAddingToQueue: boolean,
-): QueuedQuery | undefined {
-  const l = pending.length;
-  if (l === 0) return undefined;
-  const first = pending[0]!;
-  addToQueue(queue, first, skipAddingToQueue);
-
-  // Compact in place, preserving FIFO order for both matching and remaining
-  // work. A newly matched item may make further names/signatures/affinities eligible.
-  let remaining = 0;
-  for (let i = 1; i < l; i++) {
-    const item = pending[i];
-    if (queueMatches(queue, item)) {
-      addToQueue(queue, item);
-    } else {
-      pending[remaining++] = item;
-    }
-  }
-  // Truncate
-  pending.length = remaining;
-  return first;
-}
-
 export type PgExecutorMutationOptions = {
   context: PgExecutorContext;
   /** @defaultValue `true` */
@@ -316,7 +223,6 @@ export class PgExecutor<const TName extends string = string, TSettings = any> {
   public name: TName;
   private contextCallback: () => Step<PgExecutorContext<TSettings>>;
   private maxClientQueues: number;
-  private queryQueues: WeakMap<PgExecutorContext, QueryQueueState>;
 
   constructor(options: {
     name: TName;
@@ -331,7 +237,6 @@ export class PgExecutor<const TName extends string = string, TSettings = any> {
     this.name = name;
     this.contextCallback = context;
     this.maxClientQueues = maxClientQueues;
-    this.queryQueues = new WeakMap();
   }
 
   public toString(): string {
@@ -508,16 +413,6 @@ ${duration}
     );
   }
 
-  private getQueueState(context: PgExecutorContext) {
-    const existing = this.queryQueues.get(context);
-    if (existing) {
-      return existing;
-    }
-    const state: QueryQueueState = { queues: new Set(), pending: [] };
-    this.queryQueues.set(context, state);
-    return state;
-  }
-
   private _executeQueued<TData>(
     context: PgExecutorContext,
     text: string,
@@ -526,142 +421,23 @@ ${duration}
     publish: PublishFunction | undefined,
     affinity: symbol | undefined,
   ): Promise<PgClientResult<TData>> {
-    const withSharedPgClient = getWithSharedPgClient(context);
-    if (withSharedPgClient) {
-      return withSharedPgClient(
-        context,
-        (client) =>
-          this._executeWithClient<TData>(
-            client,
-            text,
-            values,
-            name,
-            publish,
-            false,
-          ),
-        {
-          maxClientQueues: this.maxClientQueues,
+    return makeWithSharedPgClient(context)(
+      (client) =>
+        this._executeWithClient<TData>(
+          client,
+          text,
+          values,
           name,
-          affinity,
-          signature: getSignature(text),
-        },
-      );
-    }
-    // Custom providers without sharing still use the original executor queue.
-    return new Promise<PgClientResult<TData>>((resolve, reject) => {
-      const item: QueuedQuery = {
+          publish,
+          false,
+        ),
+      {
+        maxClientQueues: this.maxClientQueues,
         name,
         affinity,
-        signature: getSignature(text),
-        next: undefined,
-        text,
-        values,
-        publish,
-        resolve,
-        reject,
-      };
-
-      const state = this.getQueueState(context);
-      const { queues } = state;
-      let queue = setFind(queues, (q) => queueMatches(q, item));
-      if (queue === undefined && queues.size < this.maxClientQueues) {
-        const newQueue: QueryQueue = {
-          names: new Set(),
-          affinities: new Set(),
-          signatures: new Set(),
-          closed: false,
-          first: undefined,
-          last: undefined,
-        };
-        queue = newQueue;
-        queues.add(newQueue);
-        // Wait one microtask so other ready steps can join before borrowing.
-        queueMicrotask(
-          () => void this._drainQueryQueue(context, newQueue, state),
-        );
-      }
-
-      if (queue) {
-        addToQueue(queue, item);
-      } else {
-        state.pending.push(item);
-      }
-    });
-  }
-
-  private async _drainQueryQueue(
-    context: PgExecutorContext,
-    queue: QueryQueue,
-    state: QueryQueueState,
-  ): Promise<void> {
-    const { queues, pending } = state;
-    try {
-      while (
-        queue.first !== undefined ||
-        takePending(queue, pending, false) !== undefined
-      ) {
-        let firstItemTaken = false;
-        try {
-          await context.withPgClient(context.pgSettings, async (client) => {
-            while (true) {
-              let item = takeFromQueue(queue);
-              if (item === undefined) {
-                item = takePending(queue, pending, true);
-                if (item === undefined) break;
-              }
-              try {
-                firstItemTaken = true;
-                const result = await this._executeWithClient(
-                  client,
-                  item.text,
-                  item.values,
-                  item.name,
-                  item.publish,
-                  false,
-                );
-                item.resolve(result);
-              } catch (error) {
-                item.reject(error);
-                // The adapter must roll back before we run another query.
-                throw error;
-              }
-            }
-          });
-        } catch (error) {
-          if (!firstItemTaken) {
-            // Connection acquisition or setup failed; a fresh lease is not
-            // known to help, so reject the remaining work.
-            let item: QueuedQuery | undefined;
-            while ((item = takeFromQueue(queue)) !== undefined) {
-              item.reject(error);
-            }
-            // Other queues can still drain pending work. If this is the last
-            // queue, nothing else can take it, so reject it too.
-            if (queues.size === 1) {
-              const toReject = pending.splice(0);
-              for (const item of toReject) {
-                item.reject(error);
-              }
-            }
-            // Cannot continue
-            break;
-          } else {
-            // After an SQL or COMMIT error, the adapter has released the
-            // client. The remaining work gets a new client on the next loop.
-          }
-        }
-      }
-    } finally {
-      queue.closed = true;
-      queues.delete(queue);
-      if (queue.first !== undefined || queue.last !== undefined) {
-        console.error(
-          `Fatal @dataplan/pg consistency error: queue completed but still thinks it has a first or last item`,
-        );
-        process.exit(1);
-      }
-      if (queues.size === 0) this.queryQueues.delete(context);
-    }
+        signature: text,
+      },
+    );
   }
 
   /** @deprecated Use executeShared. Use ExecutionDetails.batch to cache results. */
@@ -871,32 +647,6 @@ ${duration}
     // For each context, run the relevant fetches
     const promises: Promise<void>[] = [];
     for (const [context, batch] of groupMap.entries()) {
-      const withSharedPgClient = getWithSharedPgClient(context);
-      if (withSharedPgClient === undefined) {
-        const inputs = batch.map(({ queryValues }) => ({
-          context,
-          queryValues,
-        }));
-        promises.push(
-          this.executeDedicated<TInput, TOutput>(inputs, common).then(
-            ({ values }) => {
-              batch.forEach(({ resultIndex }, i) => {
-                streams[resultIndex] = (async function* () {
-                  yield* values[i];
-                })();
-              });
-            },
-            (error) => {
-              const rejected = Promise.reject(error);
-              rejected.catch(noop);
-              for (const { resultIndex } of batch) {
-                streams[resultIndex] = rejected;
-              }
-            },
-          ),
-        );
-        continue;
-      }
       // ENHANCE: this is a mess, we should refactor and simplify it significantly
       const { resolve: resolveTx, promise: tx } = promiseWithResolve<void>();
       let txResolved = false;
@@ -1049,8 +799,7 @@ ${duration}
           }
         };
 
-        withSharedPgClient(
-          context,
+        makeWithSharedPgClient(context)(
           (client) => {
             resolveExecute((text, values) =>
               this._executeWithClient(
@@ -1069,7 +818,7 @@ ${duration}
             maxClientQueues: this.maxClientQueues,
             name: common.name,
             affinity: common.affinity,
-            signature: getSignature(common.text),
+            signature: common.text,
           },
         ).then(null, handleFetchError);
         const execute = await executePromise;

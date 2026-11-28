@@ -3,49 +3,69 @@ import type { Pool } from "pg";
 import { makePgAdaptorWithPgClient } from "../dist/adaptors/pg.js";
 import {
   makeWithSharedPgClient,
+  type PgClient,
   type SharedPgClient,
+  type SharedPgClientAdaptor,
+  type WithPgClient,
   type WithPgClientOptions,
 } from "../dist/index.js";
 
-test("idle reservations expire only under pressure from another wrapper on the same pool", async () => {
-  jest.useFakeTimers();
-  try {
-    const options = { pool: {}, maxClients: 1, idleReservationMs: 50 };
-    const first = makeWithSharedPgClient(options);
-    const second = makeWithSharedPgClient(options);
-    const query = jest.fn(async () => ({ rows: [], rowCount: 0 }));
-    const checkout = jest.fn(async (_settings, callback) =>
-      callback({ query }),
-    );
-    const otherCheckout = jest.fn(checkout);
-    const borrowed = Promise.withResolvers<SharedPgClient>();
-    const result = first(
-      { pgSettings: null, withPgClient: checkout },
-      async (client) => {
+test.each([1, undefined])(
+  "idle reservations expire only under pressure from another wrapper on the same pool (reported size %s)",
+  async (poolSize) => {
+    jest.useFakeTimers();
+    try {
+      const sharedClientOptions = {
+        pool: {},
+        poolSize,
+        idleReservationMs: 50,
+      };
+      const query = jest.fn(async () => ({ rows: [], rowCount: 0 }));
+      const released = Promise.withResolvers<void>();
+      const checkout = jest.fn(async (_settings, callback) => {
+        try {
+          return await callback({ query });
+        } finally {
+          released.resolve();
+        }
+      });
+      const otherCheckout = jest.fn(async (_settings, callback) => {
+        await released.promise;
+        return callback({ query });
+      });
+      const borrowed = Promise.withResolvers<SharedPgClient>();
+      const first = makeWithSharedPgClient({
+        pgSettings: null,
+        withPgClient: checkout,
+        sharedClientOptions,
+      });
+      const result = first(async (client) => {
         borrowed.resolve(client);
         await new Promise<void>(() => {});
-      },
-    );
-    const client = await borrowed.promise;
-    await jest.advanceTimersByTimeAsync(1000);
-    await client.query({ text: "select 1" });
-    const rejected = expect(result).rejects.toThrow("reservation reclaimed");
-    const next = second(
-      { pgSettings: null, withPgClient: otherCheckout },
-      async () => 2,
-    );
-    expect(otherCheckout).not.toHaveBeenCalled();
-    await jest.advanceTimersByTimeAsync(100);
-    await rejected;
-    expect(await next).toBe(2);
-    await expect(client.query({ text: "select 2" })).rejects.toThrow(
-      "released",
-    );
-    expect(otherCheckout).toHaveBeenCalledTimes(1);
-  } finally {
-    jest.useRealTimers();
-  }
-});
+      });
+      const client = await borrowed.promise;
+      await jest.advanceTimersByTimeAsync(1000);
+      await client.query({ text: "select 1" });
+      const rejected = expect(result).rejects.toThrow("reservation reclaimed");
+      const second = makeWithSharedPgClient({
+        pgSettings: null,
+        withPgClient: otherCheckout,
+        sharedClientOptions,
+      });
+      const next = second(async () => 2);
+      expect(otherCheckout).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(100);
+      await rejected;
+      expect(await next).toBe(2);
+      await expect(client.query({ text: "select 2" })).rejects.toThrow(
+        "released",
+      );
+      expect(otherCheckout).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  },
+);
 
 test("late physical checkout is released after the acquisition deadline", async () => {
   jest.useFakeTimers();
@@ -62,17 +82,15 @@ test("late physical checkout is released after the acquisition deadline", async 
         }
       },
     );
-    const shared = makeWithSharedPgClient({
-      pool: {},
-      maxClients: 1,
-      acquisitionTimeoutMs: 50,
-    });
+    const sharedClientOptions = { poolSize: 1, acquisitionTimeoutMs: 50 };
     const callback = jest.fn();
-    const context = { pgSettings: null, withPgClient: checkout };
+    const shared = makeWithSharedPgClient({
+      pgSettings: null,
+      withPgClient: checkout,
+      sharedClientOptions,
+    });
     const request = () =>
-      expect(shared(context, callback)).rejects.toThrow(
-        "acquisition timed out",
-      );
+      expect(shared(callback)).rejects.toThrow("acquisition timed out");
     const first = request();
     await jest.advanceTimersByTimeAsync(25);
     const second = request();
@@ -106,20 +124,19 @@ test("a pending query protects its checkout from reclamation", async () => {
         },
       }),
     );
-    const shared = makeWithSharedPgClient({
-      pool: {},
-      maxClients: 1,
-      idleReservationMs: 10,
-    });
-    const context = { pgSettings: null, withPgClient };
+    const context = {
+      pgSettings: null,
+      withPgClient,
+      sharedClientOptions: { poolSize: 1, idleReservationMs: 10 },
+    };
     const options = { signature: "select 1" };
     const read = jest.fn((client: SharedPgClient) =>
       client.query({ text: "select 1" }),
     );
-    const first = shared(context, read, options);
+    const first = makeWithSharedPgClient(context)(read, options);
     await started.promise;
     // The new context needs its own checkout even with identical settings and SQL.
-    const second = shared({ ...context }, read, options);
+    const second = makeWithSharedPgClient({ ...context })(read, options);
     await jest.advanceTimersByTimeAsync(1000);
     expect(read).toHaveBeenCalledTimes(1);
     expect(withPgClient).toHaveBeenCalledTimes(1);
@@ -145,11 +162,14 @@ test("a checkout pulls matching reads past an older unrelated waiter", async () 
       },
     }),
   );
-  const shared = makeWithSharedPgClient({ pool: {}, maxClients: 1 });
-  const context = { withPgClient, pgSettings: null };
+  const shared = makeWithSharedPgClient({
+    withPgClient,
+    pgSettings: null,
+    sharedClientOptions: { poolSize: 1 },
+  });
   const affinity = Symbol();
   const run = (signature: string, hint?: symbol) =>
-    shared(context, (client) => client.query({ text: signature }), {
+    shared((client) => client.query({ text: signature }), {
       affinity: hint,
       signature,
     });
@@ -212,13 +232,15 @@ test.each([
   });
   let poolAvailable = true;
   const shared = makeWithSharedPgClient({
-    pool: {},
-    maxClients: scenario === "pool limit" ? 2 : 4,
-    canAcquireImmediately: () => poolAvailable,
+    withPgClient,
+    pgSettings: { role: "reader" },
+    sharedClientOptions: {
+      poolSize: scenario === "pool limit" ? 3 : 5,
+      canAcquireImmediately: () => poolAvailable,
+    },
   });
-  const context = { withPgClient, pgSettings: { role: "reader" } };
   const run = (text: string) =>
-    shared(context, (client) => client.query({ text }), {
+    shared((client) => client.query({ text }), {
       signature: text,
       maxClientQueues: scenario === "context limit" ? 2 : 3,
     });
@@ -274,4 +296,40 @@ test("a cancelled pg pool acquisition releases the connection before applying se
   expect(raw.release).toHaveBeenCalledTimes(1);
   expect(raw.query).not.toHaveBeenCalled();
   expect(callback).not.toHaveBeenCalled();
+});
+
+test("an adaptor can build helpers on each borrower's tracked client", async () => {
+  const query: jest.MockedFunction<PgClient["query"]> = jest.fn();
+  query.mockResolvedValue({ rows: [[42]], rowCount: 1 });
+  const source = { query, withTransaction: jest.fn(), driverName: "example" };
+  const withPgClient: WithPgClient<typeof source> = async (
+    _settings,
+    callback,
+  ) => callback(source);
+  const context = { withPgClient, pgSettings: null };
+  await makeWithSharedPgClient(context)((client) => {
+    expect(Object.keys(client)).toEqual(["query"]);
+  });
+  const adaptor = {
+    extendSharedClient(client, adaptorClient) {
+      return {
+        driverName: () => adaptorClient.driverName,
+        async readNumber() {
+          const { rows } = await client.query<[number]>({ text: "select 42" });
+          return rows[0][0];
+        },
+      };
+    },
+  } satisfies SharedPgClientAdaptor<typeof source>;
+  const extendedContext = { ...context, adaptor };
+  const shared = makeWithSharedPgClient(extendedContext);
+  expect(makeWithSharedPgClient(extendedContext)).toBe(shared);
+  const readAfterRelease = await shared(async (client) => {
+    expect(client.driverName()).toBe("example");
+    expect(await client.readNumber()).toBe(42);
+    expect(client).not.toHaveProperty("withTransaction");
+    return client.readNumber;
+  });
+  await expect(readAfterRelease()).rejects.toThrow("released");
+  expect(query).toHaveBeenCalledTimes(1);
 });

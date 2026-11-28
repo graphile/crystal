@@ -33,12 +33,10 @@ import type {
 } from "../executor.ts";
 import type { MakePgServiceOptions } from "../interfaces.ts";
 import type { PgAdaptor } from "../pgServices.ts";
-import { makeWithSharedPgClient } from "../sharedClient.ts";
 
 declare global {
   namespace Grafast {
     interface Context {
-      withSharedPgClient?: import("../sharedClient.ts").WithSharedPgClient;
       pgSettings: Record<string, string | undefined> | null;
       withPgClient: WithPgClient<NodePostgresPgClient>;
       pgSubscriber: PgSubscriber | null;
@@ -353,38 +351,6 @@ async function makeNodePostgresWithPgClient_inner<T>(
   })());
 }
 
-function makePoolWithSharedPgClient(
-  pool: Pool,
-  reserved = 0,
-  {
-    sharedClientPercentage = 80,
-    idleReservationMs,
-    acquisitionTimeoutMs,
-  }: Pick<
-    PgAdaptorMakePgServiceOptions,
-    "sharedClientPercentage" | "idleReservationMs" | "acquisitionTimeoutMs"
-  > = {},
-) {
-  if (!(sharedClientPercentage > 0 && sharedClientPercentage <= 100)) {
-    throw new Error("Invalid shared client percentage");
-  }
-  return makeWithSharedPgClient({
-    pool,
-    maxClients: Math.max(
-      1,
-      Math.floor(
-        ((pool.options.max! - reserved) * sharedClientPercentage) / 100,
-      ),
-    ),
-    isPoolWaiting: () => pool.waitingCount > 0,
-    canAcquireImmediately: () =>
-      pool.waitingCount === 0 &&
-      (pool.idleCount > 0 || pool.totalCount < pool.options.max!),
-    idleReservationMs,
-    acquisitionTimeoutMs,
-  });
-}
-
 /**
  * Returns a `withPgClient` for the given `Pool` instance.
  */
@@ -436,10 +402,6 @@ export function makePgAdaptorWithPgClient(
     }
   };
 
-  // Only register standalone defaults if the service hasn't supplied its own facility.
-  let shared: ReturnType<typeof makeWithSharedPgClient> | undefined;
-  withPgClient.shared = (...args) =>
-    (shared ??= makePoolWithSharedPgClient(pool))(...args);
   withPgClient.release = releaseOnce;
   return withPgClient;
 }
@@ -486,10 +448,6 @@ export function makeWithPgClientViaPgClientAlreadyInTransaction(
     }
   };
 
-  withPgClient.shared = makeWithSharedPgClient({
-    pool: pgClient,
-    maxClients: 1,
-  });
   withPgClient.release = releaseOnce;
   return withPgClient;
 }
@@ -557,11 +515,8 @@ export function createWithPgClient(
   }
 }
 
-export const providesSharedPgClient = true;
-
 // This is here as a TypeScript assertion, to ensure we conform to PgAdaptor
 const adaptor: PgAdaptor<"@dataplan/pg/adaptors/pg"> = {
-  providesSharedPgClient,
   createWithPgClient,
   makePgService,
 };
@@ -875,11 +830,7 @@ export class PgSubscriber<
 
 export interface PgAdaptorMakePgServiceOptions
   extends MakePgServiceOptions,
-    CommonPgAdaptorAndServiceSettings {
-  sharedClientPercentage?: number;
-  idleReservationMs?: number;
-  acquisitionTimeoutMs?: number;
-}
+    CommonPgAdaptorAndServiceSettings {}
 
 function mkpool(
   name: string,
@@ -920,9 +871,6 @@ export function makePgService(
 
     schemas,
     withPgClientKey = name === "main" ? "withPgClient" : `${name}_withPgClient`,
-    withSharedPgClientKey = name === "main"
-      ? "withSharedPgClient"
-      : name + "_withSharedPgClient",
     pgSettingsKey = name === "main" ? "pgSettings" : `${name}_pgSettings`,
     pgSubscriberKey = name === "main" ? "pgSubscriber" : `${name}_pgSubscriber`,
     pubsub = true,
@@ -959,14 +907,6 @@ export function makePgService(
   const service: GraphileConfig.PgServiceConfiguration<"@dataplan/pg/adaptors/pg"> =
     {
       name,
-      withSharedPgClientKey: withSharedPgClientKey as "withSharedPgClient",
-      sharedClientFactory(watch) {
-        return makePoolWithSharedPgClient(
-          pool,
-          Number(pgSubscriber != null) + Number(watch),
-          options,
-        );
-      },
       schemas: Array.isArray(schemas) ? schemas : [schemas ?? "public"],
       withPgClientKey: withPgClientKey as any,
       pgSettingsKey: pgSettingsKey as any,

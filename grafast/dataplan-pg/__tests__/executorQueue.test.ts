@@ -136,7 +136,7 @@ test("a later execution can join an active queue with the same context", async (
   expect(withPgClient).toHaveBeenCalledTimes(1);
 });
 
-test("starts a fresh lease for queued reads after a query error", async () => {
+test("starts a fresh checkout for reads issued after a shared query error", async () => {
   const executor = makeExecutor();
   let failBadQuery = true;
   const { context, seen, withPgClient } = makeContext(async (opts) => {
@@ -147,24 +147,14 @@ test("starts a fresh lease for queued reads after a query error", async () => {
     return { rows: [[opts.values[0]]], rowCount: 1 };
   });
 
-  const results = await Promise.allSettled([
-    run(executor, context, "select $1", "first"),
-    run(executor, context, "select $1", "bad"),
-    run(executor, context, "select $1", "last"),
-  ]);
-
-  expect(results.map((r) => r.status)).toEqual([
-    "fulfilled",
-    "rejected",
-    "fulfilled",
-  ]);
-  expect(withPgClient).toHaveBeenCalledTimes(2);
-  expect(seen.map((entry) => entry.clientNumber)).toEqual([1, 1, 2]);
-
+  await expect(run(executor, context, "select $1", "bad")).rejects.toThrow(
+    "bad query",
+  );
   await expect(run(executor, context, "select $1", "bad")).resolves.toEqual({
     values: [[["bad"]]],
   });
-  expect(withPgClient).toHaveBeenCalledTimes(3);
+  expect(withPgClient).toHaveBeenCalledTimes(2);
+  expect(seen.map((entry) => entry.clientNumber)).toEqual([1, 2]);
 });
 
 test("dedicated reads with identical SQL acquire separate clients", async () => {

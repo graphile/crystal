@@ -12,6 +12,7 @@ import {
   PgExecutor,
   type WithPgClient,
 } from "../dist/index.js";
+import { sharedClientDefaults } from "../dist/sharedClient.js";
 
 export { createTestDatabase, dropTestDatabase } from "@localrepo/test-helpers";
 
@@ -66,7 +67,10 @@ function queuedWPC(withPgClient: WithPgClient): WithPgClient {
     });
     return result;
   };
-  queued.shared = withPgClient.shared;
+  // All checkouts in this fixture borrow the same driver connection.
+  sharedClientDefaults.set(queued, {
+    options: { pool: withPgClient, poolSize: 1 },
+  });
   return queued;
 }
 
@@ -238,7 +242,6 @@ export async function withTestWithPgClient<T>(
 
           return result;
         };
-        withPgClientWithSavepoints.shared = withPgClient.shared;
         return await callback(queuedWPC(withPgClientWithSavepoints));
       } finally {
         await new Promise((resolve) => setTimeout(resolve, 0));

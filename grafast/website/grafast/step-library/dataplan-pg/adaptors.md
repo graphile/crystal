@@ -65,6 +65,27 @@ for the duration of the callback.
 The optional `options.signal` can cancel acquisition until the callback starts.
 Wrappers should pass the options object through to the underlying provider.
 
+## Shared clients
+
+Import `makeWithSharedPgClient` from `@dataplan/pg` and pass the executor
+context containing `withPgClient` and `pgSettings`. This works with any
+PostgreSQL adaptor. Each call to the returned function receives a shared
+client with its own tracked `query` method.
+
+```ts
+import { makeWithSharedPgClient } from "@dataplan/pg";
+
+const withSharedPgClient = makeWithSharedPgClient(executorContext);
+const result = await withSharedPgClient((client) =>
+  client.query({ text: "select current_user" }),
+);
+```
+
+Reusing the same executor context allows regular reads and `@stream` cursors
+to share a checkout. A new executor context has a separate queue, even when its
+provider and settings are identical. Pass `{ needsTransaction: true }` after
+the callback when it needs a transaction.
+
 ## PgClient
 
 Each adaptor is capable of producing an object that conforms to `PgClient`.
@@ -131,14 +152,6 @@ properties:
 Exactly one of `pool` or `connectionString` must be set, all other options are
 optional, and `poolConfig` is ignored if `pool` is specified.
 
-The returned function exposes `withPgClient.shared(context, callback, options?)`.
-Pass the executor context object containing `withPgClient` and `pgSettings`.
-Its identity determines which reads and `@stream` cursors can share a checkout.
-When wrapping `withPgClient` for the same pool, forward its `.shared` property
-and its checkout options. An explicit `withSharedPgClient` on the
-executor context takes precedence. When neither supplies shared acquisition,
-the executor buffers the rows before returning the stream.
-
 ### new PgSubscriber(pool)
 
 Creates a new PgSubscriber instance using the given `pg.Pool` instance, ready
@@ -172,9 +185,13 @@ adaptor exports the two expected methods:
 - `createWithPgClient(options, variant?)` - constructs a `withPgClient`
   function using this adaptor.
 
-If every provider your adaptor creates exposes `withPgClient.shared`, export
-`providesSharedPgClient = true` on the adaptor. This enables shared reads and
-cursors for services configured directly with that adaptor.
+An adaptor can optionally implement `extendSharedClient(client, source)` and
+return an object whose own methods become helpers on that borrower. The
+`source` is the adaptor client for the checkout or its requested transaction.
+Issue SQL through the supplied `client.query` so it participates in the
+borrower's transaction, idle reservation and release. The names `query` and
+`withTransaction` are reserved. When calling the factory directly, pass the
+adaptor in the executor context to infer these helpers.
 
 You can check your adaptor conforms by adding this type assertion:
 

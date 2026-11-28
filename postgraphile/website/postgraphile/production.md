@@ -53,13 +53,21 @@ features. Typical deployments use 10–100 connections. Smaller pools risk
 deadlocks and acquisition timeouts. With a single connection, disable
 subscriptions, streaming and watch mode.
 
-The PostgreSQL service option `sharedClientPercentage` defaults to 80. This
-percentage applies after reserving one connection each for subscriptions and
-watch mode when enabled, rounding down with a minimum of one shared connection.
+The PostgreSQL service option `sharedClientOptions.sharedClientPercentage`
+defaults to 80. This percentage applies after reserving one connection each
+for subscriptions and watch mode when enabled, rounding down with a minimum of
+one shared connection.
 A shared borrower keeps its idle reservation for `idleReservationMs` (default
 5,000 ms). It can continue using the connection after that interval until
 another borrower needs the capacity. `acquisitionTimeoutMs` controls how long
-a borrower waits for a shared client and also defaults to 5,000 ms.
+a borrower waits for a shared client and also defaults to 5,000 ms. Set these
+options on the service's `sharedClientOptions` object.
+
+Services that expose a pool with capacity counters use its physical limit.
+Custom executor contexts can supply `sharedClientOptions.pool` (the stable
+pool identity) and `poolSize` (the capacity available to the application).
+Use the same pool identity for wrappers sharing a physical pool. When capacity
+is unknown the default shared checkout limit is three per provider or service.
 
 Within that pool-wide budget, each executor context can use up to three shared
 connections for concurrent reads. Set `gather.pgExecutorMaxClientQueues` to
