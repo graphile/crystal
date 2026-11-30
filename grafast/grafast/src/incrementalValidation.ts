@@ -233,6 +233,15 @@ export function StreamDirectiveOnListFieldRule(
  * A field with `@stream` must not overlap with any other field of the same
  * response name (this is part of `OverlappingFieldsCanBeMergedRule` in
  * GraphQL.js v17). Grafast relies on this when planning `@stream`.
+ *
+ * NOTE: this is deliberately the strict, modern rule: any overlap involving
+ * `@stream` is a conflict, even if the `@stream` arguments are identical (see
+ * https://github.com/graphql/defer-stream-wg/discussions/100). The pre-2023
+ * drafts (`SameStreamDirective`) only required overlapping fields to have
+ * identical `@stream` directives. The strict rule rejects everything the old
+ * rule did, so it's safe for Grafast's current (pre-2023) incremental delivery
+ * implementation, and documents accepted today will remain valid once Grafast
+ * moves to the modern incremental delivery format.
  */
 export function StreamDirectiveOverlappingFieldsRule(
   context: ValidationContext,
