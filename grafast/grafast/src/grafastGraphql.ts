@@ -11,6 +11,7 @@ import type { PromiseOrValue } from "graphql/jsutils/PromiseOrValue.js";
 import { $$queryCache } from "./constants.ts";
 import { SafeError } from "./error.ts";
 import { execute } from "./execute.ts";
+import { incrementalValidationRules } from "./incrementalValidation.ts";
 import { hookArgs } from "./index.ts";
 import type {
   GrafastArgs,
@@ -21,7 +22,16 @@ import type {
 import { establishMiddleware } from "./middleware.ts";
 import { isPromiseLike } from "./utils.ts";
 
-const { GraphQLError, parse, Source, validate, validateSchema } = graphql;
+const {
+  GraphQLError,
+  parse,
+  Source,
+  specifiedRules,
+  validate,
+  validateSchema,
+} = graphql;
+
+const validationRules = [...specifiedRules, ...incrementalValidationRules];
 
 /** Rough average size per query */
 const CACHE_MULTIPLIER = 100000;
@@ -94,7 +104,11 @@ const parseAndValidate = (
     try {
       queryDocumentAst = parse(source);
       // Validate our GraphQL query using given rules.
-      const validationErrors = validate(gqlSchema, queryDocumentAst);
+      const validationErrors = validate(
+        gqlSchema,
+        queryDocumentAst,
+        validationRules,
+      );
       const cacheResult =
         validationErrors.length > 0 ? validationErrors : queryDocumentAst;
       queryCache.set(hash, cacheResult);

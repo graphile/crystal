@@ -3,6 +3,7 @@ import type { PromiseOrDirect, TypedEventEmitter } from "grafast";
 import {
   execute,
   getGrafastMiddleware,
+  incrementalValidationRules,
   isPromiseLike,
   noop,
   stringifyPayload,
@@ -88,7 +89,10 @@ export class GrafservBase {
     this.eventEmitter = new EventEmitter();
     this.resolvedPreset = resolvePreset(config.preset ? config.preset : {});
     this.dynamicOptions = {
-      validationRules: [...graphql.specifiedRules],
+      validationRules: [
+        ...graphql.specifiedRules,
+        ...incrementalValidationRules,
+      ],
       getExecutionConfig: defaultMakeGetExecutionConfig(),
       ...optionsFromConfig(this.resolvedPreset),
     };
@@ -262,7 +266,10 @@ export class GrafservBase {
     const grafastMiddleware = getGrafastMiddleware(this.resolvedPreset);
     // Note: this gets directly mutated
     const dynamicOptions: DynamicOptions = {
-      validationRules: [...graphql.specifiedRules],
+      validationRules: [
+        ...graphql.specifiedRules,
+        ...incrementalValidationRules,
+      ],
       getExecutionConfig: defaultMakeGetExecutionConfig(),
       ...optionsFromConfig(resolvedPreset),
     };
