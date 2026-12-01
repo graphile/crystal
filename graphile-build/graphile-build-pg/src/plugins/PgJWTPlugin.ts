@@ -165,9 +165,14 @@ export const PgJWTPlugin: GraphileConfig.Plugin = {
                   const token = attributeNames.reduce(
                     (memo, attributeName) => {
                       if (attributeName === "exp") {
-                        memo[attributeName] = value[attributeName]
-                          ? parseFloat(value[attributeName])
-                          : undefined;
+                        const exp = value[attributeName];
+                        if (exp != null) {
+                          const seconds = parseFloat(exp);
+                          if (!Number.isFinite(seconds)) {
+                            throw new Error("JWT exp must be a finite number");
+                          }
+                          memo[attributeName] = seconds;
+                        }
                       } else {
                         memo[attributeName] = value[attributeName];
                       }
@@ -178,18 +183,17 @@ export const PgJWTPlugin: GraphileConfig.Plugin = {
                   const options = Object.assign(
                     Object.create(null),
                     pgJwtSignOptions,
-                    token.aud || (pgJwtSignOptions && pgJwtSignOptions.audience)
+                    token.aud != null || pgJwtSignOptions?.audience != null
                       ? null
                       : {
                           audience: "postgraphile",
                         },
-                    token.iss || (pgJwtSignOptions && pgJwtSignOptions.issuer)
+                    token.iss != null || pgJwtSignOptions?.issuer != null
                       ? null
                       : {
                           issuer: "postgraphile",
                         },
-                    token.exp ||
-                      (pgJwtSignOptions && pgJwtSignOptions.expiresIn)
+                    token.exp != null || pgJwtSignOptions?.expiresIn != null
                       ? null
                       : {
                           expiresIn: "1 day",

@@ -421,6 +421,26 @@ const oldConfig: { overrides: ReadonlyArray<ConfigWithExtends> } = {
         ],
         "@typescript-eslint/consistent-type-exports": "error",
         "@typescript-eslint/no-floating-promises": "error",
+        // Allow common checks like `if (items.length)`. Report ambiguous
+        // truthiness for nullable strings/numbers, unknown values, and `any`.
+        "@typescript-eslint/strict-boolean-expressions": [
+          "warn",
+          { allowNullableBoolean: true },
+        ],
+      },
+    },
+
+    {
+      files: ["grafast/grafast/src/engine/OperationPlan.ts"],
+      rules: {
+        "@typescript-eslint/strict-boolean-expressions": [
+          "error",
+          {
+            allowNumber: false,
+            allowString: false,
+            allowNullableBoolean: false,
+          },
+        ],
       },
     },
 

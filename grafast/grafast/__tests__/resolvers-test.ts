@@ -3,6 +3,7 @@ import { expect } from "chai";
 import { resolvePreset } from "graphile-config";
 import type { ExecutionResult } from "graphql";
 import {
+  buildSchema,
   graphql,
   GraphQLInt,
   GraphQLList,
@@ -103,6 +104,32 @@ it("Resolves the same in Grafast as GraphQL.js", async () => {
 
   const grafastResult = (await grafast(executionArgs)) as ExecutionResult;
   expect(grafastResult).to.deep.equal(graphqlResult);
+});
+
+it("passes falsy argument defaults to resolvers", async () => {
+  const schema = buildSchema(`
+    type Query {
+      defaults(offset: Int! = 0, flag: Boolean = false, text: String = "", nil: Int = null): String!
+    }
+  `);
+  const result = (await grafast({
+    schema,
+    source: `
+      query ($offset: Int, $flag: Boolean, $text: String, $nil: Int) {
+        omitted: defaults
+        unset: defaults(offset: $offset, flag: $flag, text: $text, nil: $nil)
+      }
+    `,
+    rootValue: { defaults: (args: unknown) => JSON.stringify(args) },
+  })) as ExecutionResult;
+  const expected = JSON.stringify({
+    offset: 0,
+    flag: false,
+    text: "",
+    nil: null,
+  });
+  expect(result.errors).not.to.exist;
+  expect(result.data).to.deep.equal({ omitted: expected, unset: expected });
 });
 
 describe("has correct resolveInfo.rootValue", async () => {

@@ -159,6 +159,16 @@ test("starts a fresh lease for queued reads after a query error", async () => {
   expect(withPgClient).toHaveBeenCalledTimes(3);
 });
 
+test("preserves falsy database rejection reasons", async () => {
+  const executor = makeExecutor();
+  for (const reason of [false, null, undefined]) {
+    const { context } = makeContext(() => Promise.reject(reason));
+    await expect(run(executor, context, "select $1", "bad")).rejects.toBe(
+      reason,
+    );
+  }
+});
+
 test("does not queue uncached execution", async () => {
   const executor = makeExecutor();
   const { context, withPgClient } = makeContext(async (opts) => ({
