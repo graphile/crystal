@@ -309,14 +309,7 @@ export {
   graphqlHasStreamDefer,
   GraphQLStreamDirective,
 } from "./incremental.ts";
-export {
-  DeferStreamDirectiveLabelRule,
-  DeferStreamDirectiveOnRootFieldRule,
-  DeferStreamDirectiveOnValidOperationsRule,
-  incrementalValidationRules,
-  StreamDirectiveOnListFieldRule,
-  StreamDirectiveOverlappingFieldsRule,
-} from "./incrementalValidation.ts";
+export { incrementalValidationRules } from "./incrementalValidation.ts";
 export { isAsyncIterable } from "iterall";
 export type {
   __InputObjectStepWithDollars,
