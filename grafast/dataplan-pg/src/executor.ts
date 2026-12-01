@@ -340,7 +340,6 @@ export class PgExecutor<const TName extends string = string, TSettings = any> {
   ): Promise<PgClientResult<TData>> {
     let queryResult: PgClientResult<TData> | null = null,
       error: any = null;
-    let failed = false;
     const start = process.hrtime.bigint();
     try {
       queryResult = await client.query({
@@ -350,8 +349,10 @@ export class PgExecutor<const TName extends string = string, TSettings = any> {
         name,
       });
     } catch (e) {
-      failed = true;
-      error = e;
+      const hasReason = Boolean(e);
+      error = hasReason
+        ? e
+        : new Error("PostgreSQL query failed without an error", { cause: e });
     }
     const end = process.hrtime.bigint();
     // TODO: this should be based on the headers of the incoming request
@@ -359,7 +360,7 @@ export class PgExecutor<const TName extends string = string, TSettings = any> {
     const explainAnalyzeSafe =
       shouldExplain && !isMutation && /^\s*select/i.test(text);
     let explain: string | undefined = undefined;
-    if (shouldExplain && !failed) {
+    if (shouldExplain && error == null) {
       const explainResult = await client.query<{ 0: string }>({
         text: `EXPLAIN (${
           explainAnalyzeSafe ? "ANALYZE, " : ""
@@ -415,7 +416,7 @@ export class PgExecutor<const TName extends string = string, TSettings = any> {
 %o
 
 ${
-  failed
+  error != null
     ? `\
 # ERROR:
 %o%s`
@@ -439,8 +440,8 @@ ${duration}
         LOOK_DOWN,
         formatSQLForDebugging(text, error),
         values,
-        failed ? error : rowResults,
-        failed
+        error ?? rowResults,
+        error != null
           ? ""
           : notices?.length
             ? notices
@@ -455,7 +456,7 @@ ${duration}
         explain ??
           (shouldExplain
             ? `(Explain disabled ${
-                failed ? "due to error" : "due to unknown reason"
+                error != null ? "due to error" : "due to unknown reason"
               })`
             : `(Use 'DEBUG="@dataplan/pg:PgExecutor:explain"' to enable explain)`),
         LOOK_UP,
@@ -464,7 +465,7 @@ ${duration}
     if (publish !== undefined) {
       publish(text, name, explain);
     }
-    if (failed) {
+    if (error != null) {
       throw error;
     }
     if (!queryResult) {

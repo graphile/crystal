@@ -8,7 +8,11 @@ afterEach(() => {
   server?.release();
 });
 
-test("response body contains expected error object when function provided as grafast context option throws an error", async () => {
+test.each([
+  [new Error("a particular error"), "a particular error"],
+  [null, "Request failed without an error"],
+  [false, "Request failed without an error"],
+])("reports context failures (%p)", async (reason, message) => {
   const maskError = jest.fn((error) => error);
   server = await makeExampleServer({
     grafserv: {
@@ -19,7 +23,7 @@ test("response body contains expected error object when function provided as gra
     },
     grafast: {
       context: () => {
-        throw new Error("a particular error");
+        throw reason;
       },
     },
   });
@@ -32,9 +36,6 @@ test("response body contains expected error object when function provided as gra
     body: JSON.stringify({ query: "{ __typename }" }),
   });
   const responseBody = await res.json();
-  expect(responseBody).toHaveProperty(
-    "errors[0].message",
-    "a particular error",
-  );
+  expect(responseBody).toHaveProperty("errors[0].message", message);
   expect(maskError).toHaveBeenCalledTimes(1);
 });

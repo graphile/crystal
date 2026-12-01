@@ -29,7 +29,12 @@ import type {
   ValidatedGraphQLBody,
 } from "../interfaces.ts";
 import { $$normalizedHeaders } from "../interfaces.ts";
-import { httpError, noop, parseGraphQLJSONBody } from "../utils.ts";
+import {
+  httpError,
+  noop,
+  parseGraphQLJSONBody,
+  requestErrorOrFallback,
+} from "../utils.ts";
 
 const { getOperationAST, GraphQLError, parse, Source, validate } = graphql;
 
@@ -406,7 +411,7 @@ const _makeGraphQLHandlerInternal = (instance: GrafservBase) => {
       if (e instanceof SafeError) {
         throw e;
       } else if (
-        typeof e.statusCode === "number" &&
+        typeof e?.statusCode === "number" &&
         e.statusCode >= 400 &&
         e.statusCode < 600
       ) {
@@ -514,7 +519,8 @@ const _makeGraphQLHandlerInternal = (instance: GrafservBase) => {
         payload: maskPayload(result),
         outputDataAsString,
       };
-    } catch (e) {
+    } catch (reason) {
+      const e = requestErrorOrFallback(reason);
       console.error(e);
       return {
         type: "graphql",

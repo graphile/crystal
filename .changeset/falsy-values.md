@@ -1,6 +1,8 @@
 ---
 "@dataplan/pg": patch
 "grafast": patch
+"grafserv": patch
+"graphile-config": patch
 "graphile-build": patch
 "graphile-build-pg": patch
 "graphile-utils": patch
@@ -10,8 +12,12 @@
 "ruru-components": patch
 ---
 
-- Preserve falsy rejection reasons in PostgreSQL query execution and Gra*fast*
-  stream consumers, and deliver falsy buffered callback values.
+- Wrap falsy PostgreSQL query rejection reasons in an error with the original
+  value as its cause.
+- Preserve falsy rejection reasons in Gra*fast* stream consumers and deliver
+  falsy buffered callback values.
+- Report falsy failures from config loaders, middleware, planning, and HTTP
+  handlers as errors.
 - Handle step ID zero in stream settings and Mermaid diagrams.
 - Respect explicit zero JWT expirations and signing durations, and pass falsy
   JWT claim values through to PostgreSQL settings.

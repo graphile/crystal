@@ -25,6 +25,7 @@ import {
   DEFAULT_ACCEPT_FLAGS,
 } from "../constants.ts";
 import type { Constraint } from "../constraints.ts";
+import { planningErrorOrFallback } from "../error.ts";
 import {
   graphqlCollectFields,
   newSelectionSetDigest,
@@ -718,7 +719,8 @@ export class OperationPlan {
           throw new SafeError(`Unsupported operation type '${never}'.`);
         }
       }
-    } catch (e) {
+    } catch (reason) {
+      const e = planningErrorOrFallback(reason);
       // LOGGING: raise this somewhere critical
       if (this.loc != null) {
         console.error(
@@ -2027,7 +2029,9 @@ export class OperationPlan {
             info,
           );
         } catch (err) {
-          const $error = this.withRootLayerPlan(() => error(err));
+          const $error = this.withRootLayerPlan(() =>
+            error(planningErrorOrFallback(err)),
+          );
           polymorphicTypePlanner = {
             $__typename: $error,
           };
@@ -2106,7 +2110,7 @@ export class OperationPlan {
               }
             }
           } catch (e) {
-            stepForType.set(type, e);
+            stepForType.set(type, planningErrorOrFallback(e));
           }
         }
 
@@ -2397,7 +2401,7 @@ export class OperationPlan {
                 listDepth,
               )}' is not compatible with the GraphQL object type '${
                 nullableFieldType.name
-              }': ${e.message}`,
+              }': ${e?.message ?? String(e)}`,
               { cause: e },
             );
           }
@@ -2638,7 +2642,9 @@ export class OperationPlan {
       locationDetails,
       err,
     } = details;
-    const step = this.withRootLayerPlan(() => error(err));
+    const step = this.withRootLayerPlan(() =>
+      error(planningErrorOrFallback(err)),
+    );
     const nullableFieldType = getNullableType(positionType);
     const isNonNull = nullableFieldType !== positionType;
     outputPlan.addChild(objectType, responseKey, {
@@ -3032,7 +3038,7 @@ export class OperationPlan {
       try {
         result = this._realPlanField(planFieldDetails);
       } catch (error) {
-        result = { error };
+        result = { error: planningErrorOrFallback(error) };
       }
       for (const i of entry.indexes) {
         b.results[i] = result;
@@ -3139,7 +3145,8 @@ export class OperationPlan {
         haltTree,
         latestSideEffectStep: layerPlan.latestSideEffectStep,
       };
-    } catch (e) {
+    } catch (reason) {
+      const e = planningErrorOrFallback(reason);
       if (ALWAYS_THROW_PLANNING_ERRORS) {
         throw e;
       }
@@ -3158,7 +3165,7 @@ export class OperationPlan {
         layerPlan.latestSideEffectStep = previousSideEffectStep;
       } catch (e2) {
         console.error(
-          `Cleanup error occurred whilst trying to recover from field planning error: ${e2.stack}`,
+          `Cleanup error occurred whilst trying to recover from field planning error: ${e2?.stack ?? String(e2)}`,
         );
         throw e;
       }

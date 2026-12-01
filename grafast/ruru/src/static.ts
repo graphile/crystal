@@ -1,3 +1,4 @@
+/// <reference lib="es2022.error" />
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { promisify } from "node:util";
 import { isPromise } from "node:util/types";
@@ -226,7 +227,14 @@ export function serveStatic(staticPath: string) {
       }
     } catch (e) {
       if (typeof next === "function") {
-        return next(e);
+        const hasReason = Boolean(e);
+        return next(
+          hasReason
+            ? e
+            : new Error("Static middleware failed without an error", {
+                cause: e,
+              }),
+        );
       } else {
         res.writeHead(500);
         res.end("Failed to setup static middleware");

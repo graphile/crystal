@@ -202,6 +202,14 @@ export function normalizeRequest(
   return request as NormalizedRequestDigest;
 }
 
+export function requestErrorOrFallback<T>(
+  reason: T,
+  message = "Request failed without an error",
+): T | Error {
+  const hasReason = Boolean(reason);
+  return hasReason ? reason : new Error(message, { cause: reason });
+}
+
 export function httpError(statusCode: number, message: string): SafeError {
   return new SafeError(message, { statusCode });
 }
@@ -323,7 +331,8 @@ export function makeGraphQLWSConfig(instance: GrafservBase): ServerOptions {
       await hookArgs(args);
 
       return args;
-    } catch (e) {
+    } catch (reason) {
+      const e = requestErrorOrFallback(reason);
       return [new GraphQLError(e.message, { originalError: e })];
     }
   }

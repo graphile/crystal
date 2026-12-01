@@ -155,16 +155,25 @@ function makeNext<TRawResult>(
       throw new Error(`next() was already called; don't call it twice!`);
     }
     called = true;
+    const onError = (reason: any) => {
+      const hasReason = Boolean(reason);
+      return callback(
+        hasReason
+          ? reason
+          : new Error("Middleware failed without an error", { cause: reason }),
+        undefined as any,
+      );
+    };
     let result: PromiseOrDirect<Awaited<TRawResult>>;
     try {
       result = fn() as PromiseOrDirect<Awaited<TRawResult>>;
     } catch (error) {
-      return callback(error, undefined as any);
+      return onError(error);
     }
     if (isPromiseLike(result)) {
       return result.then(
         (result) => callback(null, result) as Awaited<TRawResult> | TRawResult,
-        callback as any,
+        onError,
       ) as TRawResult;
     } else {
       return callback(null, result);
