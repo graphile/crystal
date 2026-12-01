@@ -1407,7 +1407,7 @@ export function extendSchema<
           }
           return argumentValues;
         },
-        Object.create(null),
+        Object.create(null) as Record<string, any>,
       );
       directivesList.push({ directiveName: name, args: value });
       return directivesList;
