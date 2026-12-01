@@ -3204,11 +3204,12 @@ export class OperationPlan {
     field: FieldNode,
   ): TrackedArguments {
     const argumentValues = field.arguments;
-    const trackedArgumentValues = Object.create(null);
+    const trackedArgumentValues: Record<string, AnyInputStep> =
+      Object.create(null);
 
     for (const argumentDefinition of argumentDefinitions) {
       const argumentName = argumentDefinition.name;
-      if (isDev && argumentName in trackedArgumentValues) {
+      if (isDev && trackedArgumentValues[argumentName] !== undefined) {
         throw new SafeError(
           `Argument name '${argumentName}' seen twice; aborting.`,
         );
