@@ -498,7 +498,7 @@ export function planToMermaid(
     );
   };
   sortedSteps.forEach((step) => {
-    if (step.implicitSideEffectStepId) {
+    if (step.implicitSideEffectStepId != null) {
       // Only add it if our parent doesn't already have it
       if (
         !recursivelyDependsOnSideEffect(step.id, step.implicitSideEffectStepId)

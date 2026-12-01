@@ -44,9 +44,8 @@ export default function callbackToAsyncIterator<CallbackInput, ReturnVal>(
 
   function pullValue() {
     return new Promise<IteratorResult<CallbackInput, unknown>>((resolve) => {
-      const nextPush = pushQueue.shift();
-      if (nextPush) {
-        resolve({ value: nextPush, done: false });
+      if (pushQueue.length > 0) {
+        resolve({ value: pushQueue.shift()!, done: false });
       } else {
         pullQueue.push(resolve);
       }

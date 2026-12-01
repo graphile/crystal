@@ -3,6 +3,7 @@ import { buildExecutionContext } from "graphql/execution/execute.js";
 
 import { $$extensions } from "./constants.ts";
 import type { OperationPlan } from "./engine/OperationPlan.ts";
+import { planningErrorOrFallback } from "./error.ts";
 import { establishOperationPlan } from "./establishOperationPlan.ts";
 import type {
   ErrorBehavior,
@@ -102,7 +103,8 @@ export function _plan(args: GrafastInternalExecutionArgs) {
       );
     }
     return { operationPlan, variableValues, onError };
-  } catch (error) {
+  } catch (reason) {
+    const error = planningErrorOrFallback(reason);
     const graphqlError =
       error instanceof GraphQLError
         ? error
