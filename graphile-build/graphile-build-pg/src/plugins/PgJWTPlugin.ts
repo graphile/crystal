@@ -162,43 +162,28 @@ export const PgJWTPlugin: GraphileConfig.Plugin = {
             serialize: EXPORTABLE(
               (attributeNames, pgJwtSecret, pgJwtSignOptions, signJwt) =>
                 function serialize(value: any) {
-                  const token = attributeNames.reduce(
-                    (memo, attributeName) => {
-                      if (attributeName === "exp") {
-                        const exp = value[attributeName];
-                        if (exp != null) {
-                          const seconds = parseFloat(exp);
-                          if (!Number.isFinite(seconds)) {
-                            throw new Error("JWT exp must be a finite number");
-                          }
-                          memo[attributeName] = seconds;
+                  const token = Object.create(null);
+                  for (const name of attributeNames) {
+                    const claim = value[name];
+                    if (name === "exp") {
+                      if (claim != null) {
+                        const seconds = parseFloat(claim);
+                        if (Number.isFinite(seconds)) {
+                          token.exp = seconds;
+                        } else {
+                          throw new Error("JWT exp must be a finite number");
                         }
-                      } else {
-                        memo[attributeName] = value[attributeName];
                       }
-                      return memo;
-                    },
-                    Object.create(null) as any,
-                  );
-                  const options = Object.assign(
-                    Object.create(null),
-                    pgJwtSignOptions,
-                    token.aud != null || pgJwtSignOptions?.audience != null
-                      ? null
-                      : {
-                          audience: "postgraphile",
-                        },
-                    token.iss != null || pgJwtSignOptions?.issuer != null
-                      ? null
-                      : {
-                          issuer: "postgraphile",
-                        },
-                    token.exp != null || pgJwtSignOptions?.expiresIn != null
-                      ? null
-                      : {
-                          expiresIn: "1 day",
-                        },
-                  );
+                    } else {
+                      token[name] = claim;
+                    }
+                  }
+
+                  const options =
+                    pgJwtSignOptions == null ? {} : { ...pgJwtSignOptions };
+                  if (token.aud == null) options.audience ??= "postgraphile";
+                  if (token.iss == null) options.issuer ??= "postgraphile";
+                  if (token.exp == null) options.expiresIn ??= "1 day";
                   return signJwt(token, pgJwtSecret, options);
                 },
               [attributeNames, pgJwtSecret, pgJwtSignOptions, signJwt],
