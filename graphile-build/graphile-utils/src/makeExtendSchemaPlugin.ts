@@ -1435,7 +1435,7 @@ export function extendSchema<
           const deprecationReason = deprecatedDirective?.args.reason;
           memo[name] = {
             type,
-            defaultValue,
+            ...(defaultValue !== undefined ? { defaultValue } : null),
             ...(description ? { description } : null),
             ...(deprecationReason != null ? { deprecationReason } : null),
           } as GraphQLArgumentConfig;
