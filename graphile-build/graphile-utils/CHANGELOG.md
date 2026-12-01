@@ -1,5 +1,31 @@
 # graphile-utils
 
+## 5.1.1
+
+### Patch Changes
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830)
+  Thanks [@benjie](https://github.com/benjie)! - Detect duplicate directive
+  arguments by name in `extendSchema`.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830)
+  Thanks [@benjie](https://github.com/benjie)! - Treat an empty deprecation
+  reason as a deprecation.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)
+  Thanks [@benjie](https://github.com/benjie)! - Preserve argument defaults of
+  `0`, `false`, `""`, and `null` when an argument or its variable is omitted.
+
+  Preserve explicit `null` argument defaults declared with `extendSchema`.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)
+  Thanks [@benjie](https://github.com/benjie)! - Stricter handling of falsy
+  values.
+
 ## 5.1.0
 
 ### Minor Changes
