@@ -38,9 +38,7 @@ function getArgument(directive: DirectiveNode, name: string) {
  * Labels on `@defer` and `@stream` must be static strings, and must be unique
  * across the document.
  */
-export function DeferStreamDirectiveLabelRule(
-  context: ValidationContext,
-): ASTVisitor {
+function DeferStreamDirectiveLabelRule(context: ValidationContext): ASTVisitor {
   const knownLabels = new Map<string, DirectiveNode>();
   return {
     Directive(node) {
@@ -76,7 +74,7 @@ export function DeferStreamDirectiveLabelRule(
  * `@defer` and `@stream` must not be used on the root fields/fragments of a
  * mutation or subscription operation.
  */
-export function DeferStreamDirectiveOnRootFieldRule(
+function DeferStreamDirectiveOnRootFieldRule(
   context: ValidationContext,
 ): ASTVisitor {
   return {
@@ -155,7 +153,7 @@ function isSkipped(selection: SelectionNode): boolean {
  * `@defer` and `@stream` are not supported on subscription operations unless
  * they're disabled via `if: false` (or a variable).
  */
-export function DeferStreamDirectiveOnValidOperationsRule(
+function DeferStreamDirectiveOnValidOperationsRule(
   context: ValidationContext,
 ): ASTVisitor {
   return {
@@ -208,7 +206,7 @@ export function DeferStreamDirectiveOnValidOperationsRule(
 /**
  * `@stream` may only be used on list fields.
  */
-export function StreamDirectiveOnListFieldRule(
+function StreamDirectiveOnListFieldRule(
   context: ValidationContext,
 ): ASTVisitor {
   return {
@@ -243,16 +241,20 @@ export function StreamDirectiveOnListFieldRule(
  * implementation, and documents accepted today will remain valid once Grafast
  * moves to the modern incremental delivery format.
  */
-export function StreamDirectiveOverlappingFieldsRule(
+function StreamDirectiveOverlappingFieldsRule(
   context: ValidationContext,
 ): ASTVisitor {
+  // Without `@stream` in the schema, any use of it is already an error
+  if (!context.getSchema().getDirective("stream")) return {};
   const selectionSets: SelectionSetNode[] = [];
   let hasStream = false;
   const reported = new Map<FieldNode, Set<FieldNode>>();
+  const selectionSetIds = new Map<SelectionSetNode, number>();
+  const checkedGroups = new Set<string>();
 
   function collectFields(
     selectionSet: SelectionSetNode,
-    fieldsByResponseName: Map<string, FieldNode[]>,
+    fieldsByResponseName: Map<string, Set<FieldNode>>,
     visitedFragments: Set<string>,
   ) {
     for (const selection of selectionSet.selections) {
@@ -260,10 +262,10 @@ export function StreamDirectiveOverlappingFieldsRule(
         const responseName = (selection.alias ?? selection.name).value;
         let fields = fieldsByResponseName.get(responseName);
         if (!fields) {
-          fields = [];
+          fields = new Set();
           fieldsByResponseName.set(responseName, fields);
         }
-        if (!fields.includes(selection)) fields.push(selection);
+        fields.add(selection);
       } else if (selection.kind === Kind.INLINE_FRAGMENT) {
         collectFields(
           selection.selectionSet,
@@ -288,6 +290,7 @@ export function StreamDirectiveOverlappingFieldsRule(
   }
 
   function report(responseName: string, a: FieldNode, b: FieldNode) {
+    if (reported.get(b)?.has(a)) return;
     let set = reported.get(a);
     if (set?.has(b)) return;
     if (!set) {
@@ -304,21 +307,36 @@ export function StreamDirectiveOverlappingFieldsRule(
   }
 
   function check(selectionSetList: ReadonlyArray<SelectionSetNode>) {
-    const fieldsByResponseName = new Map<string, FieldNode[]>();
+    // Check each group of selection sets only once; this prevents infinite
+    // recursion through fragment cycles and exponential work on fragment
+    // fan-out.
+    const key = selectionSetList
+      .map((s) => {
+        let id = selectionSetIds.get(s);
+        if (id === undefined) {
+          id = selectionSetIds.size;
+          selectionSetIds.set(s, id);
+        }
+        return id;
+      })
+      .sort((a, z) => a - z)
+      .join(",");
+    if (checkedGroups.has(key)) return;
+    checkedGroups.add(key);
+
+    const fieldsByResponseName = new Map<string, Set<FieldNode>>();
     const visitedFragments = new Set<string>();
     for (const selectionSet of selectionSetList) {
       collectFields(selectionSet, fieldsByResponseName, visitedFragments);
     }
-    for (const [responseName, fields] of fieldsByResponseName) {
-      if (fields.length < 2) continue;
+    for (const [responseName, fieldSet] of fieldsByResponseName) {
+      if (fieldSet.size < 2) continue;
+      const fields = [...fieldSet];
       for (let i = 0; i < fields.length; i++) {
-        for (let j = i + 1; j < fields.length; j++) {
-          if (
-            getDirective(fields[i], "stream") ||
-            getDirective(fields[j], "stream")
-          ) {
-            report(responseName, fields[i], fields[j]);
-          }
+        if (!getDirective(fields[i], "stream")) continue;
+        for (let j = 0; j < fields.length; j++) {
+          if (j < i) report(responseName, fields[j], fields[i]);
+          else if (j > i) report(responseName, fields[i], fields[j]);
         }
       }
       // Overlapping fields have their selection sets merged, so check those

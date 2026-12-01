@@ -210,6 +210,72 @@ describe("incremental delivery validation", () => {
     ).to.deep.equal([message]);
   });
 
+  it("handles fragment cycles alongside @stream", () => {
+    expect(
+      errorsFor(/* GraphQL */ `
+        {
+          things @stream {
+            id
+          }
+          ...F
+        }
+        fragment F on Query {
+          thing {
+            ...T
+          }
+          thing {
+            id
+          }
+        }
+        fragment T on Thing {
+          things {
+            ...T
+          }
+          things {
+            id
+          }
+        }
+      `),
+    ).to.deep.equal(['Cannot spread fragment "T" within itself.']);
+  });
+
+  it("checks fragment fan-out in polynomial time", () => {
+    const depth = 30;
+    let source = `{ things @stream { id } ...F${depth} }\nfragment F0 on Thing { id }\n`;
+    for (let i = 1; i <= depth; i++) {
+      const on = i === depth ? "Query" : "Thing";
+      source += `fragment F${i} on ${on} { a: things { ...F${i - 1} } a: things { ...F${i - 1} } b: things { ...F${i - 1} } b: things { ...F${i - 1} } }\n`;
+    }
+    expect(errorsFor(source)).to.deep.equal([]);
+  });
+
+  it("reports each overlapping pair once", () => {
+    expect(
+      errorsFor(/* GraphQL */ `
+        {
+          thing {
+            ...A
+            ...B
+          }
+          thing {
+            ...B
+            ...A
+          }
+        }
+        fragment A on Thing {
+          things @stream {
+            id
+          }
+        }
+        fragment B on Thing {
+          things {
+            id
+          }
+        }
+      `),
+    ).to.have.length(1);
+  });
+
   it("is applied by grafast()", async () => {
     const result = (await grafast({
       schema,
