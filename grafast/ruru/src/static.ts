@@ -1,4 +1,3 @@
-/// <reference lib="es2022.error" />
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { promisify } from "node:util";
 import { isPromise } from "node:util/types";
