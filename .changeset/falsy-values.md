@@ -16,8 +16,10 @@
   value as its cause.
 - Preserve falsy rejection reasons in Gra*fast* stream consumers and deliver
   falsy buffered callback values.
-- Report falsy failures from config loaders, middleware, planning, and HTTP
-  handlers as errors.
+- Report falsy failures from config loaders, planning, and HTTP handlers as
+  errors.
+- Wrap a thrown or rejected `null` in an error when delivering it to
+  `next.callback()`, which reserves a null error argument for success.
 - Handle step ID zero in stream settings and Mermaid diagrams.
 - Respect explicit zero JWT expirations and signing durations, and pass falsy
   JWT claim values through to PostgreSQL settings.

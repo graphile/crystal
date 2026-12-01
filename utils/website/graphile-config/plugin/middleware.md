@@ -145,6 +145,11 @@ code once the action is complete.
 `next.callback()` simplifies including code after `next`, regardless of whether
 `next` succeeds or fails.
 
+The callback receives `null` as its first argument on success. If the activity
+throws or rejects with `null`, the callback receives an `Error` with
+`cause: null`. All other thrown values pass through unchanged. Check
+`error !== null` to catch failures such as `throw false` or `throw undefined`.
+
 Using `next.callback()` also allows you to introduce a promise only if one is
 already present. This lets you avoid the performance overhead of promises when
 they are not necessary, and it allows your function to be used as either
@@ -161,7 +166,7 @@ export const MySpecialPlugin: GraphileConfig.Plugin = {
         event.someParameter = event.someParameter * 2;
 
         return next.callback((error, result) => {
-          if (error) {
+          if (error !== null) {
             console.error(`someAction() threw ${error}`);
             // Handle the error somehow... Or just rethrow it.
             throw error;
