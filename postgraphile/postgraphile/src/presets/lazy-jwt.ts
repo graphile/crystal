@@ -85,7 +85,7 @@ const GrafservPgJWTPlugin: GraphileConfig.Plugin = {
                   }
                   for (const [key, value] of Object.entries(claims)) {
                     if (
-                      value &&
+                      value != null &&
                       /^[a-z_][a-z0-9_]*$/i.test(key) &&
                       key.length <= 52
                     ) {

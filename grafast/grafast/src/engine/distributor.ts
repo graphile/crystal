@@ -315,9 +315,8 @@ export function distributor<TData>(
     }
 
     if (result == null) {
-      return stop(
-        stepIndex,
-        new Error(
+      return stop(stepIndex, {
+        error: new Error(
           `GrafastInternalError<330dba8c-baf0-4352-9cb7-3445e7f14bfc>: bug in Distributor; deliveredIndex: ${
             deliveredIndex[stepIndex]
           }, requestedIndex: ${
@@ -326,7 +325,7 @@ export function distributor<TData>(
             bufferIndex
           }, buffer.length: ${buffer.length}`,
         ),
-      );
+      });
     }
 
     if (isDev) {
@@ -342,11 +341,15 @@ export function distributor<TData>(
     return result;
   }
 
-  function stop(stepIndex: number, error?: unknown, advance = true) {
+  function stop(
+    stepIndex: number,
+    failure?: { error: unknown },
+    advance = true,
+  ) {
     if (!terminalResult[stepIndex]) {
       deliveredIndex[stepIndex] = Infinity;
-      if (error) {
-        const p = Promise.reject(error);
+      if (failure != null) {
+        const p = Promise.reject(failure.error);
         // Catch this error so it doesn't cause premature termination
         void p.then(undefined, noop);
         terminalResult[stepIndex] = p;
@@ -394,7 +397,7 @@ export function distributor<TData>(
       },
       throw(e) {
         abortSignal.removeEventListener("abort", onAbort);
-        return stop(stepIndex, e);
+        return stop(stepIndex, { error: e });
       },
     } satisfies AsyncIterableIterator<TData, void, never>;
 

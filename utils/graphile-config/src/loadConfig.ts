@@ -39,6 +39,13 @@ async function exists(filePath: string): Promise<boolean> {
   }
 }
 
+function loaderError(reason: unknown) {
+  const hasReason = Boolean(reason);
+  return hasReason
+    ? reason
+    : new Error("Config loader failed without an error", { cause: reason });
+}
+
 async function registerLoader(loader: Extension | null): Promise<void> {
   if (loader === null) {
     // noop
@@ -49,9 +56,7 @@ async function registerLoader(loader: Extension | null): Promise<void> {
         await registerLoader(entry);
         return;
       } catch (e) {
-        if (!firstError) {
-          firstError = e;
-        }
+        firstError ??= loaderError(e);
       }
     }
     throw firstError ?? new Error(`Empty array handler`);
@@ -85,20 +90,28 @@ function isESMError(e: unknown) {
   );
 }
 
+async function importDefaultExport(resolvedPath: string) {
+  try {
+    return (await import(pathToFileURL(resolvedPath).href)).default;
+  } catch (reason) {
+    throw loaderError(reason);
+  }
+}
+
 async function loadDefaultExport(resolvedPath: string, extension: string) {
   // Attempt to import using native TypeScript support if appropriate
-  let originalError: any;
+  let originalError: unknown;
   if (process.features.typescript && /\.[cm]?tsx?$/.test(extension)) {
     try {
       // Node has `require(esm)` support, but also for a `.cjsx` file it should
       // still use `require()`
       return fixESMShenanigans(require(resolvedPath));
     } catch (e) {
-      originalError = e;
+      originalError = loaderError(e);
       if (isESMError(e)) {
         // This is the most likely result, since TypeScript uses ESM syntax.
         try {
-          return (await import(pathToFileURL(resolvedPath).href)).default;
+          return await importDefaultExport(resolvedPath);
         } catch {
           // Nevermind; try a loader
         }
@@ -112,7 +125,7 @@ async function loadDefaultExport(resolvedPath: string, extension: string) {
     await registerLoader(jsVariants[extension]);
   } catch (e) {
     console.error(`No loader could be loaded for ${extension} files: ${e}`);
-    throw originalError;
+    throw originalError ?? loaderError(e);
   }
 
   // And now lets attempt to import
@@ -121,9 +134,9 @@ async function loadDefaultExport(resolvedPath: string, extension: string) {
   } catch (e) {
     if (isESMError(e)) {
       // It's an ESModule, so `require()` won't work. Let's use `import()`!
-      return (await import(pathToFileURL(resolvedPath).href)).default;
+      return await importDefaultExport(resolvedPath);
     } else {
-      throw e;
+      throw loaderError(e);
     }
   }
 }
@@ -141,7 +154,7 @@ export async function loadConfig(
      * want to throw the first non-ESM error raised - it might well be an
      * application error.
      */
-    let firstError: any;
+    let firstError: unknown;
     // First try one of the supported loaders.
     for (const extension of extensions) {
       if (resolvedPath.endsWith(extension)) {
@@ -149,19 +162,19 @@ export async function loadConfig(
           return await loadDefaultExport(resolvedPath, extension);
         } catch (e) {
           if (!isESMError(e)) {
-            firstError = e;
+            firstError ??= loaderError(e);
           }
           // Multiple extensions might match - e.g. both `.swc.tsx` and `.tsx`;
           // continue to the next one.
         }
       }
     }
-    if (firstError) {
+    if (firstError != null) {
       throw firstError;
     }
 
     // Fallback to direct import
-    return (await import(pathToFileURL(resolvedPath).href)).default;
+    return await importDefaultExport(resolvedPath);
   } else {
     // There's no config path; look for a `graphile.config.*`
 
@@ -175,7 +188,7 @@ export async function loadConfig(
         } catch (e) {
           if (isESMError(e)) {
             // Fallback to direct import
-            return (await import(pathToFileURL(resolvedPath).href)).default;
+            return await importDefaultExport(resolvedPath);
           } else {
             throw e;
           }

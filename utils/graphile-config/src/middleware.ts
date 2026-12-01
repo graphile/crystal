@@ -145,6 +145,13 @@ function executeMiddleware<
   return result;
 }
 
+// In an error-first callback, null in the error slot means success.
+function callbackError<T>(reason: T): T | Error {
+  return reason === null
+    ? new Error("Middleware threw or rejected with null", { cause: reason })
+    : reason;
+}
+
 function makeNext<TRawResult>(
   fn: () => TRawResult,
 ): MiddlewareNext<TRawResult> {
@@ -159,12 +166,13 @@ function makeNext<TRawResult>(
     try {
       result = fn() as PromiseOrDirect<Awaited<TRawResult>>;
     } catch (error) {
-      return callback(error, undefined as any);
+      return callback(callbackError(error), undefined as any);
     }
     if (isPromiseLike(result)) {
       return result.then(
         (result) => callback(null, result) as Awaited<TRawResult> | TRawResult,
-        callback as any,
+        (reason) =>
+          (callback as (error: object) => TRawResult)(callbackError(reason)),
       ) as TRawResult;
     } else {
       return callback(null, result);

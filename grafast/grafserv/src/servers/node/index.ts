@@ -20,6 +20,7 @@ import {
   makeGraphQLWSConfig,
   noop,
   processHeaders,
+  requestErrorOrFallback,
 } from "../../utils.ts";
 import { handleWebSocketKeepalive } from "../../websocketKeepalive.ts";
 
@@ -264,7 +265,7 @@ export class NodeGrafservBase extends GrafservBase {
         console.error("Unexpected error occurred:");
         console.error(e);
         if (typeof next === "function") {
-          next(e);
+          next(requestErrorOrFallback(e));
         } else {
           const text = "Unknown error occurred";
           res.writeHead(500, {

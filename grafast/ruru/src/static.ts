@@ -226,7 +226,14 @@ export function serveStatic(staticPath: string) {
       }
     } catch (e) {
       if (typeof next === "function") {
-        return next(e);
+        const hasReason = Boolean(e);
+        return next(
+          hasReason
+            ? e
+            : new Error("Static middleware failed without an error", {
+                cause: e,
+              }),
+        );
       } else {
         res.writeHead(500);
         res.end("Failed to setup static middleware");

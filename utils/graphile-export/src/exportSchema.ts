@@ -953,7 +953,7 @@ function declareGraphQLEntity<TKey extends GraphQLEntityName>(
 }
 
 function desc(description: string | null | undefined): t.Expression | null {
-  return description ? t.stringLiteral(description) : null;
+  return description != null ? t.stringLiteral(description) : null;
 }
 
 /**

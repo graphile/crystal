@@ -349,7 +349,10 @@ export class PgExecutor<const TName extends string = string, TSettings = any> {
         name,
       });
     } catch (e) {
-      error = e;
+      const hasReason = Boolean(e);
+      error = hasReason
+        ? e
+        : new Error("PostgreSQL query failed without an error", { cause: e });
     }
     const end = process.hrtime.bigint();
     // TODO: this should be based on the headers of the incoming request
@@ -357,7 +360,7 @@ export class PgExecutor<const TName extends string = string, TSettings = any> {
     const explainAnalyzeSafe =
       shouldExplain && !isMutation && /^\s*select/i.test(text);
     let explain: string | undefined = undefined;
-    if (shouldExplain && !error) {
+    if (shouldExplain && error == null) {
       const explainResult = await client.query<{ 0: string }>({
         text: `EXPLAIN (${
           explainAnalyzeSafe ? "ANALYZE, " : ""
@@ -413,7 +416,7 @@ export class PgExecutor<const TName extends string = string, TSettings = any> {
 %o
 
 ${
-  error
+  error != null
     ? `\
 # ERROR:
 %o%s`
@@ -437,8 +440,8 @@ ${duration}
         LOOK_DOWN,
         formatSQLForDebugging(text, error),
         values,
-        error ? error : rowResults,
-        error
+        error ?? rowResults,
+        error != null
           ? ""
           : notices?.length
             ? notices
@@ -453,7 +456,7 @@ ${duration}
         explain ??
           (shouldExplain
             ? `(Explain disabled ${
-                error ? "due to error" : "due to unknown reason"
+                error != null ? "due to error" : "due to unknown reason"
               })`
             : `(Use 'DEBUG="@dataplan/pg:PgExecutor:explain"' to enable explain)`),
         LOOK_UP,
@@ -462,7 +465,7 @@ ${duration}
     if (publish !== undefined) {
       publish(text, name, explain);
     }
-    if (error) {
+    if (error != null) {
       throw error;
     }
     if (!queryResult) {
