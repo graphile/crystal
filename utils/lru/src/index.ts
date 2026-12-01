@@ -81,11 +81,13 @@ export class LRU<KeyType = any, ValueType = any> {
   }
 
   public reset() {
-    const values = this.c.values();
+    const values = [...this.c.values()];
     this.c.clear();
     this.h = null;
     this.t = null;
     this.length = 0;
+    this.s = false;
+    this.get = quickGet;
     if (this.d !== null) {
       for (const hit of values) {
         this.d(hit.k, hit.v);

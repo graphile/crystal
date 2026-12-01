@@ -110,3 +110,28 @@ it("reset", () => {
   expect(cache.get("quux")).toBe(undefined);
   testLinkedList(cache, []);
 });
+
+it("refills to maxLength after reset", () => {
+  const cache = new LRU({ maxLength: 3 });
+  cache.set("foo", 28);
+  cache.set("bar", 29);
+  cache.set("baz", 30);
+  cache.reset();
+  cache.set("qux", 31);
+  cache.set("quux", 32);
+  cache.set("corge", 33);
+  testLinkedList(cache, ["corge", "quux", "qux"]);
+  expect(cache.get("qux")).toEqual(31);
+});
+
+it("disposes all entries on reset", () => {
+  const disposed: string[] = [];
+  const cache = new LRU({
+    maxLength: 3,
+    dispose: (key) => disposed.push(key),
+  });
+  cache.set("foo", 28);
+  cache.set("bar", 29);
+  cache.reset();
+  expect(disposed).toEqual(["foo", "bar"]);
+});
