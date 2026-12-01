@@ -1,5 +1,60 @@
 # postgraphile
 
+## 5.2.2
+
+### Patch Changes
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830)
+  Thanks [@benjie](https://github.com/benjie)! - Detect duplicate directive
+  arguments by name in `extendSchema`.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830)
+  Thanks [@benjie](https://github.com/benjie)! - Treat an empty deprecation
+  reason as a deprecation.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)
+  Thanks [@benjie](https://github.com/benjie)! - Preserve argument defaults of
+  `0`, `false`, `""`, and `null` when an argument or its variable is omitted.
+
+  Preserve explicit `null` argument defaults declared with `extendSchema`.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)
+  Thanks [@benjie](https://github.com/benjie)! - Stricter handling of falsy
+  values.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830)
+  Thanks [@benjie](https://github.com/benjie)! - Pass JWT claims such as
+  `false`, `0`, and `""` through to PostgreSQL settings.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830)
+  Thanks [@benjie](https://github.com/benjie)! - Honour zero JWT expirations and
+  signing lifetimes.
+
+- [#3290](https://github.com/graphile/crystal/pull/3290)
+  [`b9cd9fd`](https://github.com/graphile/crystal/commit/b9cd9fdc8c052adb6be48e2e25ad576fe97bd1e4)
+  Thanks [@benjie](https://github.com/benjie)! - Fix cursor pagination sometimes
+  skipping rows when an `ORDER BY` column is nullable.
+- Updated dependencies
+  [[`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830),
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830),
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729),
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729),
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830),
+  [`b9cd9fd`](https://github.com/graphile/crystal/commit/b9cd9fdc8c052adb6be48e2e25ad576fe97bd1e4)]:
+  - graphile-utils@5.1.1
+  - graphile-build@5.2.1
+  - grafast@1.2.2
+  - @dataplan/pg@1.2.2
+  - grafserv@1.0.4
+  - graphile-config@1.1.3
+  - graphile-build-pg@5.2.2
+
 ## 5.2.1
 
 ### Patch Changes
