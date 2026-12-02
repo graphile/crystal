@@ -4,13 +4,13 @@
 #> subscriptions: true
 query {
   page1: allCompoundKeys(
-    orderBy: [EXTRA_ASC, PRIMARY_KEY_ASC]
+    orderBy: [EXTRA_ASC, PERSON_ID_1_ASC, PERSON_ID_2_ASC]
     first: 1
   ) {
     ...compoundKeysConnection
   }
   page2: allCompoundKeys(
-    orderBy: [EXTRA_ASC, PRIMARY_KEY_ASC]
+    orderBy: [EXTRA_ASC, PERSON_ID_1_ASC, PERSON_ID_2_ASC]
     first: 1
     after: "WyIzNjY0MzE3ZDgwIixmYWxzZSwyLDFd"
   ) {
