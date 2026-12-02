@@ -46,19 +46,21 @@ function quickGet(this: any, key: any): any {
  * An tiny LRU cache with maximum count, identical weighting and no expiration.
  */
 export class LRU<KeyType = any, ValueType = any> {
-  public length: number;
   /** max length */
   private m: number;
-  /** head */
-  private h: Node<KeyType, ValueType> | null;
-  /** tail */
-  private t: Node<KeyType, ValueType> | null;
-  /** cache */
-  private c: Map<KeyType, Node<KeyType, ValueType>>;
   /** dispose */
   private d: ((key: KeyType, value: ValueType) => void) | null;
+
+  /** How many records are in the LRU? */
+  public length!: number;
+  /** head */
+  private h!: Node<KeyType, ValueType> | null;
+  /** tail */
+  private t!: Node<KeyType, ValueType> | null;
+  /** cache */
+  private c!: Map<KeyType, Node<KeyType, ValueType>>;
   /** saturated (length === max length) */
-  private s: boolean;
+  private s!: boolean;
 
   constructor({ maxLength, dispose }: LRUOptions<KeyType, ValueType>) {
     if (maxLength < 2) {
@@ -68,24 +70,29 @@ export class LRU<KeyType = any, ValueType = any> {
       throw new Error("Max length must be an integer");
     }
 
-    this.length = 0;
     this.m = maxLength;
+    this.d = dispose || null;
+
+    // This initializes our properties
+    this._reset();
+  }
+
+  private _reset() {
+    this.length = 0;
     this.h = null;
     this.t = null;
     this.c = new Map();
-    this.d = dispose || null;
     this.s = false;
     this.get = quickGet;
-
-    this.reset();
   }
 
   public reset() {
+    if (this.length === 0) return;
+
     const values = this.c.values();
-    this.c.clear();
-    this.h = null;
-    this.t = null;
-    this.length = 0;
+
+    this._reset();
+
     if (this.d !== null) {
       for (const hit of values) {
         this.d(hit.k, hit.v);

@@ -92,7 +92,15 @@ it("least recent 'set'", () => {
 });
 
 it("reset", () => {
-  const cache = new LRU({ maxLength: 3 });
+  let disposed: string[] = [];
+  const cache = new LRU({
+    maxLength: 3,
+    dispose(key) {
+      disposed.push(key);
+    },
+  });
+
+  // Storing 5 keys keeps last 3 and disposes first 2
   cache.set("foo", 28);
   cache.set("baz", 30);
   cache.set("bar", 29);
@@ -100,13 +108,40 @@ it("reset", () => {
   cache.set("quux", 32);
   testLinkedList(cache, ["quux", "qux", "bar"]);
   expect(cache.length).toEqual(3);
+  expect(disposed).toEqual(["foo", "baz"]);
+  disposed = [];
+
+  // Resetting cache disposes these three
   cache.reset();
   testLinkedList(cache, []);
   expect(cache.length).toEqual(0);
+  expect(disposed).toEqual(["bar", "qux", "quux"]);
+  disposed = [];
+
+  // And all the values are no longer present
   expect(cache.get("foo")).toBe(undefined);
   expect(cache.get("bar")).toBe(undefined);
   expect(cache.get("baz")).toBe(undefined);
   expect(cache.get("qux")).toBe(undefined);
   expect(cache.get("quux")).toBe(undefined);
+
+  // Another reset does nothing
+  cache.reset();
   testLinkedList(cache, []);
+  expect(cache.length).toEqual(0);
+
+  // After reset, cache behaves as if new
+  testLinkedList(cache, []);
+  expect(cache.length).toEqual(0);
+
+  // Thus setting 5 keys stores 3 and disposes first 2
+  cache.set("foo", 38);
+  cache.set("baz", 40);
+  cache.set("bar", 39);
+  cache.set("qux", 41);
+  cache.set("quux", 42);
+  testLinkedList(cache, ["quux", "qux", "bar"]);
+  expect(cache.length).toEqual(3);
+  expect(disposed).toEqual(["foo", "baz"]);
+  disposed = [];
 });
