@@ -741,14 +741,12 @@ const BookAuthorsOrderBy_BOOK_ID_ASCApply = queryBuilder => {
     attribute: "book_id",
     direction: "ASC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const BookAuthorsOrderBy_BOOK_ID_DESCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "book_id",
     direction: "DESC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const BookEditor_personIdPlan = $record => {
   return $record.get("person_id");

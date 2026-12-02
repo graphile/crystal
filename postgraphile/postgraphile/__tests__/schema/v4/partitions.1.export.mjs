@@ -1199,14 +1199,12 @@ const LocationTagsOrderBy_ENTITY_KIND_ASCApply = queryBuilder => {
     attribute: "entity_kind",
     direction: "ASC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const LocationTagsOrderBy_ENTITY_KIND_DESCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "entity_kind",
     direction: "DESC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const LocationTagsOrderBy_ENTITY_ID_ASCApply = queryBuilder => {
   queryBuilder.orderBy({
@@ -5843,14 +5841,12 @@ export const enums = {
           attribute: "timestamp",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       TIMESTAMP_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "timestamp",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       USER_ID_ASC(queryBuilder) {
         queryBuilder.orderBy({

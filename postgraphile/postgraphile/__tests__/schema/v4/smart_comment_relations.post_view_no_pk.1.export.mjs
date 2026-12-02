@@ -1026,6 +1026,18 @@ const PropertiesOrderBy_ID_DESCApply = queryBuilder => {
   });
   queryBuilder.setOrderIsUnique();
 };
+const PropertiesOrderBy_STREET_ID_ASCApply = queryBuilder => {
+  queryBuilder.orderBy({
+    attribute: "street_id",
+    direction: "ASC"
+  });
+};
+const PropertiesOrderBy_STREET_ID_DESCApply = queryBuilder => {
+  queryBuilder.orderBy({
+    attribute: "street_id",
+    direction: "DESC"
+  });
+};
 const BuildingCondition_propertyIdApply = ($condition, val) => applyAttributeCondition("property_id", TYPES.int, $condition, val);
 const BuildingCondition_nameApply = ($condition, val) => applyAttributeCondition("name", TYPES.text, $condition, val);
 const BuildingCondition_floorsApply = ($condition, val) => applyAttributeCondition("floors", TYPES.int, $condition, val);
@@ -4942,20 +4954,8 @@ export const enums = {
           direction: "DESC"
         });
       },
-      STREET_ID_ASC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "street_id",
-          direction: "ASC"
-        });
-        queryBuilder.setOrderIsUnique();
-      },
-      STREET_ID_DESC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "street_id",
-          direction: "DESC"
-        });
-        queryBuilder.setOrderIsUnique();
-      },
+      STREET_ID_ASC: PropertiesOrderBy_STREET_ID_ASCApply,
+      STREET_ID_DESC: PropertiesOrderBy_STREET_ID_DESCApply,
       STREET_NAME_ASC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "street_name",
@@ -5046,18 +5046,8 @@ export const enums = {
         });
         queryBuilder.setOrderIsUnique();
       },
-      STREET_ID_ASC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "street_id",
-          direction: "ASC"
-        });
-      },
-      STREET_ID_DESC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "street_id",
-          direction: "DESC"
-        });
-      }
+      STREET_ID_ASC: PropertiesOrderBy_STREET_ID_ASCApply,
+      STREET_ID_DESC: PropertiesOrderBy_STREET_ID_DESCApply
     }
   },
   StreetPropertiesOrderBy: {
@@ -5109,14 +5099,12 @@ export const enums = {
           attribute: "str_id",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       STR_ID_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "str_id",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       }
     }
   },
