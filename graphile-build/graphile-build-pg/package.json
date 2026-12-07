@@ -121,7 +121,7 @@
     "ruru": "workspace:^",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3",
-    "ws": "^8.22.1"
+    "ws": "^8.23.0"
   },
   "publishConfig": {
     "directory": "release",
