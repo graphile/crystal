@@ -1,3 +1,4 @@
+import { strictEqual } from "node:assert";
 import { createHook } from "node:async_hooks";
 import { setImmediate } from "node:timers/promises";
 
@@ -877,31 +878,39 @@ it("preserves successful entries when an overlapping batch fails", async () => {
   expect(batchInMeta(schema, meta, executor, [1])).to.deep.equal([1]);
 });
 
-it("reuses an in-flight key after another batch completes", async () => {
+it("shares an in-flight user lookup with a subsequent manager lookup", async () => {
+  const manager = { id: 1, managerId: null };
+  const employee = { id: 2, managerId: manager.id };
+  const users = [manager, employee];
+  const cachedUsers = new Map([[employee.id, employee]]);
   const calls: (readonly number[])[] = [];
-  const started = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
   const executor = defineBatchExecutor({
-    name: "overlapping-loads",
+    name: "users-by-id",
     keysetEquality: "strict",
-    callback: async (_options: undefined, keys: readonly number[]) => {
-      calls.push(keys);
-      if (keys.includes(1)) {
-        started.resolve();
-        await release.promise;
+    callback: async (_options: undefined, ids: readonly number[]) => {
+      calls.push(ids);
+      if (ids.every((id) => cachedUsers.has(id))) {
+        return ids.map((id) => cachedUsers.get(id)!);
       }
-      return keys;
+      await setImmediate(); // Simulate an asynchronous read on a cache miss.
+      return ids.map((id) => users.find((user) => user.id === id)!);
     },
   });
   const meta = {};
-  const first = batchInMeta(schema, meta, executor, [1]);
-  await started.promise;
-  expect(await batchInMeta(schema, meta, executor, [2])).to.deep.equal([2]);
+  const loadUser = (id: number) => batchInMeta(schema, meta, executor, [id]);
 
-  const repeated = batchInMeta(schema, meta, executor, [1]);
-  release.resolve();
-  expect(await Promise.all([first, repeated])).to.deep.equal([[1], [1]]);
-  expect(calls).to.deep.equal([[1], [2]]);
+  // The employee ID arrives from a separate lookup in the same request.
+  const employeeId = Promise.resolve(employee.id);
+  const direct = loadUser(manager.id);
+  const [report] = await loadUser(await employeeId);
+  strictEqual(report, employee);
+  const viaEmployee = loadUser(report.managerId);
+
+  expect(await Promise.all([direct, viaEmployee])).to.deep.equal([
+    [manager],
+    [manager],
+  ]);
+  expect(calls).to.deep.equal([[manager.id], [employee.id]]);
 });
 
 it("handles a per-key rejection while waiting for an older overlapping batch", async () => {
