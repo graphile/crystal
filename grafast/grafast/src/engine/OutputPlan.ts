@@ -699,12 +699,8 @@ export function getChildBucketAndIndex(
     );
   }
 
-  return followChildBucketPaths(
-    pathsFromAncestorToTargetLayerPlan(bucket.layerPlan, layerPlan),
-    bucket,
-    bucketIndex,
-    arrayIndex,
-  );
+  const paths = pathsFromAncestorToTargetLayerPlan(bucket.layerPlan, layerPlan);
+  return followChildBucketPaths(paths, bucket, bucketIndex, arrayIndex);
 }
 
 function followChildBucketPaths(
@@ -1212,6 +1208,7 @@ function makeArrayExecutor<TAsString extends boolean>(
         );
       }
       const childOutputPlan = this.child;
+      const { layerPlan: childLP } = childOutputPlan;
       const l = bucketRootValue.length;
       let string: string | undefined;
       let data: any[] | undefined;
@@ -1230,37 +1227,46 @@ function makeArrayExecutor<TAsString extends boolean>(
         const mutablePathIndex = mutablePath.push(-1) - 1;
 
         // Now to populate the children...
-        const directChild = bucket.children[childOutputPlan.layerPlan.id];
-        const paths =
-          directChild === undefined
-            ? pathsFromAncestorToTargetLayerPlan(
+        const directChildOrPaths = bucket.children[childLP.id]
+          ? ({
+              direct: true,
+              directChild: bucket.children[childLP.id],
+            } as const)
+          : ({
+              direct: false,
+              paths: pathsFromAncestorToTargetLayerPlan(
                 bucket.layerPlan,
-                childOutputPlan.layerPlan,
-              )
-            : null;
+                childLP,
+              ),
+            } as const);
+
         let childBucket: Bucket | null,
           childBucketIndex: number | null,
           lookup: number[] | undefined;
         let nullableChild: Bucket["children"][number] | undefined;
-        if (directChild !== undefined) {
+        if (directChildOrPaths.direct) {
+          const { directChild } = directChildOrPaths;
           childBucket = directChild.bucket;
           lookup = directChild.map.get(bucketIndex) as number[];
-        } else if (paths?.length === 1 && paths[0].length === 2) {
-          const [listLayer, nullableLayer] = paths[0];
-          if (
-            listLayer.reason.type === "listItem" &&
-            nullableLayer.reason.type === "nullableBoundary"
-          ) {
-            const listChild = bucket.children[listLayer.id];
-            const listIndexes = listChild?.map.get(bucketIndex);
-            if (Array.isArray(listIndexes) && listIndexes.length >= l) {
-              nullableChild = listChild.bucket.children[nullableLayer.id];
-              lookup = listIndexes;
+        } else {
+          const { paths } = directChildOrPaths;
+          if (paths.length === 1 && paths[0].length === 2) {
+            const [listLayer, nullableLayer] = paths[0];
+            if (
+              listLayer.reason.type === "listItem" &&
+              nullableLayer.reason.type === "nullableBoundary"
+            ) {
+              const listChild = bucket.children[listLayer.id];
+              const listIndexes = listChild?.map.get(bucketIndex);
+              if (Array.isArray(listIndexes) && listIndexes.length >= l) {
+                nullableChild = listChild.bucket.children[nullableLayer.id];
+                lookup = listIndexes;
+              }
             }
           }
         }
         for (let i = 0; i < l; i++) {
-          if (directChild !== undefined) {
+          if (directChildOrPaths.direct) {
             childBucketIndex = lookup![i];
           } else if (nullableChild !== undefined) {
             // The list expansion is shared by every item. Only the nullable
@@ -1270,7 +1276,8 @@ function makeArrayExecutor<TAsString extends boolean>(
             childBucket =
               childBucketIndex === null ? null : nullableChild.bucket;
           } else {
-            const c = followChildBucketPaths(paths!, bucket, bucketIndex, i);
+            const { paths } = directChildOrPaths;
+            const c = followChildBucketPaths(paths, bucket, bucketIndex, i);
             if (c !== null) {
               [childBucket, childBucketIndex] = c;
             } else {
@@ -1317,9 +1324,8 @@ function makeArrayExecutor<TAsString extends boolean>(
           | AsyncIterableIterator<any>
           | undefined;
         if (stream !== undefined) {
-          const labelStepId = (
-            childOutputPlan.layerPlan as LayerPlan<LayerPlanReasonListItem>
-          ).reason.stream?.labelStepId;
+          const labelStepId = (childLP as LayerPlan<LayerPlanReasonListItem>)
+            .reason.stream?.labelStepId;
           root.streams.push({
             root,
             path: mutablePath.slice(1),
