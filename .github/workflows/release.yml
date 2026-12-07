@@ -46,6 +46,8 @@ jobs:
       - name: Create Release Pull Request or Publish to npm
         id: changesets
         uses: changesets/action@v2
+        env:
+          CHANGESETS_NO_COMMIT: "1"
         with:
           version-script: yarn changeset-version
           publish-script: yarn changeset-publish
