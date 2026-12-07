@@ -45,15 +45,15 @@ export function batchInMeta<
     return [];
   }
 
-  const batches = metaByMetaKey[$$batches];
-  let families = batches?.get(executor) as
+  const batches = (metaByMetaKey[$$batches] ??= new Map());
+  let families = batches.get(executor) as
     | BatchOptionsIndex<TOptions, TKeyset, TResult>
     | undefined;
   if (families === undefined) {
     // Each request cache belongs to a single schema.
     checkExecutor(schema, executor);
     families = new BatchOptionsIndex(executor);
-    (batches ?? (metaByMetaKey[$$batches] = new Map())).set(executor, families);
+    batches.set(executor, families);
   }
   // ExecutionDetails.batch requires options unless TOptions includes undefined.
   const family = families.getOrCreate(options as TOptions);
