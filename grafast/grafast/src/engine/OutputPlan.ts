@@ -1258,7 +1258,7 @@ function makeArrayExecutor<TAsString extends boolean>(
             ) {
               const listChild = bucket.children[listLayer.id];
               const listIndexes = listChild?.map.get(bucketIndex);
-              if (Array.isArray(listIndexes) && listIndexes.length >= l) {
+              if (Array.isArray(listIndexes) && listIndexes.length === l) {
                 nullableChild = listChild.bucket.children[nullableLayer.id];
                 lookup = listIndexes;
               }
