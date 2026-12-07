@@ -1,5 +1,98 @@
 # graphile-utils
 
+## 5.2.0
+
+### Minor Changes
+
+- [#3196](https://github.com/graphile/crystal/pull/3196)
+  [`b6e235b`](https://github.com/graphile/crystal/commit/b6e235b596884567c1ec4cf9776ca683184040ae)
+  Thanks [@benjaie](https://github.com/benjaie)! - Extend generated type support
+  to the remaining schema helpers:
+  - `orderByAscDesc<TResource>` checks attribute names, attribute codecs and
+    callback query builders against a PostgreSQL resource type. Callbacks
+    continue to support returning either one order specification or an array.
+  - `addPgTableCondition<TScope, TValue>` shares the input value type between
+    its input field configuration and deprecated condition callback.
+  - `processSchema<TScope>` exposes the scoped build and finalize context
+    alongside the schema.
+
+### Patch Changes
+
+- [#3278](https://github.com/graphile/crystal/pull/3278)
+  [`978a2e8`](https://github.com/graphile/crystal/commit/978a2e826d3c48a2ee504c387af4eb059a983a88)
+  Thanks [@benjie](https://github.com/benjie)! - Graphile Utils now exports a
+  `scopedUtils` helper to bind Graphile helpers to a named generated type scope,
+  useful alongside `@graphile-pro/postgraphile` type generation. The returned
+  helpers can then infer table matches, attribute names, and other generated
+  types from that scope.
+
+  ```ts
+  import { scopedUtils } from "postgraphile/utils";
+
+  // These plugin factories will now automatically use the `<"api">` scope for
+  // generated types.
+  const { addPgTableOrderBy, addPgTableCondition } = scopedUtils("api");
+
+  addPgTableOrderBy("public.users", (_build, orderByAscDesc) =>
+    orderByAscDesc("BY_ID", "id"),
+  );
+  addPgTableCondition("public.users", "matchesId", (build) => {
+    // ...
+  });
+  ```
+
+- [#3289](https://github.com/graphile/crystal/pull/3289)
+  [`f4a54b8`](https://github.com/graphile/crystal/commit/f4a54b852193f15a880375110026b467615b524b)
+  Thanks [@benjie](https://github.com/benjie)! - Reduces database round trips
+  during multipass introspection, including when discovering multi-hop `@ref`
+  paths.
+
+- [#3275](https://github.com/graphile/crystal/pull/3275)
+  [`4006e74`](https://github.com/graphile/crystal/commit/4006e745910be3220ed1594ca0c4b56a4c7d4b1e)
+  Thanks [@benjie](https://github.com/benjie)! - Fix issue with untyped usage of
+  orderByAscDesc
+
+- [#3289](https://github.com/graphile/crystal/pull/3289)
+  [`828c108`](https://github.com/graphile/crystal/commit/828c108b01dd2ec1178425a784c80dc61cd01ff1)
+  Thanks [@benjie](https://github.com/benjie)! - Fixes multipass discovery of
+  enums referenced by `@foreignKey` so GraphQL fields use the expected enum
+  type. Related tables now expose their `@ref` fields when the entire ref path
+  stays within the exposed schemas.
+
+  Table-backed enum values now follow primary key order. Tables without a
+  primary key use the first unique constraint whose columns are all declared
+  `NOT NULL`.
+
+- [#3282](https://github.com/graphile/crystal/pull/3282)
+  [`581dfed`](https://github.com/graphile/crystal/commit/581dfed305527b14d84c0ccf47173b05bda0a197)
+  Thanks [@benjie](https://github.com/benjie)! - `pg-introspection` gains
+  `includePolicy` multipass introspection helper to make it easy to explicitly
+  request certain database entities be included in the introspection results.
+
+- [#3277](https://github.com/graphile/crystal/pull/3277)
+  [`c27629f`](https://github.com/graphile/crystal/commit/c27629ff48ed9fe7e65590f41b6db2898ce31e3e)
+  Thanks [@benjie](https://github.com/benjie)! - When using
+  `@graphile-pro/postgraphile` v0.4.0+ for type generation,
+  `addPgTableCondition` now infers the table's attributes for
+  `condition.where({ type: "attribute", ... })` in `apply` callbacks.
+
+- [#3276](https://github.com/graphile/crystal/pull/3276)
+  [`71d38cf`](https://github.com/graphile/crystal/commit/71d38cfba66aae28afbe85192aedeedbac423e91)
+  Thanks [@benjie](https://github.com/benjie)! - `addPgTableOrderBy`'s callback
+  gains an `orderByAscDesc` helper:
+
+  ```ts
+  addPgTableOrderBy("public.users", (_build, orderByAscDesc) =>
+    orderByAscDesc("BY_ID", "id"),
+  );
+  ```
+
+  When using the latest PostGraphile Pro plugin (v0.4.0+) to generate types,
+  this helper infers the resource from `"public.users"` and checks attribute
+  names in strings, order specs, and query builder callbacks. (The standalone
+  `orderByAscDesc` export still requires an explicit resource type for
+  table-specific checking.)
+
 ## 5.1.1
 
 ### Patch Changes
