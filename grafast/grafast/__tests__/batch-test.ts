@@ -8,12 +8,7 @@ import { it } from "mocha";
 import { batchInMeta } from "../dist/batch/batchInMeta.js";
 import { getOptionsMatcher } from "../dist/batch/batchOptions.js";
 import { isDev } from "../dist/dev.js";
-import type {
-  BatchExecutor,
-  ExecutionDetails,
-  ExecutionResultValue,
-  PromiseOrDirect,
-} from "../dist/index.js";
+import type { BatchExecutor, ExecutionDetails } from "../dist/index.js";
 import {
   constant,
   defineBatchExecutor,
@@ -882,39 +877,30 @@ it("preserves successful entries when an overlapping batch fails", async () => {
   expect(batchInMeta(schema, meta, executor, [1])).to.deep.equal([1]);
 });
 
-it("keeps keys queued while another batch's results are being cached", async () => {
-  const calls: number[][] = [];
-  const meta = {};
-  const resultWithGetter = {
-    get then() {
-      next ??= batchInMeta(schema, meta, executor, [2]);
-      return undefined;
-    },
-  };
-  type Result = number | typeof resultWithGetter;
-  let next:
-    | PromiseOrDirect<readonly ExecutionResultValue<Result>[]>
-    | undefined;
-  let joined: typeof next;
+it("reuses an in-flight key after another batch completes", async () => {
+  const calls: (readonly number[])[] = [];
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
   const executor = defineBatchExecutor({
-    name: "queue-during-result-processing",
+    name: "overlapping-loads",
     keysetEquality: "strict",
-    callback: (
-      _options: undefined,
-      keys: readonly number[],
-    ): readonly Result[] => {
-      calls.push([...keys]);
-      if (keys[0] === 2) {
-        joined ??= batchInMeta(schema, meta, executor, [2]);
+    callback: async (_options: undefined, keys: readonly number[]) => {
+      calls.push(keys);
+      if (keys.includes(1)) {
+        started.resolve();
+        await release.promise;
       }
-      return keys.map((key) => (key === 1 ? resultWithGetter : key));
+      return keys;
     },
   });
+  const meta = {};
+  const first = batchInMeta(schema, meta, executor, [1]);
+  await started.promise;
+  expect(await batchInMeta(schema, meta, executor, [2])).to.deep.equal([2]);
 
-  const first = await batchInMeta(schema, meta, executor, [1]);
-  expect(first[0]).to.equal(resultWithGetter);
-  expect(await next).to.deep.equal([2]);
-  expect(await joined).to.deep.equal([2]);
+  const repeated = batchInMeta(schema, meta, executor, [1]);
+  release.resolve();
+  expect(await Promise.all([first, repeated])).to.deep.equal([[1], [1]]);
   expect(calls).to.deep.equal([[1], [2]]);
 });
 
