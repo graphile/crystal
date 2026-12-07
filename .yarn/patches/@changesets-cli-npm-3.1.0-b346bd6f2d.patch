@@ -1,0 +1,12 @@
+diff --git a/dist/getPublishPlan.mjs b/dist/getPublishPlan.mjs
+index bf32c09e417c0a9db5605262515f646cf38e3d59..07759357ad54e7360733bc9176f63a0d97b62c5f 100644
+--- a/dist/getPublishPlan.mjs
++++ b/dist/getPublishPlan.mjs
+@@ -600,6 +600,7 @@ async function getPublishTool(packages, stage = false) {
+ 		"pnpm",
+ 		"yarn"
+ 	].includes(packageManager)) packageManager = (await detect({ cwd: packages.rootDir }))?.name ?? "npm";
++	if (packageManager === "yarn" && packages.packages.some(pkg => pkg.packageJson.publishConfig?.directory)) packageManager = "npm";
+ 	if (!["pnpm", "yarn"].includes(packageManager)) packageManager = "npm";
+ 	const version = stage || packageManager === "pnpm" || packageManager === "yarn" ? await getPackageManagerVersion(packages.rootDir, packageManager) : void 0;
+ 	if (stage) {

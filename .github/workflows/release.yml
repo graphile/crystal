@@ -45,10 +45,10 @@ jobs:
 
       - name: Create Release Pull Request or Publish to npm
         id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
-          version: yarn changeset-version
-          publish: yarn changeset-publish
+          version-script: yarn changeset-version
+          publish-script: yarn changeset-publish
 
   snapshot:
     if: github.event_name == 'workflow_dispatch' && ( github.ref_name == 'main' || github.ref_name == 'next' )

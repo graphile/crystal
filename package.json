@@ -101,14 +101,13 @@
   },
   "packageManager": "yarn@4.12.0",
   "resolutions": {
-    "@changesets/apply-release-plan@npm:^7.0.13": "patch:@changesets/apply-release-plan@npm%3A7.0.13#~/.yarn/patches/@changesets-apply-release-plan-npm-7.0.13-14603bf9e7.patch",
     "@docusaurus/plugin-content-docs@npm:3.9.2": "patch:@docusaurus/plugin-content-docs@npm%3A3.9.2#~/.yarn/patches/@docusaurus-plugin-content-docs-npm-3.9.2-65ef413098.patch",
     "@types/node": "22.x",
     "graphql": "^16.9.0"
   },
   "dependencies": {
-    "@changesets/changelog-github": "^0.5.1",
-    "@changesets/cli": "^2.29.7"
+    "@changesets/changelog-github": "^2.0.0",
+    "@changesets/cli": "patch:@changesets/cli@npm%3A3.1.0#~/.yarn/patches/@changesets-cli-npm-3.1.0-b346bd6f2d.patch"
   },
   "dependenciesMeta": {
     "sqlite3": {
