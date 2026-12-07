@@ -36,21 +36,20 @@ export function executeBatch<TOptions extends BatchOptions, TKeyset, TResult>(
     const { entries } = loadBatch;
     if (entries === null) {
       const { cache, pending } = family;
+      const clearPending = pending.size === keyCount;
       for (let i = 0; i < keyCount; i++) {
+        const key = keysets[i];
         const result = loadResults[i];
-        cache.set(keysets[i], result);
+        cache.set(key, result);
+        if (!clearPending) {
+          pending.delete(key);
+        }
         if (isPromiseLike(result)) {
           result.then(null, noop);
         }
       }
-      // Cache hits take precedence over pending entries. Once all results are
-      // cached, clear the map in one operation if no other batch is pending.
-      if (pending.size === keyCount) {
+      if (clearPending) {
         pending.clear();
-      } else {
-        for (let i = 0; i < keyCount; i++) {
-          pending.delete(keysets[i]);
-        }
       }
     } else {
       for (let i = 0; i < keyCount; i++) {
