@@ -190,3 +190,35 @@ it("streams with non-streamable step", async () => {
     hasNext: false,
   });
 });
+
+it("reads the stream label from the list layer for nullable items", async () => {
+  const schema = makeGrafastSchema({
+    typeDefs: "type Query { items: [Item] } type Item { id: Int! }",
+    objects: {
+      Query: { plans: { items: () => constant([{ id: 1 }, { id: 2 }]) } },
+    },
+    enableDeferStream: true,
+  });
+  const source = `
+    query Items($label: String!) {
+      items @stream(label: $label) { id }
+    }
+  `;
+  for (const label of ["first", "second"]) {
+    const stream = (await grafast({
+      schema,
+      source,
+      variableValues: { label },
+    })) as AsyncGenerator<AsyncExecutionResult>;
+    const payloads = [];
+    for await (const payload of stream) {
+      payloads.push(payload);
+    }
+    expect(payloads).to.deep.equal([
+      { data: { items: [] }, hasNext: true },
+      { path: ["items", 0], data: { id: 1 }, label, hasNext: true },
+      { path: ["items", 1], data: { id: 2 }, label, hasNext: true },
+      { hasNext: false },
+    ]);
+  }
+});
