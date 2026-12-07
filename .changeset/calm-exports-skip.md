@@ -1,9 +1,10 @@
 ---
 "graphile-export": minor
+_:
+  author:
+    - Dodobibi
+    - benjie
 ---
-
-author: @Dodobibi  
-author: @benjie
 
 Add `dangerouslyDisableConsistencyChecks` option to `exportSchema` (default
 `false`). Set it to `true` to skip the sanity check that runs after the file is
