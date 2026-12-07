@@ -209,6 +209,11 @@ export class OutputPlan<TType extends OutputPlanType = OutputPlanType> {
    */
   public child: OutputPlan | null = null;
   public childIsNonNull = false;
+  /** @internal Paths from this array output plan to its item output plan. */
+  public childBucketPaths: {
+    paths: readonly LayerPlan[][];
+    listItemLayerId: number | null;
+  } | null = null;
 
   /**
    * For polymorphic output plans, the Object output plan for each specific type.
@@ -551,6 +556,20 @@ export class OutputPlan<TType extends OutputPlanType = OutputPlanType> {
             "GrafastInternalError<48fabdc8-ce84-45ec-ac20-35a2af9098e0>: No child output plan for list bucket?",
           );
         }
+        const paths = pathsFromAncestorToTargetLayerPlan(
+          this.layerPlan,
+          this.child.layerPlan,
+        );
+        const path = paths.length === 1 ? paths[0] : null;
+        this.childBucketPaths = {
+          paths,
+          listItemLayerId:
+            path?.length === 2 &&
+            path[0].reason.type === "listItem" &&
+            path[1].reason.type === "nullableBoundary"
+              ? path[0].id
+              : null,
+        };
         const childIsNonNull = this.childIsNonNull;
         const directLayerPlanChild = getDirectLayerPlanChild(
           this.layerPlan,
@@ -1227,46 +1246,25 @@ function makeArrayExecutor<TAsString extends boolean>(
         const mutablePathIndex = mutablePath.push(-1) - 1;
 
         // Now to populate the children...
-        const directChildOrPaths = bucket.children[childLP.id]
-          ? ({
-              direct: true,
-              directChild: bucket.children[childLP.id],
-            } as const)
-          : ({
-              direct: false,
-              paths: pathsFromAncestorToTargetLayerPlan(
-                bucket.layerPlan,
-                childLP,
-              ),
-            } as const);
-
+        const directChild = bucket.children[childLP.id];
+        const { paths, listItemLayerId } = this.childBucketPaths!;
         let childBucket: Bucket | null,
           childBucketIndex: number | null,
           lookup: number[] | undefined;
         let nullableChild: Bucket["children"][number] | undefined;
-        if (directChildOrPaths.direct) {
-          const { directChild } = directChildOrPaths;
+        if (directChild !== undefined) {
           childBucket = directChild.bucket;
           lookup = directChild.map.get(bucketIndex) as number[];
-        } else {
-          const { paths } = directChildOrPaths;
-          if (paths.length === 1 && paths[0].length === 2) {
-            const [listLayer, nullableLayer] = paths[0];
-            if (
-              listLayer.reason.type === "listItem" &&
-              nullableLayer.reason.type === "nullableBoundary"
-            ) {
-              const listChild = bucket.children[listLayer.id];
-              const listIndexes = listChild?.map.get(bucketIndex);
-              if (Array.isArray(listIndexes) && listIndexes.length === l) {
-                nullableChild = listChild.bucket.children[nullableLayer.id];
-                lookup = listIndexes;
-              }
-            }
+        } else if (listItemLayerId !== null) {
+          const listChild = bucket.children[listItemLayerId];
+          const listIndexes = listChild?.map.get(bucketIndex);
+          if (Array.isArray(listIndexes) && listIndexes.length === l) {
+            nullableChild = listChild.bucket.children[childLP.id];
+            lookup = listIndexes;
           }
         }
         for (let i = 0; i < l; i++) {
-          if (directChildOrPaths.direct) {
+          if (directChild !== undefined) {
             childBucketIndex = lookup![i];
           } else if (nullableChild !== undefined) {
             // The list expansion is shared by every item. Only the nullable
@@ -1276,7 +1274,6 @@ function makeArrayExecutor<TAsString extends boolean>(
             childBucket =
               childBucketIndex === null ? null : nullableChild.bucket;
           } else {
-            const { paths } = directChildOrPaths;
             const c = followChildBucketPaths(paths, bucket, bucketIndex, i);
             if (c !== null) {
               [childBucket, childBucketIndex] = c;
