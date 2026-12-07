@@ -23,9 +23,8 @@ import type {
 import type { Step } from "../step.ts";
 import { stringifyJSON, stringifyString } from "../tamedevilUtils.ts";
 import { pathsFromAncestorToTargetLayerPlan } from "../utils.ts";
-import type { PayloadRoot } from "./executeOutputPlan.ts";
-import type { LayerPlan, LayerPlanReasonListItem } from "./LayerPlan.ts";
-import { hasParentLayerPlan } from "./LayerPlan.ts";
+import type { PayloadRoot, SubsequentStreamSpec } from "./executeOutputPlan.ts";
+import type { LayerPlan } from "./LayerPlan.ts";
 
 const debug = debugFactory("grafast:OutputPlan");
 const debugVerbose = debug.extend("verbose");
@@ -209,11 +208,8 @@ export class OutputPlan<TType extends OutputPlanType = OutputPlanType> {
    */
   public child: OutputPlan | null = null;
   public childIsNonNull = false;
-  /** @internal Paths from this array output plan to its item output plan. */
-  public childBucketPaths: {
-    paths: readonly LayerPlan[][];
-    listItemLayerId: number | null;
-  } | null = null;
+  /** @internal The layer that expands this particular list into items. */
+  public listItemLayerPlan: LayerPlan | null = null;
 
   /**
    * For polymorphic output plans, the Object output plan for each specific type.
@@ -551,51 +547,41 @@ export class OutputPlan<TType extends OutputPlanType = OutputPlanType> {
         break;
       }
       case "array": {
-        if (!this.child) {
+        if (this.child === null || this.listItemLayerPlan === null) {
           throw new Error(
             "GrafastInternalError<48fabdc8-ce84-45ec-ac20-35a2af9098e0>: No child output plan for list bucket?",
           );
         }
-        const paths = pathsFromAncestorToTargetLayerPlan(
-          this.layerPlan,
+        const itemLayer = this.listItemLayerPlan;
+        // Combined layers can also descend from sibling lists. Start at this
+        // list's item layer so those paths never enter its output executor.
+        const itemPaths = pathsFromAncestorToTargetLayerPlan(
+          itemLayer,
           this.child.layerPlan,
         );
-        const path = paths.length === 1 ? paths[0] : null;
-        this.childBucketPaths = {
+        const paths = itemPaths.map((suffix) => [itemLayer, ...suffix]);
+        const stream =
+          itemLayer.reason.type === "listItem" && itemLayer.reason.stream
+            ? {
+                itemLayer,
+                itemPaths,
+                labelStepId: itemLayer.reason.stream.labelStepId,
+              }
+            : null;
+        this.execute = makeArrayExecutor(
+          this.child,
           paths,
-          listItemLayerId:
-            path?.length === 2 &&
-            path[0].reason.type === "listItem" &&
-            path[1].reason.type === "nullableBoundary"
-              ? path[0].id
-              : null,
-        };
-        const childIsNonNull = this.childIsNonNull;
-        const directLayerPlanChild = getDirectLayerPlanChild(
-          this.layerPlan,
-          this.child.layerPlan,
+          this.childIsNonNull,
+          stream,
+          false,
         );
-        const canStream =
-          directLayerPlanChild.reason.type === "listItem" &&
-          !!directLayerPlanChild.reason.stream;
-
-        if (childIsNonNull) {
-          if (canStream) {
-            this.execute = arrayExecutor_nonNullable_streaming;
-            this.executeString = arrayExecutorString_nonNullable_streaming;
-          } else {
-            this.execute = arrayExecutor_nonNullable;
-            this.executeString = arrayExecutorString_nonNullable;
-          }
-        } else {
-          if (canStream) {
-            this.execute = arrayExecutor_nullable_streaming;
-            this.executeString = arrayExecutorString_nullable_streaming;
-          } else {
-            this.execute = arrayExecutor_nullable;
-            this.executeString = arrayExecutorString_nullable;
-          }
-        }
+        this.executeString = makeArrayExecutor(
+          this.child,
+          paths,
+          this.childIsNonNull,
+          stream,
+          true,
+        );
         break;
       }
       case "root":
@@ -705,6 +691,7 @@ export function getChildBucketAndIndex(
   bucket: Bucket,
   bucketIndex: number,
   arrayIndex: number | null = null,
+  plannedPaths?: readonly LayerPlan[][],
 ): [Bucket, number] | null {
   if (bucket.layerPlan === layerPlan) {
     return [bucket, bucketIndex];
@@ -718,7 +705,9 @@ export function getChildBucketAndIndex(
     );
   }
 
-  const paths = pathsFromAncestorToTargetLayerPlan(bucket.layerPlan, layerPlan);
+  const paths =
+    plannedPaths ??
+    pathsFromAncestorToTargetLayerPlan(bucket.layerPlan, layerPlan);
   return followChildBucketPaths(paths, bucket, bucketIndex, arrayIndex);
 }
 
@@ -1196,10 +1185,17 @@ const polymorphicExecutor = makePolymorphicExecutor(false);
 const polymorphicExecutorString = makePolymorphicExecutor(true);
 
 function makeArrayExecutor<TAsString extends boolean>(
+  childOutputPlan: OutputPlan,
+  paths: readonly LayerPlan[][],
   childIsNonNull: boolean,
-  canStream: boolean,
+  streamPlan: SubsequentStreamSpec["plan"] | null,
   asString: TAsString,
 ) {
+  const childLP = childOutputPlan.layerPlan;
+  const targetLayerId = childLP.id;
+  const path = paths.length === 1 ? paths[0] : null;
+  const viaListItem = path?.length === 2 && path[1].reason.type !== "listItem";
+  const firstLayerId = viaListItem ? path[0].id : targetLayerId;
   return makeExecutor({
     inner(
       bucketRootValue,
@@ -1221,13 +1217,6 @@ function makeArrayExecutor<TAsString extends boolean>(
         throw new GraphQLError("Expected an array for list completion.");
       }
 
-      if (this.child === null) {
-        throw new Error(
-          `GrafastInternalError<365fd45e-2939-411b-92a6-4f6875d8fbd3>: ${this} has no child output plan?!`,
-        );
-      }
-      const childOutputPlan = this.child;
-      const { layerPlan: childLP } = childOutputPlan;
       const l = bucketRootValue.length;
       let string: string | undefined;
       let data: any[] | undefined;
@@ -1246,33 +1235,24 @@ function makeArrayExecutor<TAsString extends boolean>(
         const mutablePathIndex = mutablePath.push(-1) - 1;
 
         // Now to populate the children...
-        const directChild = bucket.children[childLP.id];
-        const { paths, listItemLayerId } = this.childBucketPaths!;
-        let childBucket: Bucket | null,
-          childBucketIndex: number | null,
-          lookup: number[] | undefined;
-        let nullableChild: Bucket["children"][number] | undefined;
-        if (directChild !== undefined) {
-          childBucket = directChild.bucket;
-          lookup = directChild.map.get(bucketIndex) as number[];
-        } else if (listItemLayerId !== null) {
-          const listChild = bucket.children[listItemLayerId];
-          const listIndexes = listChild?.map.get(bucketIndex);
-          if (Array.isArray(listIndexes) && listIndexes.length === l) {
-            nullableChild = listChild.bucket.children[childLP.id];
-            lookup = listIndexes;
-          }
-        }
+        const firstChild = bucket.children[firstLayerId];
+        const indexes = firstChild?.map.get(bucketIndex);
+        const targetChild = viaListItem
+          ? firstChild?.bucket.children[targetLayerId]
+          : firstChild;
+        const lookup =
+          Array.isArray(indexes) && indexes.length === l ? indexes : null;
+        let childBucket: Bucket | null;
+        let childBucketIndex: number | null;
         for (let i = 0; i < l; i++) {
-          if (directChild !== undefined) {
-            childBucketIndex = lookup![i];
-          } else if (nullableChild !== undefined) {
-            // The list expansion is shared by every item. Only the nullable
-            // boundary's per-item index lookup remains.
-            childBucketIndex =
-              (nullableChild.map.get(lookup![i]) as number | undefined) ?? null;
+          if (lookup !== null) {
+            const itemIndex = lookup[i];
+            childBucketIndex = viaListItem
+              ? ((targetChild?.map.get(itemIndex) as number | undefined) ??
+                null)
+              : itemIndex;
             childBucket =
-              childBucketIndex === null ? null : nullableChild.bucket;
+              childBucketIndex === null ? null : targetChild!.bucket;
           } else {
             const c = followChildBucketPaths(paths, bucket, bucketIndex, i);
             if (c !== null) {
@@ -1316,13 +1296,12 @@ function makeArrayExecutor<TAsString extends boolean>(
           string! += "]";
         }
       }
-      if (canStream) {
+      if (streamPlan !== null) {
         const stream = (bucketRootValue as any)[$$streamMore] as
           | AsyncIterableIterator<any>
           | undefined;
         if (stream !== undefined) {
-          const labelStepId = (childLP as LayerPlan<LayerPlanReasonListItem>)
-            .reason.stream?.labelStepId;
+          const { labelStepId } = streamPlan;
           root.streams.push({
             root,
             path: mutablePath.slice(1),
@@ -1334,6 +1313,7 @@ function makeArrayExecutor<TAsString extends boolean>(
                 ? bucket.store.get(labelStepId)?.unaryValue()
                 : undefined,
             stream,
+            plan: streamPlan,
             startIndex: bucketRootValue.length,
           });
         }
@@ -1344,31 +1324,11 @@ function makeArrayExecutor<TAsString extends boolean>(
         : JSONValue;
     },
     nameExtra: `array${childIsNonNull ? "_nonNull" : ""}${
-      canStream ? "_stream" : ""
+      streamPlan !== null ? "_stream" : ""
     }`,
     asString,
   });
 }
-const arrayExecutor_nullable = makeArrayExecutor(false, false, false);
-const arrayExecutor_nullable_streaming = makeArrayExecutor(false, true, false);
-const arrayExecutor_nonNullable = makeArrayExecutor(true, false, false);
-const arrayExecutor_nonNullable_streaming = makeArrayExecutor(
-  true,
-  true,
-  false,
-);
-const arrayExecutorString_nullable = makeArrayExecutor(false, false, true);
-const arrayExecutorString_nullable_streaming = makeArrayExecutor(
-  false,
-  true,
-  true,
-);
-const arrayExecutorString_nonNullable = makeArrayExecutor(true, false, true);
-const arrayExecutorString_nonNullable_streaming = makeArrayExecutor(
-  true,
-  true,
-  true,
-);
 
 /**
  * This piggy-backs off of GraphQL.js by rewriting the request, executing it in
@@ -1666,46 +1626,4 @@ function makeObjectExecutor<TAsString extends boolean>(
     asString,
     skipNullHandling: isRoot,
   });
-}
-
-/**
- * Finds the child of `targetParent` that has a path towards `descendent` (by
- * walking backwards from descendent to targetParent).
- */
-export function getDirectLayerPlanChild(
-  targetParent: LayerPlan,
-  descendent: LayerPlan,
-): LayerPlan {
-  const child = _getDirectLayerPlanChild(targetParent, descendent);
-  if (child == null) {
-    throw new Error(
-      `GrafastInternalError<d43e06d8-c533-4e7b-b3e7-af399f19c83f>: Invalid hierarchy - could not find direct layerPlan child of ${targetParent} that leads to ${descendent}`,
-    );
-  }
-  return child;
-}
-
-function _getDirectLayerPlanChild(
-  targetParent: LayerPlan,
-  descendent: LayerPlan,
-): LayerPlan | null {
-  let directLayerPlanChild = descendent;
-  let parent: LayerPlan;
-  while (
-    hasParentLayerPlan(directLayerPlanChild.reason) &&
-    (parent = directLayerPlanChild.reason.parentLayerPlan) !== targetParent
-  ) {
-    directLayerPlanChild = parent;
-  }
-  if (directLayerPlanChild.reason.type === "combined") {
-    for (const plp of directLayerPlanChild.reason.parentLayerPlans) {
-      const dlpc = _getDirectLayerPlanChild(targetParent, plp);
-      if (dlpc) return dlpc;
-    }
-    return null;
-  } else if (directLayerPlanChild.reason.type === "root") {
-    return null;
-  } else {
-    return directLayerPlanChild;
-  }
 }

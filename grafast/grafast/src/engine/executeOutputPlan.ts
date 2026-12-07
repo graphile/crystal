@@ -5,6 +5,7 @@ import * as assert from "../assert.ts";
 import type { Bucket, RequestTools } from "../bucket.ts";
 import { isDev } from "../dev.ts";
 import type { ErrorBehavior, JSONValue } from "../interfaces.ts";
+import type { LayerPlan } from "./LayerPlan.ts";
 import type { OutputPlan } from "./OutputPlan.ts";
 
 const debug = debugFactory("grafast:OutputPlan");
@@ -90,6 +91,11 @@ export interface SubsequentStreamSpec {
   outputPlan: OutputPlan;
   label: string | undefined;
   stream: AsyncIterator<any> | Iterator<any>;
+  plan: {
+    itemLayer: LayerPlan;
+    itemPaths: readonly LayerPlan[][];
+    labelStepId: number | undefined;
+  };
   startIndex: number;
 }
 

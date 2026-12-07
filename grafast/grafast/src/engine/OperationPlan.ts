@@ -2568,6 +2568,7 @@ export class OperationPlan {
       listDepth,
       stream,
     );
+    listOutputPlan.listItemLayerPlan = $__item.layerPlan;
     const $sideEffect = $__item.layerPlan.latestSideEffectStep;
     try {
       let $item: Step;
