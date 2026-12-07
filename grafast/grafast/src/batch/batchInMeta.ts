@@ -45,10 +45,13 @@ export function batchInMeta<
     return [];
   }
 
-  const batches = (metaByMetaKey[$$batches] ??= new Map());
-  let families = batches.get(executor) as
-    | BatchOptionsIndex<TOptions, TKeyset, TResult>
-    | undefined;
+  let batches = metaByMetaKey[$$batches];
+  let families: BatchOptionsIndex<TOptions, TKeyset, TResult> | undefined;
+  if (batches === undefined) {
+    metaByMetaKey[$$batches] = batches = new Map();
+  } else {
+    families = batches.get(executor);
+  }
   if (families === undefined) {
     // Each request cache belongs to a single schema.
     checkExecutor(schema, executor);
