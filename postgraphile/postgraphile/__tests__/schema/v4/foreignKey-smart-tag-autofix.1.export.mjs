@@ -1576,9 +1576,11 @@ const personUniques = [{
   attributes: ["id"],
   isPrimary: true
 }, {
-  attributes: ["email"]
+  attributes: ["email"],
+  isIdentifier: true
 }, {
   attributes: ["about"],
+  isIdentifier: true,
   extensions: {
     tags: {
       __proto__: null,

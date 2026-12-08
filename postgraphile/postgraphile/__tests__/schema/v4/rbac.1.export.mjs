@@ -566,7 +566,8 @@ const personUniques = [{
   attributes: ["id"],
   isPrimary: true
 }, {
-  attributes: ["email"]
+  attributes: ["email"],
+  isIdentifier: true
 }];
 const person_resourceOptionsConfig = {
   executor: executor,

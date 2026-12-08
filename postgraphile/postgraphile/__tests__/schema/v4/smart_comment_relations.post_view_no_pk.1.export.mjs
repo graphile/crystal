@@ -491,6 +491,7 @@ const post_table_resourceOptionsConfig = {
 };
 const postsUniques = [{
   attributes: ["id"],
+  isIdentifier: true,
   extensions: {
     tags: {
       __proto__: null,

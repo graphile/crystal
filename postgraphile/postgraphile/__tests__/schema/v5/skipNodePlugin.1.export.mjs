@@ -2195,7 +2195,8 @@ const c_personUniques = [{
   attributes: ["id"],
   isPrimary: true
 }, {
-  attributes: ["email"]
+  attributes: ["email"],
+  isIdentifier: true
 }];
 const c_person_resourceOptionsConfig = {
   executor: executor,
