@@ -822,7 +822,7 @@ function makeExecutor<
     mutablePath: Array<string | number>,
     bucket: Bucket,
     bucketIndex: number,
-    suppliedRootValue: any = undefined,
+    suppliedRootValue?: any,
     suppliedRootFlags?: ExecutionEntryFlags,
   ) {
     let rawBucketRootValue: any;
