@@ -565,6 +565,11 @@ export class OutputPlan<TType extends OutputPlanType = OutputPlanType> {
           itemLayer,
           this.child.layerPlan,
         );
+        if (itemPaths.length === 0) {
+          throw new Error(
+            `GrafastInternalError<695db6a0-5d27-40ea-bdaa-3e2bb32e6401>: Cannot reach item output layer ${this.child.layerPlan} from ${itemLayer}`,
+          );
+        }
         const paths = itemPaths.map((suffix) => [itemLayer, ...suffix]);
         const stream =
           itemLayer.reason.type === "listItem" && itemLayer.reason.stream

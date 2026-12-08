@@ -2574,7 +2574,8 @@ export class OperationPlan {
       listDepth,
       stream,
     );
-    listOutputPlan.type.listItemLayerPlan = $__item.layerPlan;
+    const listItemLayerPlan = $__item.layerPlan;
+    listOutputPlan.type.listItemLayerPlan = listItemLayerPlan;
     const $sideEffect = $__item.layerPlan.latestSideEffectStep;
     try {
       let $item: Step;
@@ -2603,7 +2604,12 @@ export class OperationPlan {
         polymorphicPaths: newPolymorphicPaths,
         parentStep: $item,
         positionType: nullableFieldType.ofType,
-        layerPlan: $item.layerPlan,
+        // A listItem resolver can return a step from an ancestor layer (e.g.
+        // a constant). Output it once per item using the value copied there.
+        layerPlan:
+          listItemLayerPlan.ancestry[$item.layerPlan.depth] === $item.layerPlan
+            ? listItemLayerPlan
+            : $item.layerPlan,
         selections,
         parentObjectType: null,
         responseKey: null,

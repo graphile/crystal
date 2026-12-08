@@ -219,3 +219,39 @@ it("reads the stream label from the list layer for nullable items", async () => 
     { hasNext: false },
   ]);
 });
+
+it("outputs a constant returned by listItem for each initial and streamed item", async () => {
+  class ConstantItemsStep extends SyncListCallbackStep<number, number[]> {
+    listItem() {
+      return constant(42);
+    }
+  }
+
+  const schema = makeGrafastSchema({
+    typeDefs: "type Query { items: [Int] }",
+    objects: {
+      Query: {
+        plans: {
+          items: () => new ConstantItemsStep(constant(1), () => [1, 2]),
+        },
+      },
+    },
+    enableDeferStream: true,
+  });
+  const result = await grafast({ schema, source: "{ items }" });
+  expect(result).to.deep.equal({ data: { items: [42, 42] } });
+
+  const stream = (await grafast({
+    schema,
+    source: "{ items @stream(initialCount: 1) }",
+  })) as AsyncGenerator<AsyncExecutionResult>;
+  const payloads = [];
+  for await (const payload of stream) {
+    payloads.push(payload);
+  }
+  expect(payloads).to.deep.equal([
+    { data: { items: [42] }, hasNext: true },
+    { path: ["items", 1], data: 42, hasNext: true },
+    { hasNext: false },
+  ]);
+});
