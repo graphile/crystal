@@ -2473,6 +2473,10 @@ function makeOrderUniqueIfPossible<
   const firstDirection = info.orders[0]?.direction ?? "ASC";
 
   for (const c of unique.attributes) {
+    // A callback can transform the attribute into a non-unique expression.
+    if (info.orders.some((order) => order.attribute === c && !order.callback)) {
+      continue;
+    }
     info.orders.push({
       fragment: sql`${alias}.${sql.identifier(c as string)}`,
       codec: attributes![c].codec,

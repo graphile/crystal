@@ -7374,6 +7374,18 @@ const ForeignKey_cPersonByPersonIdPlan = $record => resource_c_personPgResource.
 const ForeignKeyCondition_personIdApply = ($condition, val) => applyAttributeCondition("person_id", TYPES.int, $condition, val);
 const ForeignKeyCondition_compoundKey1Apply = ($condition, val) => applyAttributeCondition("compound_key_1", TYPES.int, $condition, val);
 const ForeignKeyCondition_compoundKey2Apply = ($condition, val) => applyAttributeCondition("compound_key_2", TYPES.int, $condition, val);
+const ForeignKeyOrderBy_COMPOUND_KEY_1_ASCApply = queryBuilder => {
+  queryBuilder.orderBy({
+    attribute: "compound_key_1",
+    direction: "ASC"
+  });
+};
+const ForeignKeyOrderBy_COMPOUND_KEY_1_DESCApply = queryBuilder => {
+  queryBuilder.orderBy({
+    attribute: "compound_key_1",
+    direction: "DESC"
+  });
+};
 const ForeignKeyOrderBy_COMPOUND_KEY_2_ASCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "compound_key_2",
@@ -24583,14 +24595,12 @@ export const enums = {
           attribute: "person_id_1",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       PERSON_ID_1_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "person_id_1",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       PERSON_ID_2_ASC(queryBuilder) {
         queryBuilder.orderBy({
@@ -25018,18 +25028,8 @@ export const enums = {
   },
   ForeignKeyOrderBy: {
     values: {
-      COMPOUND_KEY_1_ASC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "compound_key_1",
-          direction: "ASC"
-        });
-      },
-      COMPOUND_KEY_1_DESC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "compound_key_1",
-          direction: "DESC"
-        });
-      },
+      COMPOUND_KEY_1_ASC: ForeignKeyOrderBy_COMPOUND_KEY_1_ASCApply,
+      COMPOUND_KEY_1_DESC: ForeignKeyOrderBy_COMPOUND_KEY_1_DESCApply,
       COMPOUND_KEY_2_ASC: ForeignKeyOrderBy_COMPOUND_KEY_2_ASCApply,
       COMPOUND_KEY_2_DESC: ForeignKeyOrderBy_COMPOUND_KEY_2_DESCApply,
       PERSON_ID_ASC(queryBuilder) {
@@ -25362,20 +25362,8 @@ export const enums = {
   },
   UniqueForeignKeyOrderBy: {
     values: {
-      COMPOUND_KEY_1_ASC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "compound_key_1",
-          direction: "ASC"
-        });
-        queryBuilder.setOrderIsUnique();
-      },
-      COMPOUND_KEY_1_DESC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "compound_key_1",
-          direction: "DESC"
-        });
-        queryBuilder.setOrderIsUnique();
-      },
+      COMPOUND_KEY_1_ASC: ForeignKeyOrderBy_COMPOUND_KEY_1_ASCApply,
+      COMPOUND_KEY_1_DESC: ForeignKeyOrderBy_COMPOUND_KEY_1_DESCApply,
       COMPOUND_KEY_2_ASC: ForeignKeyOrderBy_COMPOUND_KEY_2_ASCApply,
       COMPOUND_KEY_2_DESC: ForeignKeyOrderBy_COMPOUND_KEY_2_DESCApply
     }

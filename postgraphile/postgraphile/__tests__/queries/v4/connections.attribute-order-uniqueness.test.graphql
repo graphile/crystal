@@ -1,0 +1,27 @@
+## expect(errors).toBeFalsy();
+## expect(data.asc.edges).toHaveLength(3);
+## expect(new Set(data.asc.edges.map(edge => edge.cursor)).size).toBe(3);
+## expect(data.desc.edges).toHaveLength(3);
+## expect(new Set(data.desc.edges.map(edge => edge.cursor)).size).toBe(3);
+## expect(JSON.parse(Buffer.from(data.single.edges[0].cursor, "base64")).slice(1)).toEqual([data.single.edges[0].node.email]);
+#> schema: ["b", "c"]
+{
+  asc: allCompoundKeys(condition: { personId1: 2 }, orderBy: PERSON_ID_1_ASC) {
+    edges {
+      cursor
+    }
+  }
+  desc: allCompoundKeys(condition: { personId1: 2 }, orderBy: PERSON_ID_1_DESC) {
+    edges {
+      cursor
+    }
+  }
+  single: allPeople(first: 1, orderBy: EMAIL_ASC) {
+    edges {
+      cursor
+      node {
+        email
+      }
+    }
+  }
+}

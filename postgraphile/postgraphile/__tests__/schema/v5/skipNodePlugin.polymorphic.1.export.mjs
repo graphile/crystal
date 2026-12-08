@@ -4328,14 +4328,12 @@ const AwsApplicationFirstPartyVulnerabilityOrderBy_AWS_APPLICATION_ID_ASCApply =
     attribute: "aws_application_id",
     direction: "ASC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const AwsApplicationFirstPartyVulnerabilityOrderBy_AWS_APPLICATION_ID_DESCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "aws_application_id",
     direction: "DESC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const AwsApplicationFirstPartyVulnerabilityOrderBy_FIRST_PARTY_VULNERABILITY_ID_ASCApply = queryBuilder => {
   queryBuilder.orderBy({
@@ -4453,14 +4451,12 @@ const GcpApplicationFirstPartyVulnerabilityOrderBy_GCP_APPLICATION_ID_ASCApply =
     attribute: "gcp_application_id",
     direction: "ASC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const GcpApplicationFirstPartyVulnerabilityOrderBy_GCP_APPLICATION_ID_DESCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "gcp_application_id",
     direction: "DESC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const GcpApplicationThirdPartyVulnerability_thirdPartyVulnerabilityIdPlan = $record => {
   return $record.get("third_party_vulnerability_id");
@@ -4847,20 +4843,6 @@ const SingleTableItemRelation_singleTableItemByChildIdPlan = $record => otherSou
   id: $record.get("child_id")
 });
 const SingleTableItemRelationCondition_childIdApply = ($condition, val) => applyAttributeCondition("child_id", TYPES.int, $condition, val);
-const SingleTableItemRelationOrderBy_PARENT_ID_ASCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "parent_id",
-    direction: "ASC"
-  });
-  queryBuilder.setOrderIsUnique();
-};
-const SingleTableItemRelationOrderBy_PARENT_ID_DESCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "parent_id",
-    direction: "DESC"
-  });
-  queryBuilder.setOrderIsUnique();
-};
 const SingleTableItemRelationOrderBy_CHILD_ID_ASCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "child_id",
@@ -22933,8 +22915,8 @@ export const enums = {
     values: {
       CHILD_ID_ASC: SingleTableItemRelationOrderBy_CHILD_ID_ASCApply,
       CHILD_ID_DESC: SingleTableItemRelationOrderBy_CHILD_ID_DESCApply,
-      PARENT_ID_ASC: SingleTableItemRelationOrderBy_PARENT_ID_ASCApply,
-      PARENT_ID_DESC: SingleTableItemRelationOrderBy_PARENT_ID_DESCApply,
+      PARENT_ID_ASC: SingleTableItemOrderBy_PARENT_ID_ASCApply,
+      PARENT_ID_DESC: SingleTableItemOrderBy_PARENT_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
         relational_item_relation_composite_pksUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -22959,8 +22941,8 @@ export const enums = {
     values: {
       CHILD_ID_ASC: SingleTableItemRelationOrderBy_CHILD_ID_ASCApply,
       CHILD_ID_DESC: SingleTableItemRelationOrderBy_CHILD_ID_DESCApply,
-      PARENT_ID_ASC: SingleTableItemRelationOrderBy_PARENT_ID_ASCApply,
-      PARENT_ID_DESC: SingleTableItemRelationOrderBy_PARENT_ID_DESCApply,
+      PARENT_ID_ASC: SingleTableItemOrderBy_PARENT_ID_ASCApply,
+      PARENT_ID_DESC: SingleTableItemOrderBy_PARENT_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
         relational_item_relationsUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -23241,8 +23223,8 @@ export const enums = {
     values: {
       CHILD_ID_ASC: SingleTableItemRelationOrderBy_CHILD_ID_ASCApply,
       CHILD_ID_DESC: SingleTableItemRelationOrderBy_CHILD_ID_DESCApply,
-      PARENT_ID_ASC: SingleTableItemRelationOrderBy_PARENT_ID_ASCApply,
-      PARENT_ID_DESC: SingleTableItemRelationOrderBy_PARENT_ID_DESCApply,
+      PARENT_ID_ASC: SingleTableItemOrderBy_PARENT_ID_ASCApply,
+      PARENT_ID_DESC: SingleTableItemOrderBy_PARENT_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
         single_table_item_relation_composite_pksUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -23267,8 +23249,8 @@ export const enums = {
     values: {
       CHILD_ID_ASC: SingleTableItemRelationOrderBy_CHILD_ID_ASCApply,
       CHILD_ID_DESC: SingleTableItemRelationOrderBy_CHILD_ID_DESCApply,
-      PARENT_ID_ASC: SingleTableItemRelationOrderBy_PARENT_ID_ASCApply,
-      PARENT_ID_DESC: SingleTableItemRelationOrderBy_PARENT_ID_DESCApply,
+      PARENT_ID_ASC: SingleTableItemOrderBy_PARENT_ID_ASCApply,
+      PARENT_ID_DESC: SingleTableItemOrderBy_PARENT_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
         single_table_item_relationsUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({

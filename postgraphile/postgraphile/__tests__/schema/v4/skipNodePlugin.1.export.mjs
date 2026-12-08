@@ -24365,14 +24365,12 @@ export const enums = {
           attribute: "person_id_1",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       PERSON_ID_1_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "person_id_1",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       PERSON_ID_2_ASC(queryBuilder) {
         queryBuilder.orderBy({
