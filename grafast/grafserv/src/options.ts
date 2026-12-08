@@ -5,6 +5,7 @@ import type { AsyncExecutionResult, ExecutionResult } from "grafast/graphql";
 import * as graphql from "grafast/graphql";
 
 import type { MaskErrorFn } from "./interfaces.ts";
+import { mapPayloadErrors, operationError } from "./payloadErrors.ts";
 
 const { GraphQLError } = graphql;
 // Only the non-ambiguous characters
@@ -31,7 +32,10 @@ export function defaultMaskError(
   if (!error.originalError && error instanceof GraphQLError) {
     // Things like 'Cannot return null for non-nullable field'
     return error;
-  } else if (error.originalError instanceof GraphQLError) {
+  } else if (
+    error.originalError instanceof GraphQLError &&
+    error.originalError.originalError == null
+  ) {
     return error;
   } else if (error.originalError != null && isSafeError(error.originalError)) {
     return new GraphQLError(error.originalError.message, {
@@ -108,15 +112,24 @@ export function optionsFromConfig(config: GraphileConfig.ResolvedPreset) {
   const maskError = rawMaskError
     ? makeMaskError(rawMaskError)
     : defaultMaskError;
-  const maskPayload = (payload: any) => {
-    if (payload.errors !== undefined) {
-      payload.errors = payload.errors.map(maskError);
-    }
-    return payload;
-  };
+  const maskPayload = (payload: any) => mapPayloadErrors(payload, maskError);
   const maskIterator = (
     result: AsyncGenerator<AsyncExecutionResult>,
   ): AsyncGenerator<AsyncExecutionResult> => {
+    async function invoke(
+      method: "next" | "return" | "throw",
+      args: [] | [any],
+    ) {
+      let ir: IteratorResult<AsyncExecutionResult>;
+      try {
+        ir = await Reflect.apply(result[method], result, args);
+      } catch (reason) {
+        throw maskError(operationError(reason));
+      }
+      if (ir.value == null) return ir;
+      const value = maskPayload(ir.value);
+      return value === ir.value ? ir : { done: ir.done, value };
+    }
     return {
       [Symbol.asyncIterator]() {
         return this;
@@ -125,21 +138,13 @@ export function optionsFromConfig(config: GraphileConfig.ResolvedPreset) {
         await this.return(undefined);
       },
       return(value) {
-        return result.return(value);
+        return invoke("return", [value]);
       },
       throw(e) {
-        return result.throw(e);
+        return invoke("throw", [e]);
       },
-      async next(...args: any) {
-        const ir = await result.next(...args);
-        if (ir.value != null) {
-          return {
-            done: ir.done,
-            value: maskPayload(ir.value),
-          };
-        } else {
-          return ir;
-        }
+      next(...args) {
+        return invoke("next", args);
       },
     };
   };
