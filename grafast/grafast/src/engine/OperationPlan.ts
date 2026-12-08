@@ -229,7 +229,6 @@ export interface MetaByMetaKey {
 
 const REASON_ROOT = Object.freeze({ type: "root" });
 const OUTPUT_PLAN_TYPE_NULL = Object.freeze({ mode: "null" });
-const OUTPUT_PLAN_TYPE_ARRAY = Object.freeze({ mode: "array" });
 const newValueStepCallback = (isImmutable: boolean) =>
   new __ValueStep(isImmutable);
 
@@ -2273,7 +2272,7 @@ export class OperationPlan {
       const listOutputPlan = new OutputPlan(
         parentLayerPlan,
         $list,
-        OUTPUT_PLAN_TYPE_ARRAY,
+        { mode: "array", listItemLayerPlan: null },
         locationDetails,
       );
       parentOutputPlan.addChild(parentObjectType, responseKey, {
@@ -2568,7 +2567,7 @@ export class OperationPlan {
       listDepth,
       stream,
     );
-    listOutputPlan.listItemLayerPlan = $__item.layerPlan;
+    listOutputPlan.type.listItemLayerPlan = $__item.layerPlan;
     const $sideEffect = $__item.layerPlan.latestSideEffectStep;
     try {
       let $item: Step;

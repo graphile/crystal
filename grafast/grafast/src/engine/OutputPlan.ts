@@ -101,6 +101,8 @@ export type OutputPlanTypeArray = {
    * Return a list of the same length if an array
    */
   mode: "array";
+  /** The layer that expands this list into items. */
+  listItemLayerPlan: LayerPlan | null;
 };
 export type OutputPlanTypeLeaf = {
   /**
@@ -208,8 +210,6 @@ export class OutputPlan<TType extends OutputPlanType = OutputPlanType> {
    */
   public child: OutputPlan | null = null;
   public childIsNonNull = false;
-  /** @internal The layer that expands this particular list into items. */
-  public listItemLayerPlan: LayerPlan | null = null;
 
   /**
    * For polymorphic output plans, the Object output plan for each specific type.
@@ -547,12 +547,12 @@ export class OutputPlan<TType extends OutputPlanType = OutputPlanType> {
         break;
       }
       case "array": {
-        if (this.child === null || this.listItemLayerPlan === null) {
+        const itemLayer = this.type.listItemLayerPlan;
+        if (this.child === null || itemLayer === null) {
           throw new Error(
             "GrafastInternalError<48fabdc8-ce84-45ec-ac20-35a2af9098e0>: No child output plan for list bucket?",
           );
         }
-        const itemLayer = this.listItemLayerPlan;
         // Combined layers can also descend from sibling lists. Start at this
         // list's item layer so those paths never enter its output executor.
         const itemPaths = pathsFromAncestorToTargetLayerPlan(
