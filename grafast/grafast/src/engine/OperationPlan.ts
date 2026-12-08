@@ -2272,7 +2272,14 @@ export class OperationPlan {
       const listOutputPlan = new OutputPlan(
         parentLayerPlan,
         $list,
-        { mode: "array", listItemLayerPlan: null },
+        {
+          mode: "array",
+          listItemLayerPlan: null,
+          paths: EMPTY_ARRAY,
+          itemLayerId: null,
+          mappedLayerId: null,
+          streamPlan: null,
+        },
         locationDetails,
       );
       parentOutputPlan.addChild(parentObjectType, responseKey, {
