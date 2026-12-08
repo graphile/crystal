@@ -1113,8 +1113,13 @@ const argDetailsSimple_login = [{
   pgCodec: TYPES.int,
   postgresArgName: "a"
 }];
-const makeArgs_login = (args, path = []) => argDetailsSimple_login.map(details => makeArg(path, args, details));
-const resource_loginPgResource = registry.pgResources["login"];
+const makeCustomMutationPlan = (makeArgs, resource) => ($root, args, _info) => {
+  const selectArgs = makeArgs(args, ["input"]);
+  const $result = resource.execute(selectArgs, "mutation");
+  return object({
+    result: $result
+  });
+};
 function pgSelectFromPayload($payload) {
   const $result = $payload.getStepForKey("result");
   const $parent = "getParentStep" in $result ? $result.getParentStep() : $result;
@@ -1129,7 +1134,6 @@ function applyInputArgViaPgSelect(_, $payload, arg) {
   const $pgSelect = pgSelectFromPayload($payload);
   arg.apply($pgSelect);
 }
-const resource_getflamblePgResource = registry.pgResources["getflamble"];
 function applyInputToInsert(_, $object) {
   return $object;
 }
@@ -3852,25 +3856,13 @@ export const objects = {
         }
       },
       getflamble: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_person_full_name(args, ["input"]);
-          const $result = resource_getflamblePgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan(makeArgs_person_full_name, registry.pgResources["getflamble"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       login: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_login(args, ["input"]);
-          const $result = resource_loginPgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan((args, path = []) => argDetailsSimple_login.map(details => makeArg(path, args, details)), registry.pgResources["login"]),
         args: {
           input: applyInputArgViaPgSelect
         }

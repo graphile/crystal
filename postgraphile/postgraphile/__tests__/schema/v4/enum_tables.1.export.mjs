@@ -1068,7 +1068,6 @@ function makeArg(path, args, details) {
     name: postgresArgName ?? undefined
   };
 }
-const makeArgs_referencing_table_mutation = (args, path = []) => argDetailsSimple_referencing_table_mutation.map(details => makeArg(path, args, details));
 const resource_referencing_table_mutationPgResource = registry.pgResources["referencing_table_mutation"];
 function pgSelectFromPayload($payload) {
   const $result = $payload.getStepForKey("result");
@@ -2236,13 +2235,13 @@ export const objects = {
         }
       },
       referencingTableMutation: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_referencing_table_mutation(args, ["input"]);
+        plan: (makeArgs => ($root, args, _info) => {
+          const selectArgs = makeArgs(args, ["input"]);
           const $result = resource_referencing_table_mutationPgResource.execute(selectArgs, "mutation");
           return object({
             result: $result
           });
-        },
+        })((args, path = []) => argDetailsSimple_referencing_table_mutation.map(details => makeArg(path, args, details))),
         args: {
           input(_, $payload, arg) {
             const $pgSelect = pgSelectFromPayload($payload);

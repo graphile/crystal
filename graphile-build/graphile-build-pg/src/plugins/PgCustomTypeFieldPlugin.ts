@@ -350,6 +350,23 @@ const applyInputArgViaPgSelect = EXPORTABLE(
   "applyInputArgViaPgSelect",
 );
 
+// Keep the field-specific arguments in the exported schema and share the plan
+// factory across mutation fields.
+const makeCustomMutationPlan = EXPORTABLE(
+  (object) =>
+    (
+      makeArgs: (args: FieldArgs, path?: string[]) => PgSelectArgumentSpec[],
+      resource: PgResource,
+    ): FieldPlanResolver<Step, any, any> =>
+    ($root, args, _info) => {
+      const selectArgs = makeArgs(args, ["input"]);
+      const $result = resource.execute(selectArgs, "mutation");
+      return object({ result: $result });
+    },
+  [object],
+  "makeCustomMutationPlan",
+);
+
 const planCustomMutationPayloadResult = EXPORTABLE(
   () =>
     (
@@ -1189,14 +1206,9 @@ function modFields(
           : isRootMutation
             ? // Mutation uses 'args.input' rather than 'args'
               EXPORTABLE(
-                (makeArgs, object, resource) => ($root, args, _info) => {
-                  const selectArgs = makeArgs(args, ["input"]);
-                  const $result = resource.execute(selectArgs, "mutation");
-                  return object({
-                    result: $result,
-                  });
-                },
-                [makeArgs, object, resource],
+                (makeArgs, makeCustomMutationPlan, resource) =>
+                  makeCustomMutationPlan(makeArgs, resource),
+                [makeArgs, makeCustomMutationPlan, resource],
                 `${resource.name}_getSelectPlanFromParentAndArgs`,
               )
             : // Otherwise computed:

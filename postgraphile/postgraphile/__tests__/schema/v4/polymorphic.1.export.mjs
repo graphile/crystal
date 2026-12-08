@@ -5734,7 +5734,6 @@ const argDetailsSimple_custom_delete_relational_item = [{
     return otherSource_relational_itemsPgResource.get(getSpec($nodeId));
   }
 }];
-const makeArgs_custom_delete_relational_item = (args, path = []) => argDetailsSimple_custom_delete_relational_item.map(details => makeArg(path, args, details));
 const resource_custom_delete_relational_itemPgResource = registry.pgResources["custom_delete_relational_item"];
 function pgSelectFromPayload($payload) {
   const $result = $payload.getStepForKey("result");
@@ -15875,13 +15874,13 @@ export const objects = {
         }
       },
       customDeleteRelationalItem: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_custom_delete_relational_item(args, ["input"]);
+        plan: (makeArgs => ($root, args, _info) => {
+          const selectArgs = makeArgs(args, ["input"]);
           const $result = resource_custom_delete_relational_itemPgResource.execute(selectArgs, "mutation");
           return object({
             result: $result
           });
-        },
+        })((args, path = []) => argDetailsSimple_custom_delete_relational_item.map(details => makeArg(path, args, details))),
         args: {
           input(_, $payload, arg) {
             const $pgSelect = pgSelectFromPayload($payload);

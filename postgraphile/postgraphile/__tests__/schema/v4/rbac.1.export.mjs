@@ -1179,7 +1179,6 @@ function makeArg(path, args, details) {
     name: postgresArgName ?? undefined
   };
 }
-const makeArgs_left_arm_identity = (args, path = []) => argDetailsSimple_left_arm_identity.map(details => makeArg(path, args, details));
 const resource_left_arm_identityPgResource = registry.pgResources["left_arm_identity"];
 function pgSelectFromPayload($payload) {
   const $result = $payload.getStepForKey("result");
@@ -2844,13 +2843,13 @@ export const objects = {
         }
       },
       leftArmIdentity: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_left_arm_identity(args, ["input"]);
+        plan: (makeArgs => ($root, args, _info) => {
+          const selectArgs = makeArgs(args, ["input"]);
           const $result = resource_left_arm_identityPgResource.execute(selectArgs, "mutation");
           return object({
             result: $result
           });
-        },
+        })((args, path = []) => argDetailsSimple_left_arm_identity.map(details => makeArg(path, args, details))),
         args: {
           input(_, $payload, arg) {
             const $pgSelect = pgSelectFromPayload($payload);

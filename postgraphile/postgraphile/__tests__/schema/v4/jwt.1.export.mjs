@@ -1678,8 +1678,13 @@ const argDetailsSimple_authenticate = [{
   pgCodec: TYPES.bigint,
   postgresArgName: "c"
 }];
-const makeArgs_authenticate = (args, path = []) => argDetailsSimple_authenticate.map(details => makeArg(path, args, details));
-const resource_authenticatePgResource = registry.pgResources["authenticate"];
+const makeCustomMutationPlan = (makeArgs, resource) => ($root, args, _info) => {
+  const selectArgs = makeArgs(args, ["input"]);
+  const $result = resource.execute(selectArgs, "mutation");
+  return object({
+    result: $result
+  });
+};
 function pgSelectFromPayload($payload) {
   const $result = $payload.getStepForKey("result");
   const $parent = "getParentStep" in $result ? $result.getParentStep() : $result;
@@ -1694,7 +1699,6 @@ function applyInputArgViaPgSelect(_, $payload, arg) {
   const $pgSelect = pgSelectFromPayload($payload);
   arg.apply($pgSelect);
 }
-const resource_authenticate_failPgResource = registry.pgResources["authenticate_fail"];
 const argDetailsSimple_authenticate_many = [{
   graphqlArgName: "a",
   pgCodec: TYPES.int,
@@ -1708,8 +1712,6 @@ const argDetailsSimple_authenticate_many = [{
   pgCodec: TYPES.bigint,
   postgresArgName: "c"
 }];
-const makeArgs_authenticate_many = (args, path = []) => argDetailsSimple_authenticate_many.map(details => makeArg(path, args, details));
-const resource_authenticate_manyPgResource = registry.pgResources["authenticate_many"];
 const argDetailsSimple_authenticate_payload = [{
   graphqlArgName: "a",
   pgCodec: TYPES.int,
@@ -1723,36 +1725,26 @@ const argDetailsSimple_authenticate_payload = [{
   pgCodec: TYPES.bigint,
   postgresArgName: "c"
 }];
-const makeArgs_authenticate_payload = (args, path = []) => argDetailsSimple_authenticate_payload.map(details => makeArg(path, args, details));
-const resource_authenticate_payloadPgResource = registry.pgResources["authenticate_payload"];
 const argDetailsSimple_compound_type_array_mutation = [{
   graphqlArgName: "object",
   pgCodec: compoundTypeCodec,
   postgresArgName: "object"
 }];
-const makeArgs_compound_type_array_mutation = (args, path = []) => argDetailsSimple_compound_type_array_mutation.map(details => makeArg(path, args, details));
-const resource_compound_type_array_mutationPgResource = registry.pgResources["compound_type_array_mutation"];
 const argDetailsSimple_compound_type_mutation = [{
   graphqlArgName: "object",
   pgCodec: compoundTypeCodec,
   postgresArgName: "object"
 }];
-const makeArgs_compound_type_mutation = (args, path = []) => argDetailsSimple_compound_type_mutation.map(details => makeArg(path, args, details));
-const resource_compound_type_mutationPgResource = registry.pgResources["compound_type_mutation"];
 const argDetailsSimple_compound_type_set_mutation = [{
   graphqlArgName: "object",
   pgCodec: compoundTypeCodec,
   postgresArgName: "object"
 }];
-const makeArgs_compound_type_set_mutation = (args, path = []) => argDetailsSimple_compound_type_set_mutation.map(details => makeArg(path, args, details));
-const resource_compound_type_set_mutationPgResource = registry.pgResources["compound_type_set_mutation"];
 const argDetailsSimple_guid_fn = [{
   graphqlArgName: "g",
   pgCodec: guidCodec,
   postgresArgName: "g"
 }];
-const makeArgs_guid_fn = (args, path = []) => argDetailsSimple_guid_fn.map(details => makeArg(path, args, details));
-const resource_guid_fnPgResource = registry.pgResources["guid_fn"];
 const argDetailsSimple_list_bde_mutation = [{
   graphqlArgName: "b",
   pgCodec: LIST_TYPES.text,
@@ -1766,8 +1758,6 @@ const argDetailsSimple_list_bde_mutation = [{
   pgCodec: TYPES.text,
   postgresArgName: "e"
 }];
-const makeArgs_list_bde_mutation = (args, path = []) => argDetailsSimple_list_bde_mutation.map(details => makeArg(path, args, details));
-const resource_list_bde_mutationPgResource = registry.pgResources["list_bde_mutation"];
 const argDetailsSimple_mult_1 = [{
   graphqlArgName: "arg0",
   pgCodec: TYPES.int
@@ -1775,8 +1765,6 @@ const argDetailsSimple_mult_1 = [{
   graphqlArgName: "arg1",
   pgCodec: TYPES.int
 }];
-const makeArgs_mult_1 = (args, path = []) => argDetailsSimple_mult_1.map(details => makeArg(path, args, details));
-const resource_mult_1PgResource = registry.pgResources["mult_1"];
 const argDetailsSimple_mult_2 = [{
   graphqlArgName: "arg0",
   pgCodec: TYPES.int
@@ -1784,8 +1772,6 @@ const argDetailsSimple_mult_2 = [{
   graphqlArgName: "arg1",
   pgCodec: TYPES.int
 }];
-const makeArgs_mult_2 = (args, path = []) => argDetailsSimple_mult_2.map(details => makeArg(path, args, details));
-const resource_mult_2PgResource = registry.pgResources["mult_2"];
 const argDetailsSimple_mult_3 = [{
   graphqlArgName: "arg0",
   pgCodec: TYPES.int
@@ -1793,8 +1779,6 @@ const argDetailsSimple_mult_3 = [{
   graphqlArgName: "arg1",
   pgCodec: TYPES.int
 }];
-const makeArgs_mult_3 = (args, path = []) => argDetailsSimple_mult_3.map(details => makeArg(path, args, details));
-const resource_mult_3PgResource = registry.pgResources["mult_3"];
 const argDetailsSimple_mult_4 = [{
   graphqlArgName: "arg0",
   pgCodec: TYPES.int
@@ -1802,17 +1786,11 @@ const argDetailsSimple_mult_4 = [{
   graphqlArgName: "arg1",
   pgCodec: TYPES.int
 }];
-const makeArgs_mult_4 = (args, path = []) => argDetailsSimple_mult_4.map(details => makeArg(path, args, details));
-const resource_mult_4PgResource = registry.pgResources["mult_4"];
-const resource_type_function_connection_mutationPgResource = registry.pgResources["type_function_connection_mutation"];
-const resource_type_function_list_mutationPgResource = registry.pgResources["type_function_list_mutation"];
 const argDetailsSimple_type_function_mutation = [{
   graphqlArgName: "id",
   pgCodec: TYPES.int,
   postgresArgName: "id"
 }];
-const makeArgs_type_function_mutation = (args, path = []) => argDetailsSimple_type_function_mutation.map(details => makeArg(path, args, details));
-const resource_type_function_mutationPgResource = registry.pgResources["type_function_mutation"];
 function applyInputToInsert(_, $object) {
   return $object;
 }
@@ -4282,85 +4260,43 @@ export const objects = {
     assertStep: __ValueStep,
     plans: {
       authenticate: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_authenticate(args, ["input"]);
-          const $result = resource_authenticatePgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan((args, path = []) => argDetailsSimple_authenticate.map(details => makeArg(path, args, details)), registry.pgResources["authenticate"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       authenticateFail: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_type_function_connection(args, ["input"]);
-          const $result = resource_authenticate_failPgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan(makeArgs_type_function_connection, registry.pgResources["authenticate_fail"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       authenticateMany: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_authenticate_many(args, ["input"]);
-          const $result = resource_authenticate_manyPgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan((args, path = []) => argDetailsSimple_authenticate_many.map(details => makeArg(path, args, details)), registry.pgResources["authenticate_many"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       authenticatePayload: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_authenticate_payload(args, ["input"]);
-          const $result = resource_authenticate_payloadPgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan((args, path = []) => argDetailsSimple_authenticate_payload.map(details => makeArg(path, args, details)), registry.pgResources["authenticate_payload"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       compoundTypeArrayMutation: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_compound_type_array_mutation(args, ["input"]);
-          const $result = resource_compound_type_array_mutationPgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan((args, path = []) => argDetailsSimple_compound_type_array_mutation.map(details => makeArg(path, args, details)), registry.pgResources["compound_type_array_mutation"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       compoundTypeMutation: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_compound_type_mutation(args, ["input"]);
-          const $result = resource_compound_type_mutationPgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan((args, path = []) => argDetailsSimple_compound_type_mutation.map(details => makeArg(path, args, details)), registry.pgResources["compound_type_mutation"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       compoundTypeSetMutation: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_compound_type_set_mutation(args, ["input"]);
-          const $result = resource_compound_type_set_mutationPgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan((args, path = []) => argDetailsSimple_compound_type_set_mutation.map(details => makeArg(path, args, details)), registry.pgResources["compound_type_set_mutation"]),
         args: {
           input: applyInputArgViaPgSelect
         }
@@ -4454,109 +4390,55 @@ export const objects = {
         }
       },
       guidFn: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_guid_fn(args, ["input"]);
-          const $result = resource_guid_fnPgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan((args, path = []) => argDetailsSimple_guid_fn.map(details => makeArg(path, args, details)), registry.pgResources["guid_fn"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       listBdeMutation: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_list_bde_mutation(args, ["input"]);
-          const $result = resource_list_bde_mutationPgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan((args, path = []) => argDetailsSimple_list_bde_mutation.map(details => makeArg(path, args, details)), registry.pgResources["list_bde_mutation"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       mult1: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_mult_1(args, ["input"]);
-          const $result = resource_mult_1PgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan((args, path = []) => argDetailsSimple_mult_1.map(details => makeArg(path, args, details)), registry.pgResources["mult_1"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       mult2: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_mult_2(args, ["input"]);
-          const $result = resource_mult_2PgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan((args, path = []) => argDetailsSimple_mult_2.map(details => makeArg(path, args, details)), registry.pgResources["mult_2"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       mult3: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_mult_3(args, ["input"]);
-          const $result = resource_mult_3PgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan((args, path = []) => argDetailsSimple_mult_3.map(details => makeArg(path, args, details)), registry.pgResources["mult_3"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       mult4: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_mult_4(args, ["input"]);
-          const $result = resource_mult_4PgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan((args, path = []) => argDetailsSimple_mult_4.map(details => makeArg(path, args, details)), registry.pgResources["mult_4"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       typeFunctionConnectionMutation: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_type_function_connection(args, ["input"]);
-          const $result = resource_type_function_connection_mutationPgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan(makeArgs_type_function_connection, registry.pgResources["type_function_connection_mutation"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       typeFunctionListMutation: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_type_function_connection(args, ["input"]);
-          const $result = resource_type_function_list_mutationPgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan(makeArgs_type_function_connection, registry.pgResources["type_function_list_mutation"]),
         args: {
           input: applyInputArgViaPgSelect
         }
       },
       typeFunctionMutation: {
-        plan($root, args, _info) {
-          const selectArgs = makeArgs_type_function_mutation(args, ["input"]);
-          const $result = resource_type_function_mutationPgResource.execute(selectArgs, "mutation");
-          return object({
-            result: $result
-          });
-        },
+        plan: makeCustomMutationPlan((args, path = []) => argDetailsSimple_type_function_mutation.map(details => makeArg(path, args, details)), registry.pgResources["type_function_mutation"]),
         args: {
           input: applyInputArgViaPgSelect
         }
