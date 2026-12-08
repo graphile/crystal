@@ -283,6 +283,8 @@ export interface PgResourceUnique<
    * If this is true, this represents the "primary key" of the resource.
    */
   isPrimary?: boolean;
+  /** The entire key uniquely identifies a row, including null values. */
+  isIdentifier?: boolean;
   description?: string;
   /**
    * Space for you to add your own metadata
@@ -454,6 +456,7 @@ export class PgResource<
   public readonly identifier: string;
   public readonly from: SQL | ((...args: PgSelectArgumentDigest[]) => SQL);
   public readonly uniques: TUniques;
+  public readonly identifiers: ReadonlyArray<TUniques[number]>;
   private selectAuth?:
     | ((
         $step: PgSelectStep<PgResource<any, any, any, any, any, any, any>>,
@@ -536,6 +539,15 @@ export class PgResource<
     this.identifier = identifier ?? name;
     this.from = from;
     this.uniques = uniques ?? ([] as never);
+    this.identifiers = this.uniques.filter(
+      (unique) =>
+        unique.isIdentifier ??
+        (unique.isPrimary === true ||
+          unique.attributes.every((name) => {
+            const attribute = codec.attributes?.[name];
+            return attribute?.notNull && !attribute.codec.domainOfCodec;
+          })),
+    );
     {
       this.parameters = parameters as TParameters;
       this.parameterByName = Object.create(null);

@@ -1487,7 +1487,8 @@ const types_resourceOptionsConfig = {
   uniques: typesUniques
 };
 const updatable_viewUniques = [{
-  attributes: ["x"]
+  attributes: ["x"],
+  isIdentifier: true
 }];
 const compound_keyUniques = [{
   attributes: ["person_id_1", "person_id_2"],
@@ -1543,7 +1544,8 @@ const personUniques = [{
   attributes: ["id"],
   isPrimary: true
 }, {
-  attributes: ["email"]
+  attributes: ["email"],
+  isIdentifier: true
 }];
 const person_resourceOptionsConfig = {
   executor: executor,

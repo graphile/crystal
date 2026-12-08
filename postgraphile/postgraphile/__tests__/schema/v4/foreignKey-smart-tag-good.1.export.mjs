@@ -1578,7 +1578,8 @@ const personUniques = [{
 }, {
   attributes: ["about"]
 }, {
-  attributes: ["email"]
+  attributes: ["email"],
+  isIdentifier: true
 }];
 const person_resourceOptionsConfig = {
   executor: executor,

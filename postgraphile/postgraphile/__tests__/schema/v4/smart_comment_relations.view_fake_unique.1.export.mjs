@@ -489,7 +489,8 @@ const post_table_resourceOptionsConfig = {
   }]
 };
 const postsUniques = [{
-  attributes: ["id"]
+  attributes: ["id"],
+  isIdentifier: true
 }];
 const posts_resourceOptionsConfig = {
   executor: executor,

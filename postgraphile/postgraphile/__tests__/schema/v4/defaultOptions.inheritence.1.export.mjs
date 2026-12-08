@@ -149,6 +149,7 @@ const userFileCodec = recordCodec({
 });
 const fileUniques = [{
   attributes: ["id"],
+  isIdentifier: false,
   isPrimary: true
 }];
 const userUniques = [{
@@ -172,6 +173,7 @@ const user_resourceOptionsConfig = {
 };
 const user_fileUniques = [{
   attributes: ["id"],
+  isIdentifier: false,
   isPrimary: true
 }];
 const user_file_resourceOptionsConfig = {

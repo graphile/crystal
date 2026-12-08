@@ -457,6 +457,8 @@ select * from a where id = 1;
                   ),
                   ...directConstraints,
                 ];
+          // A partial unique index cannot back a PostgreSQL unique constraint.
+          // Only constraints (including those declared by plugins) enter here.
           const uniqueAttributeOnlyConstraints = constraints.filter(
             (c) =>
               ["u", "p"].includes(c.contype) && c.conkey?.every((k) => k > 0),
@@ -477,10 +479,36 @@ select * from a where id = 1;
             uniqueAttributeOnlyConstraints.map(async (pgConstraint) => {
               const { tags, description } =
                 pgConstraint.getTagsAndDescription();
+              const key = pgConstraint.conkey!.map(
+                (k) => attributes.find((att) => att.attnum === k)!,
+              );
+              const local =
+                pgConstraint.conrelid === pgClass._id &&
+                (!pgClass.relhassubclass || pgClass.relkind === "p");
+              const identifier =
+                local &&
+                (pgConstraint._id.startsWith("FAKE_") ||
+                  key.every((att) => att.attnotnull) ||
+                  pgClass
+                    .getIndexes()
+                    .some(
+                      (idx) =>
+                        idx.indexrelid === pgConstraint.conindid &&
+                        idx.indnullsnotdistinct === true &&
+                        idx.indpred == null,
+                    ));
+              // Omit the default so existing exported schemas stay compact.
+              const inferred =
+                pgConstraint.contype === "p" ||
+                key.every((att) => {
+                  const attr = codec.attributes![att.attname];
+                  return attr?.notNull && !attr.codec.domainOfCodec;
+                });
               const unique: PgResourceUnique = {
-                attributes: pgConstraint.conkey!.map(
-                  (k) => attributes.find((att) => att.attnum === k)!.attname,
-                ),
+                attributes: key.map((att) => att.attname),
+                ...(identifier !== inferred
+                  ? { isIdentifier: identifier }
+                  : null),
                 ...(pgConstraint.contype === "p" ? { isPrimary: true } : null),
                 ...(description ? { description } : null),
                 ...(Object.keys(tags).length > 0

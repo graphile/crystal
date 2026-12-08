@@ -2180,6 +2180,7 @@ const types_resourceOptionsConfig = {
 };
 const updatable_viewUniques = [{
   attributes: ["x"],
+  isIdentifier: true,
   extensions: {
     tags: {
       __proto__: null,
@@ -2259,7 +2260,8 @@ const personUniques = [{
   attributes: ["id"],
   isPrimary: true
 }, {
-  attributes: ["email"]
+  attributes: ["email"],
+  isIdentifier: true
 }];
 const person_resourceOptionsConfig = {
   executor: executor,
