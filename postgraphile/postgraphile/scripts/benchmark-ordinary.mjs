@@ -85,8 +85,8 @@ async function measure() {
     }
   };
   const { makeSchema } = requirePackage("postgraphile");
-  const amber = requirePackage("./dist/presets/amber.js").default;
-  const { makeV4Preset } = requirePackage("./dist/presets/v4.js");
+  const amber = requirePackage("postgraphile/presets/amber").default;
+  const { makeV4Preset } = requirePackage("postgraphile/presets/v4");
   const { makePgService } = requirePackage("@dataplan/pg/adaptors/pg");
   const { parse } = requirePackage("grafast/graphql");
   const { execute, hookArgs } = requirePackage("grafast");
