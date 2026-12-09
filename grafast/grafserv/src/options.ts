@@ -116,13 +116,12 @@ export function optionsFromConfig(config: GraphileConfig.ResolvedPreset) {
   const maskIterator = (
     result: AsyncGenerator<AsyncExecutionResult>,
   ): AsyncGenerator<AsyncExecutionResult> => {
-    async function invoke(
-      method: "next" | "return" | "throw",
-      args: [] | [any],
+    async function mask(
+      callback: () => Promise<IteratorResult<AsyncExecutionResult>>,
     ) {
       let ir: IteratorResult<AsyncExecutionResult>;
       try {
-        ir = await Reflect.apply(result[method], result, args);
+        ir = await callback();
       } catch (reason) {
         throw maskError(operationError(reason));
       }
@@ -138,13 +137,13 @@ export function optionsFromConfig(config: GraphileConfig.ResolvedPreset) {
         await this.return(undefined);
       },
       return(value) {
-        return invoke("return", [value]);
+        return mask(() => result.return(value));
       },
       throw(e) {
-        return invoke("throw", [e]);
+        return mask(() => result.throw(e));
       },
       next(...args) {
-        return invoke("next", args);
+        return mask(() => result.next(...args));
       },
     };
   };
