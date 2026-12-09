@@ -823,11 +823,12 @@ export const PgIntrospectionPlugin: GraphileConfig.Plugin = {
                 null,
                 (client) => client.query({ text: watchFixtures }),
               );
-              if (attempts > 0) {
+              if (attempts > 0 && !signal.aborted) {
                 // Changes made before the fixtures existed were not notified
                 regather();
               }
             } catch (e) {
+              if (signal.aborted) return;
               const code = e?.code;
               if (CLASH_CODES.includes(code)) {
                 // Ignore; most likely someone else is installing it currently
