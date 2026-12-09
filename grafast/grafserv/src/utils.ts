@@ -353,14 +353,16 @@ export function makeGraphQLWSConfig(instance: GrafservBase): ServerOptions {
     try {
       const result = (await extended[method](extended)) as OperationResult;
       if (!isAsyncIterable(result)) return result;
-      // graphql-ws routes next() failures through onError. Cancellation calls
-      // return() directly, including a fire-and-forget call after late startup.
+      // graphql-ws reads the source iterator in a for-await loop, which routes
+      // failures through onError. It stores this wrapper in ctx.subscriptions
+      // and calls the wrapper's return() directly on cancellation or disconnect.
       let iterator: AsyncIterator<ExecutionResult> | undefined;
       const getIterator = () => (iterator ??= result[Symbol.asyncIterator]());
       return {
         [Symbol.asyncIterator]: getIterator,
         return() {
           const closed = close();
+          // graphql-ws doesn't await return() if cancellation preceded startup.
           void closed.catch(noop);
           return closed;
         },
