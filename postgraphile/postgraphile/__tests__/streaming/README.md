@@ -44,5 +44,6 @@ default run uses 25 warm-up requests and 400 timed cached requests per query.
 Set `BENCH_STEADY=1` for 400 warm-ups and 3,000 timed cached requests. Both runs
 measure cold planning with 60 fresh documents, sample allocations over a
 separate 200 requests and measure retained heap over another 400 with GC before
-and after. Cold planning excludes parsing, execution and SQL. Cached latency and
-throughput include SQL.
+and after. `coldPrepareMs` times the public `prepare()` call, including
+execution context setup and variable coercion. Parsing and argument hooks run
+before the timer starts. Cached latency and throughput include SQL.
