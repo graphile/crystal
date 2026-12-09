@@ -712,13 +712,13 @@ const types_resourceOptionsConfig = {
 };
 const updatable_viewUniques = [{
   attributes: ["x"],
-  isIdentifier: true,
   extensions: {
     tags: {
       __proto__: null,
       behavior: "-single -update -delete"
     }
-  }
+  },
+  isIdentifier: true
 }];
 const authenticateFunctionIdentifer = sql.identifier("b", "authenticate");
 const jwt_token_resourceOptionsConfig = {

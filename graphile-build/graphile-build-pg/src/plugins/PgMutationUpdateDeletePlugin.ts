@@ -974,9 +974,7 @@ function getSpecs(
   resource: PgResource<any, PgCodecWithAttributes, any, any, any>,
   mode: "resource:update" | "resource:delete",
 ) {
-  const primaryUnique = resource.uniques.find(
-    (u: PgResourceUnique) => u.isPrimary,
-  );
+  const primaryUnique = resource.primaryUnique;
   const constraintMode = `constraint:${mode}` as const;
   const specs = [
     ...(primaryUnique &&

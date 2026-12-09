@@ -1580,13 +1580,13 @@ const personUniques = [{
   isIdentifier: true
 }, {
   attributes: ["about"],
-  isIdentifier: true,
   extensions: {
     tags: {
       __proto__: null,
       behavior: "-single -update -delete"
     }
-  }
+  },
+  isIdentifier: true
 }];
 const person_resourceOptionsConfig = {
   executor: executor,

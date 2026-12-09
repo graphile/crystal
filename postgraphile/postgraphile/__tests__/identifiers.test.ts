@@ -1,3 +1,5 @@
+import type { PgResourceUnique } from "@dataplan/pg";
+import { getIdentifierUnique, isIdentifierUnique } from "@dataplan/pg";
 import { makePgService } from "@dataplan/pg/adaptors/pg";
 import { gather } from "graphile-build";
 
@@ -19,6 +21,10 @@ it("gathers keys that identify a row including null values", async () => {
       e identifiers.required not null unique,
       f int not null
     );
+    create table identifiers.alternate (a int unique, b int not null unique);
+    create table identifiers.keyless (a int unique);
+    create table identifiers.parent (id int primary key);
+    create table identifiers.child () inherits (identifiers.parent);
     create unique index partial on identifiers.example(f) where f > 0;
   `);
   const { rows } = await pgPool.query("show server_version_num");
@@ -32,8 +38,19 @@ it("gathers keys that identify a row including null values", async () => {
     extends: [AmberPreset],
     pgServices: [makePgService({ pool: pgPool, schemas: ["identifiers"] })],
   });
-  const { example } = pgRegistry.pgResources;
+  const { example, alternate, keyless, parent } = pgRegistry.pgResources;
+  const uniques: readonly PgResourceUnique[] = example.uniques;
   expect(
-    example.identifiers.map((key) => key.attributes.join(",")).sort(),
+    uniques
+      .filter((key) => isIdentifierUnique(example.codec, key))
+      .map((key) => key.attributes.join(","))
+      .sort(),
   ).toEqual(nullsNotDistinct ? ["a,b", "e", "g", "id"] : ["a,b", "e", "id"]);
+  expect(getIdentifierUnique(example)).toBe(example.primaryUnique);
+  expect(example.primaryUnique?.attributes).toEqual(["id"]);
+  expect(alternate.primaryUnique).toBeUndefined();
+  expect(getIdentifierUnique(alternate)?.attributes).toEqual(["b"]);
+  expect(getIdentifierUnique(keyless)).toBeUndefined();
+  expect(parent.primaryUnique?.attributes).toEqual(["id"]);
+  expect(getIdentifierUnique(parent)).toBeUndefined();
 });

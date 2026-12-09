@@ -5,7 +5,12 @@ import type {
   PgResourceOptions,
   PgResourceUnique,
 } from "@dataplan/pg";
-import { assertPgClassSingleStep, pgResourceOptions } from "@dataplan/pg";
+import {
+  assertPgClassSingleStep,
+  getIdentifierUnique,
+  isIdentifierUnique,
+  pgResourceOptions,
+} from "@dataplan/pg";
 import { createObjectAndApplyChildren, noop } from "grafast";
 import {
   EXPORTABLE,
@@ -497,24 +502,18 @@ select * from a where id = 1;
                         idx.indnullsnotdistinct === true &&
                         idx.indpred == null,
                     ));
-              // Omit the default so existing exported schemas stay compact.
-              const inferred =
-                pgConstraint.contype === "p" ||
-                key.every((att) => {
-                  const attr = codec.attributes![att.attname];
-                  return attr?.notNull && !attr.codec.domainOfCodec;
-                });
               const unique: PgResourceUnique = {
                 attributes: key.map((att) => att.attname),
-                ...(identifier !== inferred
-                  ? { isIdentifier: identifier }
-                  : null),
                 ...(pgConstraint.contype === "p" ? { isPrimary: true } : null),
                 ...(description ? { description } : null),
                 ...(Object.keys(tags).length > 0
                   ? { extensions: { tags } }
                   : null),
               };
+              // Only export the flag when the codec would infer a different value.
+              if (identifier !== isIdentifierUnique(codec, unique)) {
+                unique.isIdentifier = identifier;
+              }
               await info.process("pgTables_unique", {
                 serviceName,
                 pgClass,
@@ -839,10 +838,11 @@ select * from a where id = 1;
               const resource = Object.values(build.pgResources).find(
                 (r) => !r.parameters && r.codec === codec,
               );
-              const uniques = resource?.uniques as
-                | readonly PgResourceUnique[]
-                | undefined;
-              const pk = uniques?.find((u) => u.isPrimary) ?? uniques?.[0];
+              const pk =
+                resource &&
+                (resource.primaryUnique ??
+                  getIdentifierUnique(resource) ??
+                  resource.uniques[0]);
               const pkCols = pk?.attributes;
               build.registerObjectType(
                 tableTypeName,

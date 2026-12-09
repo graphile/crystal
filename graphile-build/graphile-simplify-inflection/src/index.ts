@@ -1,4 +1,4 @@
-import type { PgCodec, PgResourceUnique } from "@dataplan/pg";
+import type { PgCodec } from "@dataplan/pg";
 import type {} from "graphile-build";
 import type {} from "graphile-build-pg";
 import type { GraphileConfig } from "graphile-config";
@@ -329,9 +329,7 @@ const PgSimplifyInflectionPlugin: GraphileConfig.Plugin = {
         if (baseName) {
           return this.camelCase(baseName);
         }
-        const foreignPk = (
-          relation.remoteResource.uniques as PgResourceUnique[]
-        ).find((u) => u.isPrimary);
+        const foreignPk = relation.remoteResource.primaryUnique;
         if (
           foreignPk &&
           arraysMatch(foreignPk.attributes, relation.localAttributes)
@@ -384,9 +382,7 @@ const PgSimplifyInflectionPlugin: GraphileConfig.Plugin = {
             `singleRelationBackwards inflector check failed: multiple table-like resources for codec '${codec.name}', so we cannot determine the primary key - please override this inflector for this table.`,
           );
         }
-        const uniques = (possibleResources[0]?.uniques ??
-          []) as PgResourceUnique[];
-        const pk = uniques.find((u) => u.isPrimary);
+        const pk = possibleResources[0]?.primaryUnique;
         if (pk && arraysMatch(pk.attributes, relation.remoteAttributes)) {
           return this.camelCase(
             `${this._singularizedCodecName(relation.remoteResource.codec)}`,
@@ -426,9 +422,7 @@ const PgSimplifyInflectionPlugin: GraphileConfig.Plugin = {
             );
           }
         }
-        const pk = (relation.remoteResource.uniques as PgResourceUnique[]).find(
-          (u) => u.isPrimary,
-        );
+        const pk = relation.remoteResource.primaryUnique;
         if (pk && arraysMatch(pk.attributes, relation.remoteAttributes)) {
           return this.camelCase(
             `${this.distinctPluralize(

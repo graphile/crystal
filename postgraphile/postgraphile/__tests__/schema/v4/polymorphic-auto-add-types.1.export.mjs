@@ -1,4 +1,4 @@
-import { PgExecutor, PgResource, PgSelectSingleStep, PgUnionAllSingleStep, TYPES, assertPgClassSingleStep, enumCodec, makeRegistry, pgClassExpression, pgFromExpression, pgSelectSingleFromRecord, pgUnionAll, recordCodec, sqlFromArgDigests, sqlValueWithCodec } from "@dataplan/pg";
+import { PgExecutor, PgResource, PgSelectSingleStep, PgUnionAllSingleStep, TYPES, assertPgClassSingleStep, enumCodec, getIdentifierUnique, makeRegistry, pgClassExpression, pgFromExpression, pgSelectSingleFromRecord, pgUnionAll, recordCodec, sqlFromArgDigests, sqlValueWithCodec } from "@dataplan/pg";
 import { ConnectionStep, ConstantStep, bakedInput, connection, constant, context, get as get2, lambda, makeGrafastSchema, object, operationPlan, stepAMayDependOnStepB, trap } from "grafast";
 import { GraphQLError, Kind } from "graphql";
 import { sql } from "pg-sql2";
@@ -13348,7 +13348,7 @@ export const interfaces = {
           if (!resource) {
             throw new Error(`Type ${t.name} has no associated resource`);
           }
-          const pk = resource.uniques.find(u => u.isPrimary) ?? resource.uniques[0];
+          const pk = resource.primaryUnique ?? getIdentifierUnique(resource) ?? resource.uniques[0];
           const spec = Object.create(null);
           for (const attrName of pk.attributes) {
             spec[attrName] = get2($specifier, attrName);
@@ -13409,7 +13409,7 @@ export const interfaces = {
             // PERF: ideally we'd use relationship
             // traversal instead, this would both be
             // shorter and also cacheable.
-            const stepPk = $inStep.resource.uniques.find(u => u.isPrimary)?.attributes;
+            const stepPk = $inStep.resource.primaryUnique?.attributes;
             if (!stepPk) {
               throw new Error(`Expected a relational record for ${otherSource_relational_itemsPgResource.name}, but found one for ${$inStep.resource.name} which has no primary key!`);
             }
@@ -13467,7 +13467,7 @@ export const interfaces = {
           if (!resource) {
             throw new Error(`Type ${t.name} has no associated resource`);
           }
-          const pk = resource.uniques.find(u => u.isPrimary) ?? resource.uniques[0];
+          const pk = resource.primaryUnique ?? getIdentifierUnique(resource) ?? resource.uniques[0];
           const spec = Object.create(null);
           for (const attrName of pk.attributes) {
             spec[attrName] = get2($specifier, attrName);
@@ -13488,7 +13488,7 @@ export const interfaces = {
           if (!resource) {
             throw new Error(`Type ${t.name} has no associated resource`);
           }
-          const pk = resource.uniques.find(u => u.isPrimary) ?? resource.uniques[0];
+          const pk = resource.primaryUnique ?? getIdentifierUnique(resource) ?? resource.uniques[0];
           const spec = Object.create(null);
           for (const attrName of pk.attributes) {
             spec[attrName] = get2($specifier, attrName);
@@ -13510,7 +13510,7 @@ export const unions = {
           if (!resource) {
             throw new Error(`Could not determine resource for ${t.name}`);
           }
-          const pk = resource.uniques.find(u => u.isPrimary) ?? resource.uniques[0];
+          const pk = resource.primaryUnique ?? getIdentifierUnique(resource) ?? resource.uniques[0];
           const spec = Object.create(null);
           for (const attrName of pk.attributes) {
             spec[attrName] = get2($specifier, attrName);
