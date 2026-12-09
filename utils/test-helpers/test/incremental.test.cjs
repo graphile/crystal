@@ -3,11 +3,12 @@ const { test } = require("node:test");
 
 const { IncrementalResult } = require("../dist/index.js");
 
-test("requires initial data but accepts a null root", () => {
+test("requires initial data and treats a null root as final", () => {
   const result = new IncrementalResult();
   assert.throws(() => result.apply({ hasNext: true }), /initial payload/);
-  result.apply({ data: null, hasNext: true });
-  result.apply({ hasNext: false });
+  assert.throws(() => result.apply({ data: null, hasNext: true }), /null root/);
+  result.apply({ data: null, hasNext: false });
+  assert.throws(() => result.apply({ hasNext: false }), /after completion/);
   result.assertComplete();
   assert.equal(result.data, null);
 });

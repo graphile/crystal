@@ -41,6 +41,9 @@ export class IncrementalResult {
         undefined,
         "Expected data in the initial payload",
       );
+      if (payload.data === null) {
+        assert.equal(payload.hasNext, false, "A null root must be final");
+      }
       this.initial = false;
       this.data = structuredClone(payload.data);
     } else if (payload.path !== undefined && payload.data !== undefined) {
