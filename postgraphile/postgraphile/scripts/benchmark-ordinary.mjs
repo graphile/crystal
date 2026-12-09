@@ -1,4 +1,14 @@
-// Run from a built checkout, passing a second built checkout as the baseline.
+/*
+ * Compare ordinary GraphQL query performance across 2 built checkouts.
+ * A Git worktree can serve as the baseline. Build both checkouts and prepare
+ * the PostgreSQL test template before running this from the candidate's root:
+ *
+ *   node postgraphile/postgraphile/scripts/benchmark-ordinary.mjs /path/to/built/baseline
+ *
+ * Both checkouts use the same temporary database. The script prints the
+ * commit hash before each run's measurements. Set BENCH_STEADY=1 for a
+ * longer warm-up and more timed requests.
+ */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { Session } from "node:inspector/promises";
