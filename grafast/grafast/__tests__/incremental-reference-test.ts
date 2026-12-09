@@ -68,13 +68,21 @@ function makeSchema() {
 }
 
 type Packet = Parameters<IncrementalResult["apply"]>[0];
-function summarize(packets: readonly Packet[]) {
+async function compose(packets: AsyncIterable<Packet>, initial?: Packet) {
   const composed = new IncrementalResult();
-  for (const packet of packets) composed.apply(packet);
+  if (initial !== undefined) composed.apply(initial);
+  for await (const packet of packets) composed.apply(packet);
   composed.assertComplete();
+  return composed;
+}
+
+function summarize(result: Packet | IncrementalResult) {
   return {
-    data: composed.data,
-    errors: composed.errors.map(({ message, path }) => ({ message, path })),
+    data: structuredClone(result.data),
+    errors: (result.errors ?? []).map(({ message, path }) => ({
+      message,
+      path,
+    })),
   };
 }
 
@@ -125,12 +133,10 @@ for (const [name, source] of [
         rootValue: root,
         variableValues,
       });
-      const expected: Packet[] = [];
-      if ("initialResult" in result) {
-        expected.push(result.initialResult);
-        for await (const packet of result.subsequentResults)
-          expected.push(packet);
-      } else expected.push(result);
+      const expected =
+        "initialResult" in result
+          ? await compose(result.subsequentResults, result.initialResult)
+          : result;
 
       const response = await grafast({
         schema,
@@ -138,10 +144,8 @@ for (const [name, source] of [
         variableValues,
         onError: "PROPAGATE",
       });
-      const actual: Packet[] = [];
-      if (Symbol.asyncIterator in response) {
-        for await (const packet of response) actual.push(packet);
-      } else actual.push(response);
+      const actual =
+        Symbol.asyncIterator in response ? await compose(response) : response;
       assert.deepEqual(summarize(actual), summarize(expected));
     }
   });

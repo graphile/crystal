@@ -71,16 +71,14 @@ async function run(
   });
   const result = await execute(args);
   if (isAsyncIterable(result)) {
-    let complete = false;
     const composed = new IncrementalResult();
     for await (const payload of result) {
       const initial = composed.data === undefined;
       composed.apply(payload);
       if (composed.errors.length > 0) throw composed.errors[0];
       if (initial) onInitial?.(composed.data);
-      complete = payload.hasNext === false;
     }
-    if (!complete) throw new Error("Missing final incremental payload");
+    composed.assertComplete();
     return composed.data;
   }
   if (onInitial !== undefined)

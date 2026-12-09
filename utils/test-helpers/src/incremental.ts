@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 /** Compose a response in delivery order. Legacy path-based fixture sequences
  * and ID-based incremental responses have the same composed result. */
 export class IncrementalResult {
@@ -7,7 +9,6 @@ export class IncrementalResult {
   private readonly seen = new Set<string>();
   private initial = true;
   private finished = false;
-  private incremental = false;
 
   apply(payload: {
     data?: any;
@@ -29,9 +30,18 @@ export class IncrementalResult {
     completed?: readonly { id: string; errors?: readonly any[] }[];
   }) {
     if (this.finished) throw new Error("Unexpected payload after completion");
+    assert.equal(
+      typeof payload.hasNext,
+      "boolean",
+      "Expected a boolean hasNext",
+    );
     if (this.initial) {
+      assert.notEqual(
+        payload.data,
+        undefined,
+        "Expected data in the initial payload",
+      );
       this.initial = false;
-      this.incremental = payload.pending !== undefined;
       this.data = structuredClone(payload.data);
     } else if (payload.path !== undefined && payload.data !== undefined) {
       const path = payload.path;
@@ -93,7 +103,7 @@ export class IncrementalResult {
   }
 
   assertComplete() {
-    if (this.incremental && !this.finished)
+    if (!this.finished)
       throw new Error("Incremental delivery ended without hasNext: false");
     if (this.pending.size !== 0)
       throw new Error("Delivery ended with outstanding pending IDs");
