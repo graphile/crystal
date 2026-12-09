@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers/promises";
 import type { KeysOfType, PgExecutor, PgExecutorContext } from "@dataplan/pg";
 import type { PromiseOrDirect, Step } from "grafast";
 import type { GatherPluginContext } from "graphile-build";
@@ -88,8 +89,8 @@ const DEFAULT_ENTITIES: readonly GraphileBuild.PgIntrospectionEntities[] =
     "am",
   ]);
 
-const sleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number, signal: AbortSignal, $$stop: symbol) =>
+  setTimeout(ms, undefined, { signal }).then(null, () => $$stop);
 
 /** Someone else created */
 const CLASH_CODES = ["23505", "42P06", "42P07", "42710"];
@@ -839,7 +840,11 @@ export const PgIntrospectionPlugin: GraphileConfig.Plugin = {
                 console.warn(
                   `Failed to connect to '${pgService.name}' to install watch fixtures (${e}); waiting ${delay.toFixed(0)}ms then retrying`,
                 );
-                const result = await abortable(signal, $$stop, sleep(delay));
+                const result = await abortable(
+                  signal,
+                  $$stop,
+                  sleep(delay, signal, $$stop),
+                );
                 if (result !== $$stop) {
                   installWatchFixtures(attempts + 1).then(null, noop);
                 }
@@ -900,7 +905,11 @@ export const PgIntrospectionPlugin: GraphileConfig.Plugin = {
             console.error(
               `postgraphile_watch subscription failed (${e}); waiting ${delay.toFixed(0)}ms then re-establishing`,
             );
-            const result = await abortable(signal, $$stop, sleep(delay));
+            const result = await abortable(
+              signal,
+              $$stop,
+              sleep(delay, signal, $$stop),
+            );
             if (result === $$stop) {
               return;
             }
