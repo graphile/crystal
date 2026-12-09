@@ -2275,10 +2275,7 @@ export class OperationPlan {
         {
           mode: "array",
           listItemLayerPlan: null,
-          paths: EMPTY_ARRAY,
-          itemLayerId: null,
-          mappedLayerId: null,
-          streamPlan: null,
+          info: null,
         },
         locationDetails,
       );

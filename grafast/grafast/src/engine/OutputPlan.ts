@@ -103,13 +103,19 @@ export type OutputPlanTypeArray = {
   mode: "array";
   /** The layer that expands this list into items. */
   listItemLayerPlan: LayerPlan | null;
-  paths: readonly LayerPlan[][];
-  /** First child for a direct or two-layer lookup, or null to walk the paths. */
-  itemLayerId: number | null;
-  /** Second child for a two-layer lookup. */
-  mappedLayerId: number | null;
-  streamPlan: SubsequentStreamSpec["plan"] | null;
+  /** Populated by finalize() before either shared executor can run. */
+  info: OutputPlanTypeArrayRuntimeInfo | null;
 };
+
+interface OutputPlanTypeArrayRuntimeInfo {
+  readonly childOutputPlan: OutputPlan;
+  readonly paths: readonly LayerPlan[][];
+  /** First child for a direct or two-layer lookup, or null to walk the paths. */
+  readonly itemLayerId: number | null;
+  /** Second child for a two-layer lookup. */
+  readonly mappedLayerId: number | null;
+  readonly streamPlan: SubsequentStreamSpec["plan"] | null;
+}
 export type OutputPlanTypeLeaf = {
   /**
    * Return the value.
@@ -579,17 +585,25 @@ export class OutputPlan<TType extends OutputPlanType = OutputPlanType> {
                 labelStepId: itemLayer.reason.stream.labelStepId,
               }
             : null;
-        this.type.paths = paths;
-        this.type.streamPlan = stream;
+        let itemLayerId: number | null = null;
+        let mappedLayerId: number | null = null;
         if (paths.length === 1) {
           const path = paths[0];
           if (path.length === 1) {
-            this.type.itemLayerId = itemLayer.id;
+            itemLayerId = itemLayer.id;
           } else if (path.length === 2 && path[1].reason.type !== "listItem") {
-            this.type.itemLayerId = itemLayer.id;
-            this.type.mappedLayerId = path[1].id;
+            itemLayerId = itemLayer.id;
+            mappedLayerId = path[1].id;
           }
         }
+
+        this.type.info = {
+          childOutputPlan: this.child,
+          paths,
+          itemLayerId,
+          mappedLayerId,
+          streamPlan: stream,
+        };
 
         if (this.childIsNonNull) {
           if (stream !== null) {
@@ -1236,7 +1250,8 @@ function makeArrayExecutor<TAsString extends boolean>(
         throw new GraphQLError("Expected an array for list completion.");
       }
 
-      const childOutputPlan = this.child!;
+      const info = this.type.info!;
+      const { childOutputPlan } = info;
       const l = bucketRootValue.length;
       let string: string | undefined;
       let data: any[] | undefined;
@@ -1254,7 +1269,7 @@ function makeArrayExecutor<TAsString extends boolean>(
         }
         const mutablePathIndex = mutablePath.push(-1) - 1;
 
-        const { paths, itemLayerId, mappedLayerId } = this.type;
+        const { paths, itemLayerId, mappedLayerId } = info;
         let directIndexes: number[] | null = null;
         let mappedIndexes: number[] | null = null;
         let targetChild: Bucket["children"][number] | undefined;
@@ -1328,12 +1343,12 @@ function makeArrayExecutor<TAsString extends boolean>(
           string! += "]";
         }
       }
-      if (canStream) {
+      const streamPlan = canStream ? info.streamPlan : null;
+      if (streamPlan !== null) {
         const stream = (bucketRootValue as any)[$$streamMore] as
           | AsyncIterableIterator<any>
           | undefined;
         if (stream !== undefined) {
-          const streamPlan = this.type.streamPlan!;
           const { labelStepId } = streamPlan;
           root.streams.push({
             root,
