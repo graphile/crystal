@@ -94,23 +94,25 @@ const sleep = (ms: number) =>
 /** Someone else created */
 const CLASH_CODES = ["23505", "42P06", "42P07", "42710"];
 
+/** Connection failed */
+const CONNECTION_CODES = [
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ETIMEDOUT",
+  "EHOSTUNREACH",
+  "ENOENT", // Unix sockets
+  "57P01", // admin_shutdown
+  "57P03", // cannot_connect_now
+];
+
 /** The database could not be reached; trying again later may succeed */
 const isConnectionError = (e: any): boolean => {
   const code: unknown = e?.code;
   return (
     typeof code === "string" &&
-    ([
-      "ECONNREFUSED",
-      "ECONNRESET",
-      "ENOTFOUND",
-      "EAI_AGAIN",
-      "ETIMEDOUT",
-      "EHOSTUNREACH",
-      "ENOENT", // Unix sockets
-      "57P01", // admin_shutdown
-      "57P03", // cannot_connect_now
-    ].includes(code) ||
-      code.startsWith("08")) // connection_exception
+    (CONNECTION_CODES.includes(code) || code.startsWith("08")) // connection_exception
   );
 };
 
