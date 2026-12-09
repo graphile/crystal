@@ -1,7 +1,10 @@
+import { once } from "node:events";
+
 import { fetch } from "@whatwg-node/fetch";
 import { buildSchema, GraphQLError, parse } from "grafast/graphql";
 import { handleErrors } from "grafserv";
-import { makeServer } from "graphql-ws";
+import { CloseCode, makeServer } from "graphql-ws";
+import WebSocket from "ws";
 
 import { optionsFromConfig } from "../src/options.ts";
 import { makeGraphQLWSConfig } from "../src/utils.ts";
@@ -240,3 +243,42 @@ test.each([false, true])(
     }
   },
 );
+
+test("a Node WebSocket close reason stays generic even if maskError throws", async () => {
+  const failure = new Error("private error formatter details");
+  server = await makeExampleServer({
+    grafserv: {
+      websockets: true,
+      graphqlPath: "/graphql",
+      maskError() {
+        throw failure;
+      },
+    },
+  });
+  const socket = new WebSocket(server.url, "graphql-transport-ws");
+  const log = jest.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await once(socket, "open");
+    const ack = once(socket, "message");
+    socket.send(JSON.stringify({ type: "connection_init" }));
+    await ack;
+    const closed = once(socket, "close");
+    socket.send(
+      JSON.stringify({
+        type: "subscribe",
+        id: "1",
+        payload: { query: "{ unknownField }" },
+      }),
+    );
+    const [code, reason] = await closed;
+    expect(code).toBe(CloseCode.InternalServerError);
+    expect(reason.toString()).toBe("Internal server error");
+    expect(log).toHaveBeenCalledWith(
+      "Error handling WebSocket message",
+      failure,
+    );
+  } finally {
+    socket.terminate();
+    log.mockRestore();
+  }
+});
