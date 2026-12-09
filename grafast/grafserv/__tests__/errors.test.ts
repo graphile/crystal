@@ -180,6 +180,7 @@ test.each([false, true])(
         },
         close: () => {},
         onMessage: (callback) => {
+          expect(receive).toBeUndefined();
           receive = async (text) => {
             await callback(text);
           };
