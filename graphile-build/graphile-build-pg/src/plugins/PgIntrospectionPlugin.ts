@@ -89,7 +89,7 @@ const DEFAULT_ENTITIES: readonly GraphileBuild.PgIntrospectionEntities[] =
     "am",
   ]);
 
-const sleep = (ms: number, signal: AbortSignal, $$stop: symbol) =>
+const abortableSleep = (ms: number, signal: AbortSignal, $$stop: symbol) =>
   setTimeout(ms, undefined, { signal }).then(null, () => $$stop);
 
 /** Someone else created */
@@ -840,11 +840,7 @@ export const PgIntrospectionPlugin: GraphileConfig.Plugin = {
                 console.warn(
                   `Failed to connect to '${pgService.name}' to install watch fixtures (${e}); waiting ${delay.toFixed(0)}ms then retrying`,
                 );
-                const result = await abortable(
-                  signal,
-                  $$stop,
-                  sleep(delay, signal, $$stop),
-                );
+                const result = await abortableSleep(delay, signal, $$stop);
                 if (result !== $$stop) {
                   installWatchFixtures(attempts + 1).then(null, noop);
                 }
@@ -905,11 +901,7 @@ export const PgIntrospectionPlugin: GraphileConfig.Plugin = {
             console.error(
               `postgraphile_watch subscription failed (${e}); waiting ${delay.toFixed(0)}ms then re-establishing`,
             );
-            const result = await abortable(
-              signal,
-              $$stop,
-              sleep(delay, signal, $$stop),
-            );
+            const result = await abortableSleep(delay, signal, $$stop);
             if (result === $$stop) {
               return;
             }
