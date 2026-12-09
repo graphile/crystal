@@ -4700,20 +4700,6 @@ function applyAttributeCondition(attributeName, attributeCodec, $condition, val)
   });
 }
 const PersonSecretCondition_personIdApply = ($condition, val) => applyAttributeCondition("person_id", TYPES.int, $condition, val);
-const PersonSecretsOrderBy_PERSON_ID_ASCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "person_id",
-    direction: "ASC"
-  });
-  queryBuilder.setOrderIsUnique();
-};
-const PersonSecretsOrderBy_PERSON_ID_DESCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "person_id",
-    direction: "DESC"
-  });
-  queryBuilder.setOrderIsUnique();
-};
 const FuncOutOutRecord_firstOutPlan = $record => {
   return $record.get("first_out");
 };
@@ -13522,8 +13508,18 @@ export const enums = {
           direction: "DESC"
         });
       },
-      PERSON_ID_ASC: PersonSecretsOrderBy_PERSON_ID_ASCApply,
-      PERSON_ID_DESC: PersonSecretsOrderBy_PERSON_ID_DESCApply,
+      PERSON_ID_ASC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "person_id",
+          direction: "ASC"
+        });
+      },
+      PERSON_ID_DESC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "person_id",
+          direction: "DESC"
+        });
+      },
       PRIMARY_KEY_ASC(queryBuilder) {
         left_armUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -13790,8 +13786,20 @@ export const enums = {
   },
   PersonSecretsOrderBy: {
     values: {
-      PERSON_ID_ASC: PersonSecretsOrderBy_PERSON_ID_ASCApply,
-      PERSON_ID_DESC: PersonSecretsOrderBy_PERSON_ID_DESCApply,
+      PERSON_ID_ASC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "person_id",
+          direction: "ASC"
+        });
+        queryBuilder.setOrderIsUnique();
+      },
+      PERSON_ID_DESC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "person_id",
+          direction: "DESC"
+        });
+        queryBuilder.setOrderIsUnique();
+      },
       PRIMARY_KEY_ASC(queryBuilder) {
         person_secretUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({

@@ -7375,6 +7375,18 @@ const ForeignKey_cPersonByPersonIdPlan = $record => resource_c_personPgResource.
 const ForeignKeyCondition_personIdApply = ($condition, val) => applyAttributeCondition("person_id", TYPES.int, $condition, val);
 const ForeignKeyCondition_compoundKey1Apply = ($condition, val) => applyAttributeCondition("compound_key_1", TYPES.int, $condition, val);
 const ForeignKeyCondition_compoundKey2Apply = ($condition, val) => applyAttributeCondition("compound_key_2", TYPES.int, $condition, val);
+const ForeignKeyOrderBy_PERSON_ID_ASCApply = queryBuilder => {
+  queryBuilder.orderBy({
+    attribute: "person_id",
+    direction: "ASC"
+  });
+};
+const ForeignKeyOrderBy_PERSON_ID_DESCApply = queryBuilder => {
+  queryBuilder.orderBy({
+    attribute: "person_id",
+    direction: "DESC"
+  });
+};
 const ForeignKeyOrderBy_COMPOUND_KEY_1_ASCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "compound_key_1",
@@ -7451,20 +7463,6 @@ const SimilarTable1OrderBy_COL3_DESCApply = queryBuilder => {
   });
 };
 const resource_c_edge_case_computedPgResource = registry.pgResources["c_edge_case_computed"];
-const CLeftArmOrderBy_PERSON_ID_ASCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "person_id",
-    direction: "ASC"
-  });
-  queryBuilder.setOrderIsUnique();
-};
-const CLeftArmOrderBy_PERSON_ID_DESCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "person_id",
-    direction: "DESC"
-  });
-  queryBuilder.setOrderIsUnique();
-};
 const argDetailsSimple_add_1_mutation = [{
   graphqlArgName: "arg0",
   pgCodec: TYPES.int
@@ -24737,8 +24735,8 @@ export const enums = {
           direction: "DESC"
         });
       },
-      PERSON_ID_ASC: CLeftArmOrderBy_PERSON_ID_ASCApply,
-      PERSON_ID_DESC: CLeftArmOrderBy_PERSON_ID_DESCApply,
+      PERSON_ID_ASC: ForeignKeyOrderBy_PERSON_ID_ASCApply,
+      PERSON_ID_DESC: ForeignKeyOrderBy_PERSON_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
         c_left_armUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -24957,8 +24955,20 @@ export const enums = {
   },
   CPersonSecretOrderBy: {
     values: {
-      PERSON_ID_ASC: CLeftArmOrderBy_PERSON_ID_ASCApply,
-      PERSON_ID_DESC: CLeftArmOrderBy_PERSON_ID_DESCApply,
+      PERSON_ID_ASC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "person_id",
+          direction: "ASC"
+        });
+        queryBuilder.setOrderIsUnique();
+      },
+      PERSON_ID_DESC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "person_id",
+          direction: "DESC"
+        });
+        queryBuilder.setOrderIsUnique();
+      },
       PRIMARY_KEY_ASC(queryBuilder) {
         c_person_secretUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -25033,18 +25043,8 @@ export const enums = {
       COMPOUND_KEY_1_DESC: ForeignKeyOrderBy_COMPOUND_KEY_1_DESCApply,
       COMPOUND_KEY_2_ASC: ForeignKeyOrderBy_COMPOUND_KEY_2_ASCApply,
       COMPOUND_KEY_2_DESC: ForeignKeyOrderBy_COMPOUND_KEY_2_DESCApply,
-      PERSON_ID_ASC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "person_id",
-          direction: "ASC"
-        });
-      },
-      PERSON_ID_DESC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "person_id",
-          direction: "DESC"
-        });
-      }
+      PERSON_ID_ASC: ForeignKeyOrderBy_PERSON_ID_ASCApply,
+      PERSON_ID_DESC: ForeignKeyOrderBy_PERSON_ID_DESCApply
     }
   },
   InputOrderBy: {

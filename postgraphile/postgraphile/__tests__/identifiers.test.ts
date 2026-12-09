@@ -1,7 +1,9 @@
 import type { PgResourceUnique } from "@dataplan/pg";
 import { getIdentifierUnique, isIdentifierUnique } from "@dataplan/pg";
 import { makePgService } from "@dataplan/pg/adaptors/pg";
-import { gather } from "graphile-build";
+import { grafast } from "grafast";
+import { buildSchema, gather } from "graphile-build";
+import { resolvePreset } from "graphile-config";
 
 import AmberPreset from "../dist/presets/amber.js";
 import { useTestDatabase } from "./database.ts";
@@ -22,6 +24,7 @@ it("gathers keys that identify a row including null values", async () => {
       f int not null
     );
     create table identifiers.alternate (a int unique, b int not null unique);
+    insert into identifiers.alternate values (null, 2), (null, 1);
     create table identifiers.keyless (
       a int constraint z_key unique, b int constraint a_key unique
     );
@@ -34,15 +37,18 @@ it("gathers keys that identify a row including null values", async () => {
   const nullsNotDistinct = Number(rows[0].server_version_num) >= 150000;
   if (nullsNotDistinct) {
     await pgPool.query(`
-      alter table identifiers.example add column g int unique nulls not distinct
+      alter table identifiers.example add column g int unique nulls not distinct;
+      create table identifiers.peer (rank int unique nulls not distinct, label text not null);
+      insert into identifiers.peer values (null, 'first'), (1, 'second')
     `);
   }
-  const { pgRegistry } = await gather({
+  const resolvedPreset = resolvePreset({
     extends: [AmberPreset],
     pgServices: [makePgService({ pool: pgPool, schemas: ["identifiers"] })],
   });
+  const input = await gather(resolvedPreset);
   const { example, alternate, keyless, parent, unconstrained } =
-    pgRegistry.pgResources;
+    input.pgRegistry.pgResources;
   const uniques: readonly PgResourceUnique[] = example.uniques;
   expect(
     uniques
@@ -50,9 +56,7 @@ it("gathers keys that identify a row including null values", async () => {
       .map((key) => key.attributes.join(","))
       .sort(),
   ).toEqual(nullsNotDistinct ? ["a,b", "e", "g", "id"] : ["a,b", "e", "id"]);
-  expect(getIdentifierUnique(example)).toBe(example.primaryUnique);
-  expect(example.primaryUnique?.attributes).toEqual(["id"]);
-  expect(alternate.primaryUnique).toBeUndefined();
+  expect(getIdentifierUnique(example)?.attributes).toEqual(["id"]);
   expect(getIdentifierUnique(alternate)?.attributes).toEqual(["b"]);
   expect(getIdentifierUnique(alternate, false)).toBe(
     getIdentifierUnique(alternate),
@@ -60,7 +64,52 @@ it("gathers keys that identify a row including null values", async () => {
   expect(getIdentifierUnique(keyless, false)?.attributes).toEqual(["b"]);
   expect(getIdentifierUnique(keyless)).toBeUndefined();
   expect(getIdentifierUnique(unconstrained, false)).toBeUndefined();
-  expect(parent.primaryUnique?.attributes).toEqual(["id"]);
   expect(getIdentifierUnique(parent)).toBeUndefined();
-  expect(getIdentifierUnique(parent, false)).toBe(parent.primaryUnique);
+  expect(getIdentifierUnique(parent, false)?.attributes).toEqual(["id"]);
+
+  const schema = buildSchema(resolvedPreset, input);
+  async function checkPages(
+    source: string,
+    values: readonly (string | number)[],
+  ) {
+    let after: string | undefined;
+    for (const value of values) {
+      const result = await grafast({
+        schema,
+        resolvedPreset,
+        requestContext: {},
+        source,
+        variableValues: { after },
+      });
+      if (!("data" in result)) throw new Error(JSON.stringify(result));
+      expect(result.errors).toBeUndefined();
+      const page = result.data!.page as {
+        nodes: { value: string | number }[];
+        pageInfo: { endCursor: string };
+      };
+      expect(page.nodes).toEqual([{ value }]);
+      after = page.pageInfo.endCursor;
+      expect(typeof after).toBe("string");
+    }
+  }
+  await checkPages(
+    `query($after: Cursor) {
+    page: allAlternates(orderBy: A_ASC, first: 1, after: $after) {
+      nodes { value: b }
+      pageInfo { endCursor }
+    }
+  }`,
+    [1, 2],
+  );
+  if (nullsNotDistinct) {
+    await checkPages(
+      `query($after: Cursor) {
+      page: allPeers(orderBy: RANK_DESC, first: 1, after: $after) {
+        nodes { value: label }
+        pageInfo { endCursor }
+      }
+    }`,
+      ["first", "second"],
+    );
+  }
 });

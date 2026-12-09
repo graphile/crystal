@@ -1502,14 +1502,12 @@ const _ProtoSOrderBy_NAME_ASCApply = queryBuilder => {
     attribute: "name",
     direction: "ASC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const _ProtoSOrderBy_NAME_DESCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "name",
     direction: "DESC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const _ProtoSOrderBy_BRAND_ASCApply = queryBuilder => {
   queryBuilder.orderBy({
@@ -1529,14 +1527,12 @@ const ConstructorsOrderBy_EXPORT_ASCApply = queryBuilder => {
     attribute: "export",
     direction: "ASC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const ConstructorsOrderBy_EXPORT_DESCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "export",
     direction: "DESC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 function RelationalStatusCondition_typeApply($condition, val) {
   const queryBuilder = $condition.dangerouslyGetParent();
@@ -8404,7 +8400,7 @@ export const interfaces = {
             // PERF: ideally we'd use relationship
             // traversal instead, this would both be
             // shorter and also cacheable.
-            const stepPk = $inStep.resource.primaryUnique?.attributes;
+            const stepPk = $inStep.resource.uniques.find(u => u.isPrimary)?.attributes;
             if (!stepPk) {
               throw new Error(`Expected a relational record for ${resource_relational_itemsPgResource.name}, but found one for ${$inStep.resource.name} which has no primary key!`);
             }
@@ -9201,34 +9197,12 @@ export const enums = {
   },
   BuildingsOrderBy: {
     values: {
-      CONSTRUCTOR_ASC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "constructor",
-          direction: "ASC"
-        });
-        queryBuilder.setOrderIsUnique();
-      },
-      CONSTRUCTOR_DESC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "constructor",
-          direction: "DESC"
-        });
-        queryBuilder.setOrderIsUnique();
-      },
+      CONSTRUCTOR_ASC: MachinesOrderBy_CONSTRUCTOR_ASCApply,
+      CONSTRUCTOR_DESC: MachinesOrderBy_CONSTRUCTOR_DESCApply,
       ID_ASC: MachinesOrderBy_ID_ASCApply,
       ID_DESC: MachinesOrderBy_ID_DESCApply,
-      NAME_ASC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "name",
-          direction: "ASC"
-        });
-      },
-      NAME_DESC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "name",
-          direction: "DESC"
-        });
-      },
+      NAME_ASC: _ProtoSOrderBy_NAME_ASCApply,
+      NAME_DESC: _ProtoSOrderBy_NAME_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
         buildingUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -9316,14 +9290,12 @@ export const enums = {
           attribute: "yield",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       YIELD_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "yield",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       }
     }
   },
@@ -9372,14 +9344,12 @@ export const enums = {
           attribute: "class",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       CLASS_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "class",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       ID_ASC: MachinesOrderBy_ID_ASCApply,
       ID_DESC: MachinesOrderBy_ID_DESCApply,
@@ -9406,14 +9376,12 @@ export const enums = {
           attribute: "valueOf",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       VALUE_OF_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "valueOf",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       }
     }
   },
@@ -9424,28 +9392,24 @@ export const enums = {
           attribute: "break",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       BREAK_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "break",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       HAS_OWN_PROPERTY_ASC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "hasOwnProperty",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       HAS_OWN_PROPERTY_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "hasOwnProperty",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       ID_ASC: MachinesOrderBy_ID_ASCApply,
       ID_DESC: MachinesOrderBy_ID_DESCApply,
@@ -9476,14 +9440,12 @@ export const enums = {
           attribute: "__proto__",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       _PROTO_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "__proto__",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       BRAND_ASC: _ProtoSOrderBy_BRAND_ASCApply,
       BRAND_DESC: _ProtoSOrderBy_BRAND_DESCApply,
@@ -9641,28 +9603,24 @@ export const enums = {
           attribute: "case",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       CASE_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "case",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       DO_ASC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "do",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       DO_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "do",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       ID_ASC: MachinesOrderBy_ID_ASCApply,
       ID_DESC: MachinesOrderBy_ID_DESCApply,
@@ -9671,14 +9629,12 @@ export const enums = {
           attribute: "null",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       NULL_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "null",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_ASC(queryBuilder) {
         reservedUniques[0].attributes.forEach(attributeName => {

@@ -507,6 +507,7 @@ export interface MutablePgStmtCommonQueryInfo {
   readonly cursorIndicies: Array<{
     readonly index: number;
     readonly codec: PgCodec;
+    readonly nullable?: boolean;
   }> | null;
 }
 
@@ -523,6 +524,7 @@ export interface ResolvedPgStmtCommonQueryInfo {
   readonly cursorIndicies: ReadonlyArray<{
     readonly index: number;
     readonly codec: PgCodec;
+    readonly nullable?: boolean;
   }> | null;
 }
 

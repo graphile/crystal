@@ -400,14 +400,12 @@ const UserFilesOrderBy_ID_ASCApply = queryBuilder => {
     attribute: "id",
     direction: "ASC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const UserFilesOrderBy_ID_DESCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "id",
     direction: "DESC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const UserFilesOrderBy_FILENAME_ASCApply = queryBuilder => {
   queryBuilder.orderBy({
@@ -2195,8 +2193,20 @@ export const enums = {
   },
   UsersOrderBy: {
     values: {
-      ID_ASC: UserFilesOrderBy_ID_ASCApply,
-      ID_DESC: UserFilesOrderBy_ID_DESCApply,
+      ID_ASC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "id",
+          direction: "ASC"
+        });
+        queryBuilder.setOrderIsUnique();
+      },
+      ID_DESC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "id",
+          direction: "DESC"
+        });
+        queryBuilder.setOrderIsUnique();
+      },
       NAME_ASC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "name",

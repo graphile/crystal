@@ -8204,20 +8204,6 @@ const FuncOutUnnamedOutOutUnnamedRecord_arg3Plan = $record => {
 };
 const resource_edge_case_computedPgResource = registry.pgResources["edge_case_computed"];
 const LeftArmCondition_personIdApply = ($condition, val) => applyAttributeCondition("person_id", TYPES.int, $condition, val);
-const LeftArmsOrderBy_PERSON_ID_ASCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "person_id",
-    direction: "ASC"
-  });
-  queryBuilder.setOrderIsUnique();
-};
-const LeftArmsOrderBy_PERSON_ID_DESCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "person_id",
-    direction: "DESC"
-  });
-  queryBuilder.setOrderIsUnique();
-};
 const argDetailsSimple_add_1_mutation = [{
   graphqlArgName: "arg0",
   pgCodec: TYPES.int
@@ -26643,8 +26629,18 @@ export const enums = {
     values: {
       ID_ASC: PeopleOrderBy_ID_ASCApply,
       ID_DESC: PeopleOrderBy_ID_DESCApply,
-      PERSON_ID_ASC: LeftArmsOrderBy_PERSON_ID_ASCApply,
-      PERSON_ID_DESC: LeftArmsOrderBy_PERSON_ID_DESCApply,
+      PERSON_ID_ASC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "person_id",
+          direction: "ASC"
+        });
+      },
+      PERSON_ID_DESC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "person_id",
+          direction: "DESC"
+        });
+      },
       PRIMARY_KEY_ASC(queryBuilder) {
         left_armUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -26835,8 +26831,20 @@ export const enums = {
   },
   PersonSecretsOrderBy: {
     values: {
-      PERSON_ID_ASC: LeftArmsOrderBy_PERSON_ID_ASCApply,
-      PERSON_ID_DESC: LeftArmsOrderBy_PERSON_ID_DESCApply,
+      PERSON_ID_ASC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "person_id",
+          direction: "ASC"
+        });
+        queryBuilder.setOrderIsUnique();
+      },
+      PERSON_ID_DESC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "person_id",
+          direction: "DESC"
+        });
+        queryBuilder.setOrderIsUnique();
+      },
       PRIMARY_KEY_ASC(queryBuilder) {
         person_secretUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({

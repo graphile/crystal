@@ -17221,7 +17221,7 @@ export const interfaces = {
             // PERF: ideally we'd use relationship
             // traversal instead, this would both be
             // shorter and also cacheable.
-            const stepPk = $inStep.resource.primaryUnique?.attributes;
+            const stepPk = $inStep.resource.uniques.find(u => u.isPrimary)?.attributes;
             if (!stepPk) {
               throw new Error(`Expected a relational record for ${otherSource_relational_itemsPgResource.name}, but found one for ${$inStep.resource.name} which has no primary key!`);
             }
