@@ -468,17 +468,12 @@ select * from a where id = 1;
             (c) =>
               ["u", "p"].includes(c.contype) && c.conkey?.every((k) => k > 0),
           );
-          const idx = uniqueAttributeOnlyConstraints.findIndex(
-            (c) => c.contype === "p",
+          // Inherited and local constraints can come from separate name-sorted lists.
+          uniqueAttributeOnlyConstraints.sort(
+            (a, z) =>
+              Number(z.contype === "p") - Number(a.contype === "p") ||
+              a.conname.localeCompare(z.conname, "en-US"),
           );
-
-          if (idx > 0) {
-            // Primary key was found, but wasn't in initial position; let's
-            // move it to the front
-            uniqueAttributeOnlyConstraints.unshift(
-              ...uniqueAttributeOnlyConstraints.splice(idx, 1),
-            );
-          }
 
           const uniques = await Promise.all(
             uniqueAttributeOnlyConstraints.map(async (pgConstraint) => {
@@ -838,11 +833,7 @@ select * from a where id = 1;
               const resource = Object.values(build.pgResources).find(
                 (r) => !r.parameters && r.codec === codec,
               );
-              const pk =
-                resource &&
-                (resource.primaryUnique ??
-                  getIdentifierUnique(resource) ??
-                  resource.uniques[0]);
+              const pk = resource && getIdentifierUnique(resource, false);
               const pkCols = pk?.attributes;
               build.registerObjectType(
                 tableTypeName,

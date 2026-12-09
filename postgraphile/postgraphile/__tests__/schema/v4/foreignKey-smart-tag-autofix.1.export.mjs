@@ -1576,9 +1576,6 @@ const personUniques = [{
   attributes: ["id"],
   isPrimary: true
 }, {
-  attributes: ["email"],
-  isIdentifier: true
-}, {
   attributes: ["about"],
   extensions: {
     tags: {
@@ -1586,6 +1583,9 @@ const personUniques = [{
       behavior: "-single -update -delete"
     }
   },
+  isIdentifier: true
+}, {
+  attributes: ["email"],
   isIdentifier: true
 }];
 const person_resourceOptionsConfig = {

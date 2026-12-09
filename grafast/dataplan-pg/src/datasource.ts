@@ -314,19 +314,25 @@ const identifierUniqueCache = new WeakMap<
   PgResourceUnique | null
 >();
 
-/** Prefer the primary key, then the first eligible unique in resource order. */
+/** Prefer an eligible primary key, then another identifier in resource order.
+ * With strict=false, fall back to the first unique if no identifier qualifies.
+ */
 export function getIdentifierUnique(
   resource: PgResource,
+  strict = true,
 ): PgResourceUnique | undefined {
-  const cached = identifierUniqueCache.get(resource);
-  if (cached !== undefined) return cached ?? undefined;
-  const { primaryUnique, codec } = resource;
-  const identifier =
-    primaryUnique && isIdentifierUnique(codec, primaryUnique)
-      ? primaryUnique
-      : resource.uniques.find((unique) => isIdentifierUnique(codec, unique));
-  identifierUniqueCache.set(resource, identifier ?? null);
-  return identifier;
+  let identifier = identifierUniqueCache.get(resource);
+  if (identifier === undefined) {
+    const { primaryUnique, codec } = resource;
+    identifier =
+      primaryUnique && isIdentifierUnique(codec, primaryUnique)
+        ? primaryUnique
+        : (resource.uniques.find((unique) =>
+            isIdentifierUnique(codec, unique),
+          ) ?? null);
+    identifierUniqueCache.set(resource, identifier);
+  }
+  return identifier ?? (strict ? undefined : resource.uniques[0]);
 }
 
 export interface PgCodecRefPathEntry {

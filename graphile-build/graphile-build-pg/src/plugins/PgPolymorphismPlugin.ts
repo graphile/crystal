@@ -1570,10 +1570,12 @@ return function (access, inhibitOnNull) {
                                     `Type ${t.name} has no associated resource`,
                                   );
                                 }
-                                const pk =
-                                  resource.primaryUnique ??
-                                  getIdentifierUnique(resource) ??
-                                  resource.uniques[0];
+                                const pk = getIdentifierUnique(resource, false);
+                                if (!pk) {
+                                  throw new Error(
+                                    `Resource ${resource.name} has no unique key for ${t.name}`,
+                                  );
+                                }
                                 const spec = Object.create(null);
                                 for (const attrName of pk.attributes) {
                                   spec[attrName] = get($specifier, attrName);
@@ -1661,10 +1663,12 @@ return function (access, inhibitOnNull) {
                                 `Could not determine resource for ${t.name}`,
                               );
                             }
-                            const pk =
-                              resource.primaryUnique ??
-                              getIdentifierUnique(resource) ??
-                              resource.uniques[0];
+                            const pk = getIdentifierUnique(resource, false);
+                            if (!pk) {
+                              throw new Error(
+                                `Resource ${resource.name} has no unique key for ${t.name}`,
+                              );
+                            }
                             const spec = Object.create(null);
                             for (const attrName of pk.attributes) {
                               spec[attrName] = get($specifier, attrName);

@@ -13348,7 +13348,10 @@ export const interfaces = {
           if (!resource) {
             throw new Error(`Type ${t.name} has no associated resource`);
           }
-          const pk = resource.primaryUnique ?? getIdentifierUnique(resource) ?? resource.uniques[0];
+          const pk = getIdentifierUnique(resource, false);
+          if (!pk) {
+            throw new Error(`Resource ${resource.name} has no unique key for ${t.name}`);
+          }
           const spec = Object.create(null);
           for (const attrName of pk.attributes) {
             spec[attrName] = get2($specifier, attrName);
@@ -13467,7 +13470,10 @@ export const interfaces = {
           if (!resource) {
             throw new Error(`Type ${t.name} has no associated resource`);
           }
-          const pk = resource.primaryUnique ?? getIdentifierUnique(resource) ?? resource.uniques[0];
+          const pk = getIdentifierUnique(resource, false);
+          if (!pk) {
+            throw new Error(`Resource ${resource.name} has no unique key for ${t.name}`);
+          }
           const spec = Object.create(null);
           for (const attrName of pk.attributes) {
             spec[attrName] = get2($specifier, attrName);
@@ -13488,7 +13494,10 @@ export const interfaces = {
           if (!resource) {
             throw new Error(`Type ${t.name} has no associated resource`);
           }
-          const pk = resource.primaryUnique ?? getIdentifierUnique(resource) ?? resource.uniques[0];
+          const pk = getIdentifierUnique(resource, false);
+          if (!pk) {
+            throw new Error(`Resource ${resource.name} has no unique key for ${t.name}`);
+          }
           const spec = Object.create(null);
           for (const attrName of pk.attributes) {
             spec[attrName] = get2($specifier, attrName);
@@ -13510,7 +13519,10 @@ export const unions = {
           if (!resource) {
             throw new Error(`Could not determine resource for ${t.name}`);
           }
-          const pk = resource.primaryUnique ?? getIdentifierUnique(resource) ?? resource.uniques[0];
+          const pk = getIdentifierUnique(resource, false);
+          if (!pk) {
+            throw new Error(`Resource ${resource.name} has no unique key for ${t.name}`);
+          }
           const spec = Object.create(null);
           for (const attrName of pk.attributes) {
             spec[attrName] = get2($specifier, attrName);
