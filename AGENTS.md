@@ -171,9 +171,12 @@ the query shape.
 
 ### Aesthetics
 
-- Use block bodies for `if`, `else`, `for`, and `while`. In a short function, a
-  standalone `if` can omit braces when its condition is a single comparison and
-  the entire statement fits comfortably on one line.
+- Prefer top-level imports unless there is a strong reason to use a dynamic
+  import.
+- Use block bodies for `if`, `else`, `for`, and `while`. Always use braces for
+  a multiline `if` statement. In a short function, a standalone `if` can omit
+  braces when its condition is a single comparison and the entire statement
+  fits comfortably on a single line.
 - Use a block body for any `switch` clause that declares or assigns a variable,
   or contains more than four statements. If one clause uses a block body, use
   block bodies for all clauses in that `switch`.

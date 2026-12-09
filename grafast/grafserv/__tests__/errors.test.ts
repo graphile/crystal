@@ -1,5 +1,10 @@
 import { fetch } from "@whatwg-node/fetch";
+import { buildSchema, GraphQLError, parse } from "grafast/graphql";
+import { handleErrors } from "grafserv";
+import { makeServer } from "graphql-ws";
 
+import { optionsFromConfig } from "../src/options.ts";
+import { makeGraphQLWSConfig } from "../src/utils.ts";
 import { makeExampleServer } from "./exampleServer.ts";
 
 let server: Awaited<ReturnType<typeof makeExampleServer>> | null = null;
@@ -41,16 +46,13 @@ test.each([
   expect(maskError).toHaveBeenCalledTimes(1);
 });
 
-test("formats errors in place for callers of the public handleErrors helper", async () => {
-  const { handleErrors } = await import("grafserv");
+test("formats errors in place for callers of the public handleErrors helper", () => {
   const payload = { errors: [{ message: "\u001b[31mexample\u001b[0m" }] };
   handleErrors(payload);
   expect(payload.errors).toEqual([{ message: "example" }]);
 });
 
 test("masks frozen payloads and every result iterator method", async () => {
-  const { GraphQLError } = await import("grafast/graphql");
-  const { optionsFromConfig } = await import("../src/options.ts");
   const { maskPayload, maskIterator } = optionsFromConfig(
     {} as GraphileConfig.ResolvedPreset,
   );
@@ -106,20 +108,13 @@ test("masks frozen payloads and every result iterator method", async () => {
 test.each([false, true])(
   "masks subscription startup, event and source errors on the wire (custom masker: %s)",
   async (custom) => {
-    const { makeServer } = await import("graphql-ws");
-    const { buildSchema, GraphQLError, parse } = await import(
-      "grafast/graphql"
-    );
-    const { makeGraphQLWSConfig } = await import("../src/utils.ts");
-    const { optionsFromConfig } = await import("../src/options.ts");
     const privateError = new Error("connection credentials");
     const error = new GraphQLError(privateError.message, {
       originalError: privateError,
       path: ["event", 1],
     });
     const masked = custom
-      ? (err: InstanceType<typeof GraphQLError>) =>
-          new GraphQLError("Hidden", { path: err.path })
+      ? (err: GraphQLError) => new GraphQLError("Hidden", { path: err.path })
       : undefined;
     const config = makeGraphQLWSConfig({
       dynamicOptions: optionsFromConfig({
