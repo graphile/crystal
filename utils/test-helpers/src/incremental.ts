@@ -7,8 +7,7 @@ export class IncrementalResult {
   readonly errors: any[] = [];
   private readonly pending = new Map<string, readonly (string | number)[]>();
   private readonly seen = new Set<string>();
-  private initial = true;
-  private finished = false;
+  private state: "initial" | "active" | "finished" | "invalid" = "initial";
 
   apply(payload: {
     data?: any;
@@ -29,13 +28,21 @@ export class IncrementalResult {
     }[];
     completed?: readonly { id: string; errors?: readonly any[] }[];
   }) {
-    if (this.finished) throw new Error("Unexpected payload after completion");
+    const state = this.state;
+    // A rejected payload can have partially modified the result.
+    this.state = "invalid";
+    if (state === "invalid") {
+      throw new Error("Cannot apply to an invalid result");
+    }
+    if (state === "finished") {
+      throw new Error("Unexpected payload after completion");
+    }
     assert.equal(
       typeof payload.hasNext,
       "boolean",
       "Expected a boolean hasNext",
     );
-    if (this.initial) {
+    if (state === "initial") {
       assert.notEqual(
         payload.data,
         undefined,
@@ -44,7 +51,6 @@ export class IncrementalResult {
       if (payload.data === null) {
         assert.equal(payload.hasNext, false, "A null root must be final");
       }
-      this.initial = false;
       this.data = structuredClone(payload.data);
     } else if (payload.path !== undefined && payload.data !== undefined) {
       const path = payload.path;
@@ -100,16 +106,22 @@ export class IncrementalResult {
       if (errors !== undefined) this.errors.push(...errors);
     }
     if (payload.hasNext === false) {
-      this.finished = true;
-      this.assertComplete();
+      if (this.pending.size !== 0) {
+        throw new Error("Delivery ended with outstanding pending IDs");
+      }
+      this.state = "finished";
+    } else {
+      this.state = "active";
     }
   }
 
   assertComplete() {
-    if (!this.finished)
+    if (this.state === "invalid") {
+      throw new Error("Cannot complete an invalid result");
+    }
+    if (this.state !== "finished") {
       throw new Error("Incremental delivery ended without hasNext: false");
-    if (this.pending.size !== 0)
-      throw new Error("Delivery ended with outstanding pending IDs");
+    }
   }
 
   private at(path: readonly (string | number)[]) {
