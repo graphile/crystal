@@ -106,6 +106,7 @@ const isConnectionError = (e: any): boolean => {
       "EAI_AGAIN",
       "ETIMEDOUT",
       "EHOSTUNREACH",
+      "ENOENT", // Unix sockets
       "57P01", // admin_shutdown
       "57P03", // cannot_connect_now
     ].includes(code) ||
