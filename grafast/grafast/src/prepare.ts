@@ -304,6 +304,10 @@ function outputBucket(
       [],
     );
     ctx.root.errors.push(error);
+    // A null result has no descendants to stream or defer. The finally block
+    // will release any iterators that output had already registered.
+    ctx.root.streams.length = 0;
+    ctx.root.queue.length = 0;
     return [ctx, null];
   } finally {
     releaseUnusedIterators(rootBucket, rootBucketIndex, ctx.root.streams);
