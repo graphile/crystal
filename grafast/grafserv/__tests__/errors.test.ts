@@ -152,6 +152,14 @@ test.each([false, true])(
           return (async function* () {
             try {
               yield packet;
+              yield {
+                hasNext: true,
+                incremental: [{ id: "0", errors: [error] }],
+              };
+              yield {
+                hasNext: false,
+                completed: [{ id: "0", errors: [error] }],
+              };
               throw error;
             } finally {
               closed++;
@@ -196,13 +204,25 @@ test.each([false, true])(
         ["startup", "next"],
         ["factory", "error"],
         ["events", "next"],
+        ["events", "next"],
+        ["events", "next"],
         ["events", "error"],
       ]);
       expect(messages[2].payload.errors[0].path).toEqual(["event", 1]);
       expect(closed).toBe(1);
       expect(packet.errors[0]).toBe(error);
-      for (const frame of messages)
-        expect((frame.payload.errors ?? frame.payload)[0].message).toMatch(
+      const [startup, factory, event, patch, completion, source] = messages.map(
+        (frame) => frame.payload,
+      );
+      for (const errors of [
+        startup.errors,
+        factory,
+        event.errors,
+        patch.incremental[0].errors,
+        completion.completed[0].errors,
+        source,
+      ])
+        expect(errors[0].message).toMatch(
           custom ? /^Hidden$/ : /An error occurred/,
         );
     } finally {
