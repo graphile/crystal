@@ -320,21 +320,23 @@ export function getIdentifierUnique(
   resource: PgResource,
   strict = true,
 ): PgResourceUnique | undefined {
-  const cache = strict ? strictIdentifierCache : looseIdentifierCache;
-  let identifier = cache.get(resource);
+  let identifier = strictIdentifierCache.get(resource);
   if (identifier === undefined) {
     const { uniques, codec } = resource;
-    if (strict) {
-      identifier =
-        uniques.find((u) => u.isPrimary && u.isIdentifier !== false) ??
-        uniques.find((u) => isIdentifierUnique(codec, u)) ??
-        null;
-    } else {
-      identifier = getIdentifierUnique(resource) ?? uniques[0] ?? null;
-    }
-    cache.set(resource, identifier);
+    identifier =
+      uniques.find((u) => u.isPrimary && u.isIdentifier !== false) ??
+      uniques.find((u) => isIdentifierUnique(codec, u)) ??
+      null;
+    strictIdentifierCache.set(resource, identifier);
   }
-  return identifier ?? undefined;
+  if (identifier !== null || strict) return identifier ?? undefined;
+
+  let fallback = looseIdentifierCache.get(resource);
+  if (fallback === undefined) {
+    fallback = resource.uniques[0] ?? null;
+    looseIdentifierCache.set(resource, fallback);
+  }
+  return fallback ?? undefined;
 }
 
 export interface PgCodecRefPathEntry {
