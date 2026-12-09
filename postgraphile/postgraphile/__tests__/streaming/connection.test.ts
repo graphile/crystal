@@ -165,17 +165,33 @@ it(
   "streams 100,001 rows with the default configuration (POSTGRAPHILE_STREAM_LARGE=1 yarn workspace postgraphile test:jest --runInBand streaming/connection -t 100,001)",
   async () => {
     await getTestDb().pgPool.query(`
-      insert into a.post(id, author_id, headline, body)
-        select 100000 + j, 1, 'Export ' || j, null from generate_series(1, 100010) j
+      insert into a.post(id, author_id, headline)
+        select author_id * 1000000 + post_number, author_id,
+               'Author ' || author_id || ' post ' || post_number
+        from generate_series(1, 2) author_id
+        cross join lateral generate_series(1, 100010 / author_id) post_number
     `);
-    const vars = { first: 100001, stream1: true, skip3: true, skip4: true };
+    const vars = {
+      parents: 2,
+      first: 100001,
+      stream1: true,
+      skip3: true,
+      skip4: true,
+    };
     const expected = await run(ordinary, vars);
     const data = await run(document, vars, (initial) => {
-      expect(initial.myOrganizations[0].members.nodes.length).toBeLessThan(
-        vars.first,
-      );
+      expect(initial.myOrganizations).toHaveLength(vars.parents);
+      for (const { members } of initial.myOrganizations) {
+        expect(members.nodes.length).toBeLessThan(
+          Math.min(vars.first, members.totalCount),
+        );
+      }
     });
-    expect(data.myOrganizations[0].members.nodes).toHaveLength(vars.first);
+    const [john, sara] = data.myOrganizations;
+    expect(john.members.nodes).toHaveLength(vars.first);
+    expect(john.members.nodes.at(-1).headline).toMatch(/^Author 1 post /);
+    expect(sara.members.nodes).toHaveLength(sara.members.totalCount);
+    expect(sara.members.nodes.at(-1).headline).toBe("Author 2 post 50005");
     expect(isDeepStrictEqual(data, structuredClone(expected))).toBe(true);
   },
   60000,
