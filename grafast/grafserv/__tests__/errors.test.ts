@@ -75,6 +75,12 @@ test("masks frozen payloads and every result iterator method", async () => {
   try {
     const masked = maskPayload(payload);
     expect(JSON.stringify(masked)).not.toContain(originalError.message);
+    expect(log.mock.calls).toContainEqual(
+      expect.arrayContaining([
+        originalError,
+        masked.errors[0].extensions.errorId,
+      ]),
+    );
     expect(masked.incremental[0].errors[0].path).toEqual(["rows", 1]);
     expect(masked.incremental[1]).toBe(clean);
     expect(payload.completed[0].errors).toBe(errors);
@@ -216,10 +222,19 @@ test.each([false, true])(
         patch.incremental[0].errors,
         completion.completed[0].errors,
         source,
-      ])
+      ]) {
         expect(errors[0].message).toMatch(
           custom ? /^Hidden$/ : /An error occurred/,
         );
+        if (!custom) {
+          expect(log.mock.calls).toContainEqual(
+            expect.arrayContaining([errors[0].extensions.errorId]),
+          );
+        }
+      }
+      if (custom) {
+        expect(log).not.toHaveBeenCalled();
+      }
     } finally {
       await disconnect(1000, "done");
       log.mockRestore();
