@@ -22,7 +22,10 @@ it("gathers keys that identify a row including null values", async () => {
       f int not null
     );
     create table identifiers.alternate (a int unique, b int not null unique);
-    create table identifiers.keyless (a int unique);
+    create table identifiers.keyless (
+      a int constraint z_key unique, b int constraint a_key unique
+    );
+    create table identifiers.unconstrained (a int);
     create table identifiers.parent (id int primary key);
     create table identifiers.child () inherits (identifiers.parent);
     create unique index partial on identifiers.example(f) where f > 0;
@@ -38,7 +41,8 @@ it("gathers keys that identify a row including null values", async () => {
     extends: [AmberPreset],
     pgServices: [makePgService({ pool: pgPool, schemas: ["identifiers"] })],
   });
-  const { example, alternate, keyless, parent } = pgRegistry.pgResources;
+  const { example, alternate, keyless, parent, unconstrained } =
+    pgRegistry.pgResources;
   const uniques: readonly PgResourceUnique[] = example.uniques;
   expect(
     uniques
@@ -50,7 +54,13 @@ it("gathers keys that identify a row including null values", async () => {
   expect(example.primaryUnique?.attributes).toEqual(["id"]);
   expect(alternate.primaryUnique).toBeUndefined();
   expect(getIdentifierUnique(alternate)?.attributes).toEqual(["b"]);
+  expect(getIdentifierUnique(alternate, false)).toBe(
+    getIdentifierUnique(alternate),
+  );
+  expect(getIdentifierUnique(keyless, false)?.attributes).toEqual(["b"]);
   expect(getIdentifierUnique(keyless)).toBeUndefined();
+  expect(getIdentifierUnique(unconstrained, false)).toBeUndefined();
   expect(parent.primaryUnique?.attributes).toEqual(["id"]);
   expect(getIdentifierUnique(parent)).toBeUndefined();
+  expect(getIdentifierUnique(parent, false)).toBe(parent.primaryUnique);
 });

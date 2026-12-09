@@ -12,6 +12,6 @@ first eligible entry in `resource.uniques`. Plugins can test a specific key with
 `PgResourceUnique.isIdentifier`. Use `resource.primaryUnique` when the declared
 primary key is required.
 
-For tables without a primary key, table and polymorphic type specifiers prefer
-an eligible unique. When none qualifies they retain the first declared unique as
-their fallback.
+Pass `false` as the second argument to allow the first unique as a fallback.
+Table and polymorphic type specifiers use this mode. Introspected resources
+order their uniques by primary key first, then by constraint name.
