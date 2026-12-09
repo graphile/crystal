@@ -79,7 +79,12 @@ test("masks frozen payloads and every result iterator method", async () => {
     expect(masked.incremental[0].errors[0].path).toEqual(["rows", 1]);
     expect(masked.incremental[1]).toBe(clean);
     expect(payload.completed[0].errors).toBe(errors);
+    const completion = { done: true, value: payload };
     for (const method of ["next", "return", "throw"] as const) {
+      const finished = maskIterator({
+        [method]: async () => completion,
+      } as any);
+      expect(await finished[method](undefined)).toBe(completion);
       for (const run of [
         () => {
           throw originalError;

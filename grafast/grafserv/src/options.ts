@@ -125,7 +125,7 @@ export function optionsFromConfig(config: GraphileConfig.ResolvedPreset) {
       } catch (reason) {
         throw maskError(operationError(reason));
       }
-      if (ir.value == null) return ir;
+      if (ir.done || ir.value == null) return ir;
       const value = maskPayload(ir.value);
       return value === ir.value ? ir : { done: ir.done, value };
     }
