@@ -107,6 +107,8 @@ it(
     const exhaustive = process.env.POSTGRAPHILE_STREAM_SWEEP === "all";
     const baselines = new Map<number, unknown>();
     for (let i = 0; i < (exhaustive ? 16384 : 128); i++) {
+      // Affine permutation modulo 2^14: the odd stride visits every mask once.
+      // This mixes defer flags into the first 128 cases, which CI runs.
       const mask = (i * 40503 + 13109) & 16383;
       const skipMask = mask & 127;
       const variables = variablesFor(mask);
