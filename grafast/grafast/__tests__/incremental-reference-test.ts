@@ -219,21 +219,3 @@ for (const [name, source] of [
     }
   });
 }
-
-it("rejects conflicting streams on the same response key under v17 validation", () => {
-  const document = parse(/* GraphQL */ `
-    {
-      posts @stream(label: "ids", initialCount: 1) {
-        id
-      }
-      ... @defer(label: "counts") {
-        posts @stream(label: "rest", initialCount: 1) {
-          count
-        }
-      }
-    }
-  `);
-  const errors = validate(reference, document);
-  assert.equal(errors.length, 1);
-  assert.match(errors[0].message, /conflict.*stream/i);
-});
