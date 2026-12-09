@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "fwd:update": "node ./scripts/fwd.mjs",
-    "check": "yarn clean && yarn lint && yarn build && yarn test",
+    "check": "yarn clean && yarn build && yarn lint && yarn test",
+    "lint": "yarn eslint . && yarn prettier:check",
     "lint:fix": "yarn run eslint --fix . && yarn prettier:fix",
     "pretest": "tsc -b && ./scripts/pretest && yarn workspaces foreach --all --topological-dev run pretest",
     "test": "NODE_ENV=test yarn workspaces foreach --all --topological-dev run test",
