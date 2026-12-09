@@ -72,12 +72,16 @@ async function run(
   const result = await execute(args);
   if (isAsyncIterable(result)) {
     const composed = new IncrementalResult();
+    let initial = true;
     for await (const payload of result) {
-      const initial = composed.data === undefined;
       composed.apply(payload);
       if (composed.errors.length > 0) throw composed.errors[0];
-      if (initial) onInitial?.(composed.data);
+      if (initial) {
+        initial = false;
+        onInitial?.(composed.data);
+      }
     }
+    if (initial) throw new Error("No payloads!");
     composed.assertComplete();
     return composed.data;
   }
