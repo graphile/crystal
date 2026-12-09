@@ -535,21 +535,20 @@ function executePreemptive(
         { once: true },
       );
       const iteratorAbortSignal = iteratorAbortController.signal;
+      let sourceDone = false;
       const iterator = newIterator((e) => {
         iteratorAbortController.abort();
         requestAbortSignal.removeEventListener(
           "abort",
           abortIteratorWhenRequestAborts,
         );
-        if (e != null) {
+        if (!sourceDone) {
           try {
-            consume(stream.throw?.(e));
-          } catch {
-            /*noop*/
-          }
-        } else {
-          try {
-            consume(stream.return?.());
+            if (e != null && stream.throw != null) {
+              consume(stream.throw(e));
+            } else {
+              consume(stream.return?.());
+            }
           } catch {
             /*noop*/
           }
@@ -557,19 +556,17 @@ function executePreemptive(
       });
       (async () => {
         let i = 0;
-        // eslint-disable-next-line no-constant-condition
-        while (true) {
+        while (!iteratorAbortSignal.aborted) {
           const next = await abortable(
             iteratorAbortSignal,
             undefined,
             stream.next(),
           );
           if (next === undefined) {
-            consume(stream.return?.());
             break;
           }
           if (next.done) {
-            // Stream already exited
+            sourceDone = true;
             break;
           }
           try {

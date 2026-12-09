@@ -1,4 +1,6 @@
 /* eslint-disable graphile-export/exhaustive-deps, graphile-export/export-methods, graphile-export/export-plans, graphile-export/export-instances, graphile-export/export-subclasses, graphile-export/no-nested */
+import { rejects } from "node:assert/strict";
+
 import { expect } from "chai";
 import { resolvePreset } from "graphile-config";
 import type { AsyncExecutionResult } from "graphql";
@@ -86,6 +88,75 @@ it("subscriptions apply the field resolver to each payload", async () => {
     .filter((value): value is number => typeof value === "number");
 
   expect(counters).to.deep.equal([101, 102, 103]);
+});
+
+async function subscribeToSource(source: AsyncIterator<number>) {
+  return (await grafast({
+    schema: makeSchema({
+      subscribe: () => ({ [Symbol.asyncIterator]: () => source }),
+    }),
+    source: "subscription { counter }",
+  })) as AsyncGenerator<AsyncExecutionResult, void>;
+}
+
+it("leaves an exhausted subscription source closed", async () => {
+  let returns = 0;
+  const stream = await subscribeToSource({
+    next: async () => ({ done: true, value: undefined }),
+    return: async () => {
+      returns++;
+      return { done: true, value: undefined };
+    },
+  });
+  expect((await stream.next()).done).to.equal(true);
+  expect(returns).to.equal(0);
+});
+
+for (const method of ["return", "throw"] as const) {
+  it(`calls source.return() once when the client calls ${method}() during a read`, async () => {
+    const pending = Promise.withResolvers<IteratorResult<number>>();
+    let returns = 0;
+    const stream = await subscribeToSource({
+      next: () => pending.promise,
+      return: async () => {
+        returns++;
+        pending.resolve({ done: true, value: undefined });
+        return { done: true, value: undefined };
+      },
+    });
+    const read = stream.next();
+    if (method === "return") {
+      await stream.return();
+      expect((await read).done).to.equal(true);
+    } else {
+      const error = new Error("client stopped");
+      await Promise.all([
+        rejects(read, error),
+        rejects(stream.throw(error), error),
+      ]);
+    }
+    expect(returns).to.equal(1);
+  });
+}
+
+it("forwards a client error to source.throw() when available", async () => {
+  const pending = Promise.withResolvers<IteratorResult<number>>();
+  const calls: unknown[] = [];
+  const stream = await subscribeToSource({
+    next: () => pending.promise,
+    async throw(error) {
+      calls.push(error);
+      pending.resolve({ done: true, value: undefined });
+      return { done: true, value: undefined };
+    },
+    async return() {
+      calls.push("return");
+      return { done: true, value: undefined };
+    },
+  });
+  const error = new Error("client stopped");
+  await rejects(stream.throw(error), error);
+  expect(calls).to.deep.equal([error]);
 });
 
 it("subscriptions surface resolver errors", async () => {
