@@ -57,6 +57,7 @@ if (process.argv[2] === "--measure") {
           env: {
             ...process.env,
             NODE_ENV: "production",
+            GRAPHILE_ENV: "production",
             BENCH_DATABASE: database.connectionString,
           },
         },
