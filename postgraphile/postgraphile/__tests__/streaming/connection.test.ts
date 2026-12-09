@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -91,6 +92,14 @@ async function run(
   return result.data;
 }
 
+function seedFromHead(): number {
+  const sha = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: __dirname,
+    encoding: "utf8",
+  });
+  return parseInt(sha.slice(0, 8), 16);
+}
+
 function variablesFor(mask: number): Variables {
   const variables: Variables = { first: 2 };
   for (let i = 1; i <= 7; i++) {
@@ -105,7 +114,10 @@ it(
   "assembles conditional payloads in delivery order",
   async () => {
     const exhaustive = process.env.POSTGRAPHILE_STREAM_SWEEP === "all";
-    const seed = Number(process.env.TEST_SEED ?? 13109);
+    const seed =
+      process.env.TEST_SEED === undefined
+        ? seedFromHead()
+        : Number(process.env.TEST_SEED);
     if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
       throw new Error("Expected TEST_SEED to be an unsigned 32-bit integer");
     }
