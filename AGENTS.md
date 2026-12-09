@@ -56,8 +56,8 @@ into 4 main categories based on the root folders, each of which have a
    - Avoid moving/renaming files/pages unless essential.
    - Avoid changing lockfiles or versions unless essential.
    - Minimize the diff against the requested base branch. Preserve existing
-     variable names, code structure, statement order and formatting wherever
-     the requested change allows. Leave optional cleanup for separate work.
+     variable names, code structure, statement order and formatting wherever the
+     requested change allows. Leave optional cleanup for separate work.
    - Before requesting review, read the cumulative diff against that base and
      remove incidental changes. Each remaining hunk should help the reviewer
      understand the intended change or how it is tested.
