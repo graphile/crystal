@@ -15,10 +15,21 @@ import { it } from "mocha";
 import type { Step } from "../dist/index.js";
 import { access, constant, grafast, makeGrafastSchema } from "../dist/index.js";
 
-const typeDefs = `
-  type Query { posts: [Post!]!, feed: [Entry], lists: [[Int]], missing: Post }
-  interface Entry { id: Int! }
-  type Post implements Entry { id: Int!, count: Int!, score: Int }
+const typeDefs = /* GraphQL */ `
+  type Query {
+    posts: [Post!]!
+    feed: [Entry]
+    lists: [[Int]]
+    missing: Post
+  }
+  interface Entry {
+    id: Int!
+  }
+  type Post implements Entry {
+    id: Int!
+    count: Int!
+    score: Int
+  }
 `;
 const posts = [
   { __typename: "Post", id: 1, count: 7, score: 3 },
@@ -89,34 +100,92 @@ function summarize(result: Packet | IncrementalResult) {
 for (const [name, source] of [
   [
     "overlapping fields with contributions at multiple item paths",
-    `{
-    posts { id }
-    ... @defer(label: "counts") { posts { id count } }
-  }`,
+    /* GraphQL */ `
+      {
+        posts {
+          id
+        }
+        ... @defer(label: "counts") {
+          posts {
+            id
+            count
+          }
+        }
+      }
+    `,
   ],
   [
     "deferred fields and a nullable field error in later streamed items",
-    `{
-    posts @stream(label: "posts", initialCount: 1) {
-      id score ... @defer(label: "count") { count }
-    }
-  }`,
+    /* GraphQL */ `
+      {
+        posts @stream(label: "posts", initialCount: 1) {
+          id
+          score
+          ... @defer(label: "count") {
+            count
+          }
+        }
+      }
+    `,
   ],
   [
     "unlabelled sibling defers",
-    `{ ... @defer { a: posts { id } } ... @defer { b: posts { count } } }`,
+    /* GraphQL */ `
+      {
+        ... @defer {
+          a: posts {
+            id
+          }
+        }
+        ... @defer {
+          b: posts {
+            count
+          }
+        }
+      }
+    `,
   ],
   [
     "abstract list entries",
-    `{ feed @stream(initialCount: 1) { id ... on Post { ... @defer { count } } } }`,
+    /* GraphQL */ `
+      {
+        feed @stream(initialCount: 1) {
+          id
+          ... on Post {
+            ... @defer {
+              count
+            }
+          }
+        }
+      }
+    `,
   ],
   [
     "nested lists and a nullable ancestor",
-    `{ lists @stream(initialCount: 1) missing { id ... @defer { count } } }`,
+    /* GraphQL */ `
+      {
+        lists @stream(initialCount: 1)
+        missing {
+          id
+          ... @defer {
+            count
+          }
+        }
+      }
+    `,
   ],
   [
     "cached directive variables",
-    `query($enabled: Boolean!) { posts @stream(if: $enabled, initialCount: 1) { id ... @defer(if: $enabled) { count } } }`,
+    /* GraphQL */ `
+      query ($enabled: Boolean!) {
+        posts @stream(if: $enabled, initialCount: 1) {
+          id
+          ... @defer(if: $enabled) {
+            count
+          }
+        }
+      }
+    `,
   ],
 ]) {
   it(`matches the composed GraphQL.js v17 result for ${name} with arrays`, async () => {
@@ -152,12 +221,18 @@ for (const [name, source] of [
 }
 
 it("rejects conflicting streams on the same response key under v17 validation", () => {
-  const document = parse(`{
-    posts @stream(label: "ids", initialCount: 1) { id }
-    ... @defer(label: "counts") {
-      posts @stream(label: "rest", initialCount: 1) { count }
+  const document = parse(/* GraphQL */ `
+    {
+      posts @stream(label: "ids", initialCount: 1) {
+        id
+      }
+      ... @defer(label: "counts") {
+        posts @stream(label: "rest", initialCount: 1) {
+          count
+        }
+      }
     }
-  }`);
+  `);
   const errors = validate(reference, document);
   assert.equal(errors.length, 1);
   assert.match(errors[0].message, /conflict.*stream/i);
