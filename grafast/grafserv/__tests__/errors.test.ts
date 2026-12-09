@@ -61,17 +61,21 @@ test("masks frozen payloads and every result iterator method", async () => {
       path: ["rows", 1],
     }),
   ]);
-  const entry = Object.freeze({ id: "0", errors });
+  const entry = Object.freeze({ __proto__: null, id: "0", errors });
   const clean = Object.freeze({ id: "1", items: [42] });
   const payload = Object.freeze({
+    __proto__: null,
     errors,
     incremental: Object.freeze([entry, clean]),
-    completed: Object.freeze([entry]),
+    completed: Object.freeze([{ id: "0", errors }]),
   });
   const log = jest.spyOn(console, "error").mockImplementation(() => {});
   try {
     const masked = maskPayload(payload);
     expect(JSON.stringify(masked)).not.toContain(originalError.message);
+    expect(Object.getPrototypeOf(masked)).toBe(null);
+    expect(Object.getPrototypeOf(masked.incremental[0])).toBe(null);
+    expect(Object.getPrototypeOf(masked.completed[0])).toBe(Object.prototype);
     expect(masked.incremental[0].errors[0].path).toEqual(["rows", 1]);
     expect(masked.incremental[1]).toBe(clean);
     expect(payload.completed[0].errors).toBe(errors);
@@ -129,6 +133,12 @@ test.each([false, true])(
       errors: Object.freeze([error]),
     });
     let closed = 0;
+    const reading = Promise.withResolvers<void>();
+    const cancelled = Promise.withResolvers<IteratorResult<never>>();
+    const cancel = jest.fn(() => {
+      cancelled.resolve({ done: true, value: undefined });
+      throw privateError;
+    });
     const transport = makeServer({
       ...config,
       onSubscribe: (_ctx, id) => ({
@@ -136,6 +146,20 @@ test.each([false, true])(
         document,
         subscribe: () => {
           if (id === "startup") throw privateError;
+          if (id === "factory" || id === "cancel") {
+            return {
+              [Symbol.asyncIterator]() {
+                if (id === "factory") throw privateError;
+                return {
+                  next() {
+                    reading.resolve();
+                    return cancelled.promise;
+                  },
+                  return: cancel,
+                };
+              },
+            };
+          }
           return (async function* () {
             try {
               yield packet;
@@ -167,7 +191,7 @@ test.each([false, true])(
     );
     try {
       await receive(JSON.stringify({ type: "connection_init" }));
-      for (const id of ["startup", "events"])
+      for (const id of ["startup", "factory", "events"])
         await receive(
           JSON.stringify({
             type: "subscribe",
@@ -181,29 +205,24 @@ test.each([false, true])(
       );
       expect(messages.map((frame) => [frame.id, frame.type])).toEqual([
         ["startup", "next"],
+        ["factory", "error"],
         ["events", "next"],
         ["events", "error"],
       ]);
-      expect(messages[1].payload.errors[0].path).toEqual(["event", 1]);
-      const cleanup = () => ({
-        [Symbol.asyncIterator]() {
-          return this;
-        },
-        async next() {
-          return { done: false, value: packet };
-        },
-        async return() {
-          throw privateError;
-        },
-      });
-      const source = await config.subscribe!({ subscribe: cleanup } as never);
-      if (!(Symbol.asyncIterator in source))
-        throw new Error("Expected subscription iterator");
-      const iterator = source[Symbol.asyncIterator]();
-      await iterator.next();
-      await expect(iterator.return!()).rejects.toThrow(
-        custom ? /^Hidden$/ : /An error occurred/,
+      expect(messages[2].payload.errors[0].path).toEqual(["event", 1]);
+      const subscription = receive(
+        JSON.stringify({
+          type: "subscribe",
+          id: "cancel",
+          payload: { query: "subscription { event }" },
+        }),
       );
+      await reading.promise;
+      await expect(
+        receive(JSON.stringify({ type: "complete", id: "cancel" })),
+      ).rejects.toThrow(custom ? /^Hidden$/ : /An error occurred/);
+      await subscription;
+      expect(cancel).toHaveBeenCalledTimes(1);
       expect(closed).toBe(1);
       expect(packet.errors[0]).toBe(error);
       for (const frame of messages)

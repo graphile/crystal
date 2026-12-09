@@ -22,7 +22,7 @@ export function mapPayloadErrors(
     completed === payload.completed
   )
     return payload;
-  const masked = { ...payload };
+  const masked = { __proto__: Object.getPrototypeOf(payload), ...payload };
   if (payload.errors !== undefined)
     masked.errors = payload.errors.map(transform);
   if (incremental !== payload.incremental) masked.incremental = incremental;
@@ -34,14 +34,17 @@ function mapEntries(
   entries: readonly any[] | undefined,
   transform: (error: any) => unknown,
 ) {
+  if (entries === undefined) return entries;
   let masked: any[] | undefined;
-  if (entries !== undefined) {
-    for (let i = 0; i < entries.length; i++) {
-      const entry = entries[i];
-      if (entry.errors !== undefined) {
-        masked ??= entries.slice();
-        masked[i] = { ...entry, errors: entry.errors.map(transform) };
-      }
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    if (entry.errors !== undefined) {
+      masked ??= entries.slice();
+      masked[i] = {
+        __proto__: Object.getPrototypeOf(entry),
+        ...entry,
+        errors: entry.errors.map(transform),
+      };
     }
   }
   return masked ?? entries;

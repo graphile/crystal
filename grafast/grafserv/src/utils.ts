@@ -5,6 +5,7 @@ import { hookArgs, isAsyncIterable, SafeError, stripAnsi } from "grafast";
 import type { ExecutionArgs, FormattedExecutionResult } from "grafast/graphql";
 import * as graphql from "grafast/graphql";
 import type {
+  ExecutionResult,
   OperationResult,
   ServerOptions,
   SubscribePayload,
@@ -354,27 +355,20 @@ export function makeGraphQLWSConfig(instance: GrafservBase): ServerOptions {
       if (!isAsyncIterable(result)) return result;
       // graphql-ws routes next() failures through onError. Cancellation calls
       // return() directly, including a fire-and-forget call after late startup.
-      const iterator = result[Symbol.asyncIterator]();
+      let iterator: AsyncIterator<ExecutionResult> | undefined;
+      const getIterator = () => (iterator ??= result[Symbol.asyncIterator]());
       return {
-        [Symbol.asyncIterator]() {
-          return this;
-        },
-        next: () => iterator.next(),
-        return(value?: unknown) {
-          const closed = close(value);
+        [Symbol.asyncIterator]: getIterator,
+        return() {
+          const closed = close();
           void closed.catch(noop);
           return closed;
         },
       };
 
-      async function close(value: unknown) {
+      async function close() {
         try {
-          return (
-            (await iterator.return?.(value)) ?? {
-              done: true as const,
-              value: undefined,
-            }
-          );
+          await getIterator().return?.(undefined);
         } catch (reason) {
           throw instance.dynamicOptions.maskError(operationError(reason));
         }
