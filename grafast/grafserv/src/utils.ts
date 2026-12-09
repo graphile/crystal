@@ -1,11 +1,10 @@
 import type { Readable } from "node:stream";
 
 import type { execute, GrafastExecutionArgs, subscribe } from "grafast";
-import { hookArgs, isAsyncIterable, SafeError, stripAnsi } from "grafast";
+import { hookArgs, SafeError, stripAnsi } from "grafast";
 import type { ExecutionArgs, FormattedExecutionResult } from "grafast/graphql";
 import * as graphql from "grafast/graphql";
 import type {
-  ExecutionResult,
   OperationResult,
   ServerOptions,
   SubscribePayload,
@@ -351,30 +350,7 @@ export function makeGraphQLWSConfig(instance: GrafservBase): ServerOptions {
   ) {
     const extended = args as ExtendedExecutionArgs;
     try {
-      const result = (await extended[method](extended)) as OperationResult;
-      if (!isAsyncIterable(result)) return result;
-      // graphql-ws reads the source iterator in a for-await loop, which routes
-      // failures through onError. It stores this wrapper in ctx.subscriptions
-      // and calls the wrapper's return() directly on cancellation or disconnect.
-      let iterator: AsyncIterator<ExecutionResult> | undefined;
-      const getIterator = () => (iterator ??= result[Symbol.asyncIterator]());
-      return {
-        [Symbol.asyncIterator]: getIterator,
-        return() {
-          const closed = close();
-          // graphql-ws doesn't await return() if cancellation preceded startup.
-          void closed.catch(noop);
-          return closed;
-        },
-      };
-
-      async function close() {
-        try {
-          await getIterator().return?.(undefined);
-        } catch (reason) {
-          throw instance.dynamicOptions.maskError(operationError(reason));
-        }
-      }
+      return (await extended[method](extended)) as OperationResult;
     } catch (reason) {
       return { errors: [operationError(reason)] };
     }

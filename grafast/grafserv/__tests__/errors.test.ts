@@ -135,12 +135,6 @@ test.each([false, true])(
       errors: Object.freeze([error]),
     });
     let closed = 0;
-    const reading = Promise.withResolvers<void>();
-    const cancelled = Promise.withResolvers<IteratorResult<never>>();
-    const cancel = jest.fn(() => {
-      cancelled.resolve({ done: true, value: undefined });
-      throw privateError;
-    });
     const transport = makeServer({
       ...config,
       onSubscribe: (_ctx, id) => ({
@@ -148,17 +142,10 @@ test.each([false, true])(
         document,
         subscribe: () => {
           if (id === "startup") throw privateError;
-          if (id === "factory" || id === "cancel") {
+          if (id === "factory") {
             return {
               [Symbol.asyncIterator]() {
-                if (id === "factory") throw privateError;
-                return {
-                  next() {
-                    reading.resolve();
-                    return cancelled.promise;
-                  },
-                  return: cancel,
-                };
+                throw privateError;
               },
             };
           }
@@ -212,19 +199,6 @@ test.each([false, true])(
         ["events", "error"],
       ]);
       expect(messages[2].payload.errors[0].path).toEqual(["event", 1]);
-      const subscription = receive(
-        JSON.stringify({
-          type: "subscribe",
-          id: "cancel",
-          payload: { query: "subscription { event }" },
-        }),
-      );
-      await reading.promise;
-      await expect(
-        receive(JSON.stringify({ type: "complete", id: "cancel" })),
-      ).rejects.toThrow(custom ? /^Hidden$/ : /An error occurred/);
-      await subscription;
-      expect(cancel).toHaveBeenCalledTimes(1);
       expect(closed).toBe(1);
       expect(packet.errors[0]).toBe(error);
       for (const frame of messages)
