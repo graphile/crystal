@@ -1,10 +1,6 @@
 import "graphile-config";
 
-import type {
-  PgClassSingleStep,
-  PgCodecWithAttributes,
-  PgResourceUnique,
-} from "@dataplan/pg";
+import type { PgClassSingleStep, PgCodecWithAttributes } from "@dataplan/pg";
 import { PgDeleteSingleStep, pgSelectFromRecord } from "@dataplan/pg";
 import type { FieldArgs, ObjectStep } from "grafast";
 import type { GraphQLEnumType, GraphQLObjectType } from "grafast/graphql";
@@ -89,9 +85,7 @@ export const PgMutationPayloadEdgePlugin: GraphileConfig.Plugin = {
           return fields;
         }
 
-        const pk = (resource.uniques as PgResourceUnique[])?.find(
-          (u) => u.isPrimary,
-        );
+        const pk = resource.primaryUnique;
         if (!pk) {
           return fields;
         }

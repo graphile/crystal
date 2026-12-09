@@ -292,6 +292,43 @@ export interface PgResourceUnique<
   extensions?: DataplanPg.PgResourceUniqueExtensions;
 }
 
+/** Whether this unique identifies a row when nulls are compared as equal. */
+export function isIdentifierUnique(
+  codec: PgCodec,
+  unique: PgResourceUnique,
+): boolean {
+  return (
+    unique.isIdentifier ??
+    (unique.isPrimary === true ||
+      unique.attributes.every((name) => {
+        const attribute = codec.attributes?.[name];
+        return (
+          attribute?.notNull === true && attribute.codec.domainOfCodec == null
+        );
+      }))
+  );
+}
+
+const identifierUniqueCache = new WeakMap<
+  PgResource,
+  PgResourceUnique | null
+>();
+
+/** Prefer the primary key, then the first eligible unique in resource order. */
+export function getIdentifierUnique(
+  resource: PgResource,
+): PgResourceUnique | undefined {
+  const cached = identifierUniqueCache.get(resource);
+  if (cached !== undefined) return cached ?? undefined;
+  const { primaryUnique, codec } = resource;
+  const identifier =
+    primaryUnique && isIdentifierUnique(codec, primaryUnique)
+      ? primaryUnique
+      : resource.uniques.find((unique) => isIdentifierUnique(codec, unique));
+  identifierUniqueCache.set(resource, identifier ?? null);
+  return identifier;
+}
+
 export interface PgCodecRefPathEntry {
   relationName: string;
   // Could add conditions here
@@ -456,7 +493,9 @@ export class PgResource<
   public readonly identifier: string;
   public readonly from: SQL | ((...args: PgSelectArgumentDigest[]) => SQL);
   public readonly uniques: TUniques;
-  public readonly identifiers: ReadonlyArray<TUniques[number]>;
+  public readonly primaryUnique:
+    | PgResourceUnique<GetPgCodecAttributes<TCodec>>
+    | undefined;
   private selectAuth?:
     | ((
         $step: PgSelectStep<PgResource<any, any, any, any, any, any, any>>,
@@ -539,15 +578,7 @@ export class PgResource<
     this.identifier = identifier ?? name;
     this.from = from;
     this.uniques = uniques ?? ([] as never);
-    this.identifiers = this.uniques.filter(
-      (unique) =>
-        unique.isIdentifier ??
-        (unique.isPrimary === true ||
-          unique.attributes.every((name) => {
-            const attribute = codec.attributes?.[name];
-            return attribute?.notNull && !attribute.codec.domainOfCodec;
-          })),
-    );
+    this.primaryUnique = this.uniques.find((unique) => unique.isPrimary);
     {
       this.parameters = parameters as TParameters;
       this.parameterByName = Object.create(null);
@@ -1157,7 +1188,7 @@ export class PgResource<
       return this.codec.notNullExpression(alias);
     } else {
       // Every column in a primary key is non-nullable; so just see if one is null
-      const pk = this.uniques.find((u) => u.isPrimary);
+      const pk = this.primaryUnique;
       const nonNullableAttribute =
         (this.codec.attributes
           ? Object.entries(this.codec.attributes).find(

@@ -491,13 +491,13 @@ const post_table_resourceOptionsConfig = {
 };
 const postsUniques = [{
   attributes: ["id"],
-  isIdentifier: true,
   extensions: {
     tags: {
       __proto__: null,
       behavior: "-single -update -delete"
     }
-  }
+  },
+  isIdentifier: true
 }];
 const posts_resourceOptionsConfig = {
   executor: executor,

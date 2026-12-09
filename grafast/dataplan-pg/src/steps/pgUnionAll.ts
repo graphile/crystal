@@ -324,9 +324,7 @@ function toSpecifier([__typename, pkValue, resourceByTypeName]: readonly [
 ]) {
   const resource = resourceByTypeName[__typename];
   if (!resource) return null;
-  const pk = (resource.uniques as PgResourceUnique[] | undefined)?.find(
-    (u) => u.isPrimary === true,
-  );
+  const pk = resource.primaryUnique;
   if (!pk) {
     throw new Error(
       `No PK found for ${__typename}; this should have been caught earlier?!`,
@@ -1499,7 +1497,7 @@ function buildTheQuery<
         finalResource,
       } = memberDigest;
 
-      const pk = finalResource.uniques?.find((u) => u.isPrimary === true);
+      const pk = finalResource.primaryUnique;
       if (!pk) {
         throw new Error(`No PK for ${memberDigest.member.typeName} resource`);
       }
@@ -1916,7 +1914,7 @@ function applyConditionFromCursor<
 
   for (const mutableMemberDigest of memberDigests) {
     const { finalResource } = mutableMemberDigest;
-    const pk = finalResource.uniques?.find((u) => u.isPrimary === true);
+    const pk = finalResource.primaryUnique;
     if (!pk) {
       throw new Error("No primary key; this should have been caught earlier");
     }

@@ -4,7 +4,6 @@ import type {
   PgCodec,
   PgCodecWithAttributes,
   PgResource,
-  PgResourceUnique,
   PgSelectSingleStep,
 } from "@dataplan/pg";
 import {
@@ -194,9 +193,7 @@ export const PgTableNodePlugin: GraphileConfig.Plugin = {
             continue;
           }
           const pgResource = tableResources[0];
-          const primaryKey = (pgResource.uniques as PgResourceUnique[]).find(
-            (u) => u.isPrimary === true,
-          );
+          const primaryKey = pgResource.primaryUnique;
           if (!primaryKey) {
             continue;
           }
