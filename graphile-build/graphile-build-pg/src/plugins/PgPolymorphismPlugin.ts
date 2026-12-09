@@ -20,6 +20,7 @@ import type {
   PgRegistry,
   PgResource,
   PgResourceOptions,
+  PgResourceUnique,
   PgSelectSingleStep,
   PgUnionAllStepMember,
 } from "@dataplan/pg";
@@ -755,7 +756,7 @@ export const PgPolymorphismPlugin: GraphileConfig.Plugin = {
           // `@interface mode:relational` table, then omit it from the schema
           const tbl = build.pgTableResource(codec);
           if (tbl) {
-            const pk = tbl.primaryUnique;
+            const pk = tbl.uniques.find((u) => u.isPrimary);
             if (pk && pk.attributes.includes(attributeName)) {
               const fkeys = Object.values(tbl.getRelations()).filter((r) =>
                 arraysMatch(r.localAttributes, pk.attributes),
@@ -807,7 +808,9 @@ export const PgPolymorphismPlugin: GraphileConfig.Plugin = {
               );
               const relations: Record<string, PgCodecRelation> =
                 resource.getRelations();
-              const pk = resource.primaryUnique;
+              const pk = (
+                resource.uniques as PgResourceUnique[] | undefined
+              )?.find((u) => u.isPrimary);
               if (pk) {
                 const remotePkAttributes = pk.attributes;
                 const pkRelations = Object.values(relations).filter((r) =>
@@ -927,7 +930,7 @@ export const PgPolymorphismPlugin: GraphileConfig.Plugin = {
               if (!table) {
                 return null;
               }
-              const tablePk = table.primaryUnique;
+              const tablePk = table.uniques.find((u) => u.isPrimary);
               if (!tablePk) {
                 return null;
               }
@@ -943,7 +946,9 @@ export const PgPolymorphismPlugin: GraphileConfig.Plugin = {
                   if (!handler) {
                     return null;
                   }
-                  const pk = relation.remoteResource.primaryUnique;
+                  const pk = (
+                    relation.remoteResource.uniques as PgResourceUnique[]
+                  ).find((u) => u.isPrimary);
                   if (!pk) {
                     return null;
                   }
@@ -1068,7 +1073,11 @@ export const PgPolymorphismPlugin: GraphileConfig.Plugin = {
                 const resource = build.pgTableResource(
                   codec as PgCodecWithAttributes,
                 );
-                const primaryKey = resource?.primaryUnique;
+                const primaryKey = resource
+                  ? (resource.uniques as PgResourceUnique[]).find(
+                      (u) => u.isPrimary === true,
+                    )
+                  : undefined;
                 const pk = primaryKey?.attributes;
                 if (!pk || !resource) {
                   return;
@@ -1164,7 +1173,9 @@ export const PgPolymorphismPlugin: GraphileConfig.Plugin = {
                     const { remoteResource } = resource.getRelation(
                       spec.relationName,
                     );
-                    const remotePk = remoteResource.primaryUnique;
+                    const remotePk = (
+                      remoteResource.uniques as PgResourceUnique[]
+                    ).find((u) => u.isPrimary);
                     if (!remotePk) {
                       throw new Error(
                         `${remoteResource.name} is polymorphic under ${resource.name} but lacks a primary key!`,
@@ -1267,8 +1278,9 @@ export const PgPolymorphismPlugin: GraphileConfig.Plugin = {
                                 // PERF: ideally we'd use relationship
                                 // traversal instead, this would both be
                                 // shorter and also cacheable.
-                                const stepPk =
-                                  $inStep.resource.primaryUnique?.attributes;
+                                const stepPk = (
+                                  $inStep.resource.uniques as PgResourceUnique[]
+                                ).find((u) => u.isPrimary)?.attributes;
                                 if (!stepPk) {
                                   throw new Error(
                                     `Expected a relational record for ${resource.name}, but found one for ${$inStep.resource.name} which has no primary key!`,

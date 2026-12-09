@@ -8,6 +8,7 @@ export interface PgCursorDetails {
   readonly indicies: ReadonlyArray<{
     index: number;
     codec: PgCodec;
+    nullable?: boolean;
   }>;
 }
 
@@ -50,9 +51,16 @@ export class PgCursorStep extends UnbatchedStep<any> {
       if (!hasNonNull && orderVal != null) {
         hasNonNull = true;
       }
-      cursorTuple.push(codec.fromPg(orderVal));
+      cursorTuple.push(orderVal == null ? null : codec.fromPg(orderVal));
     }
-    if (!hasNonNull) return null;
+    // A nullable identifier can describe a real row even when every part is null.
+    if (
+      !hasNonNull &&
+      (indicies.length === 0 ||
+        !indicies.every((part) => part.nullable === true))
+    ) {
+      return null;
+    }
     return Buffer.from(JSON.stringify(cursorTuple), "utf8").toString("base64");
   }
 }

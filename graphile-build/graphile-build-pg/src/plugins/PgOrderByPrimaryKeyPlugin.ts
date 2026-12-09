@@ -3,6 +3,7 @@ import "graphile-config";
 
 import type {
   PgCodecWithAttributes,
+  PgResourceUnique,
   PgSelectQueryBuilder,
   PgSelectQueryBuilderCallback,
   PgUnionAllQueryBuilder,
@@ -55,7 +56,9 @@ export const PgOrderByPrimaryKeyPlugin: GraphileConfig.Plugin = {
           return values;
         }
 
-        const primaryKey = resource.primaryUnique;
+        const primaryKey = (resource.uniques as PgResourceUnique[]).find(
+          (unique) => unique.isPrimary,
+        );
         if (!primaryKey) {
           return values;
         }

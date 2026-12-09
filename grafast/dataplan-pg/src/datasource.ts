@@ -309,30 +309,32 @@ export function isIdentifierUnique(
   );
 }
 
-const identifierUniqueCache = new WeakMap<
+const strictIdentifierCache = new WeakMap<
   PgResource,
   PgResourceUnique | null
 >();
+const looseIdentifierCache = new WeakMap<PgResource, PgResourceUnique | null>();
 
-/** Prefer an eligible primary key, then another identifier in resource order.
- * With strict=false, fall back to the first unique if no identifier qualifies.
- */
+/** @internal */
 export function getIdentifierUnique(
   resource: PgResource,
   strict = true,
 ): PgResourceUnique | undefined {
-  let identifier = identifierUniqueCache.get(resource);
+  const cache = strict ? strictIdentifierCache : looseIdentifierCache;
+  let identifier = cache.get(resource);
   if (identifier === undefined) {
-    const { primaryUnique, codec } = resource;
-    identifier =
-      primaryUnique && isIdentifierUnique(codec, primaryUnique)
-        ? primaryUnique
-        : (resource.uniques.find((unique) =>
-            isIdentifierUnique(codec, unique),
-          ) ?? null);
-    identifierUniqueCache.set(resource, identifier);
+    const { uniques, codec } = resource;
+    if (strict) {
+      identifier =
+        uniques.find((u) => u.isPrimary && u.isIdentifier !== false) ??
+        uniques.find((u) => isIdentifierUnique(codec, u)) ??
+        null;
+    } else {
+      identifier = getIdentifierUnique(resource) ?? uniques[0] ?? null;
+    }
+    cache.set(resource, identifier);
   }
-  return identifier ?? (strict ? undefined : resource.uniques[0]);
+  return identifier ?? undefined;
 }
 
 export interface PgCodecRefPathEntry {
@@ -499,9 +501,6 @@ export class PgResource<
   public readonly identifier: string;
   public readonly from: SQL | ((...args: PgSelectArgumentDigest[]) => SQL);
   public readonly uniques: TUniques;
-  public readonly primaryUnique:
-    | PgResourceUnique<GetPgCodecAttributes<TCodec>>
-    | undefined;
   private selectAuth?:
     | ((
         $step: PgSelectStep<PgResource<any, any, any, any, any, any, any>>,
@@ -584,7 +583,6 @@ export class PgResource<
     this.identifier = identifier ?? name;
     this.from = from;
     this.uniques = uniques ?? ([] as never);
-    this.primaryUnique = this.uniques.find((unique) => unique.isPrimary);
     {
       this.parameters = parameters as TParameters;
       this.parameterByName = Object.create(null);
@@ -1194,7 +1192,7 @@ export class PgResource<
       return this.codec.notNullExpression(alias);
     } else {
       // Every column in a primary key is non-nullable; so just see if one is null
-      const pk = this.primaryUnique;
+      const pk = this.uniques.find((u) => u.isPrimary);
       const nonNullableAttribute =
         (this.codec.attributes
           ? Object.entries(this.codec.attributes).find(
