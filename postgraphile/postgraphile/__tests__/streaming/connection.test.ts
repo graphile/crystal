@@ -105,11 +105,15 @@ it(
   "assembles conditional payloads in delivery order",
   async () => {
     const exhaustive = process.env.POSTGRAPHILE_STREAM_SWEEP === "all";
+    const seed = Number(process.env.TEST_SEED ?? 13109);
+    if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
+      throw new Error("Expected TEST_SEED to be an unsigned 32-bit integer");
+    }
     const baselines = new Map<number, unknown>();
     for (let i = 0; i < (exhaustive ? 16384 : 128); i++) {
       // Affine permutation modulo 2^14: the odd stride visits every mask once.
-      // This mixes defer flags into the first 128 cases, which CI runs.
-      const mask = (i * 40503 + 13109) & 16383;
+      // The seed varies the defer flags paired with the first 128 skip masks.
+      const mask = (i * 40503 + seed) & 16383;
       const skipMask = mask & 127;
       const variables = variablesFor(mask);
       if (!baselines.has(skipMask)) {
@@ -132,7 +136,7 @@ it(
         }
       } catch (e) {
         throw new Error(
-          `Failed at mask ${mask}, variables ${JSON.stringify(variables)}`,
+          `Failed with TEST_SEED=${seed} at mask ${mask}, variables ${JSON.stringify(variables)}`,
           { cause: e },
         );
       } finally {

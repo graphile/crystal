@@ -13,7 +13,10 @@ From a built checkout with the PostgreSQL test template, run the suite with
 yarn workspace postgraphile test:jest --runInBand streaming/connection
 ```
 
-- The default suite exercises 128 combinations of defer and skip.
+- The default suite exercises all 128 skip patterns. The seed determines which
+  defer pattern accompanies each. CI prints a shared `TEST_SEED` derived from
+  the commit SHA. To replay its sample locally, prefix the test command with
+  `TEST_SEED=<printed number>`. Local runs default to `13109`.
 - CI also runs the 100,001-row export with the default configuration. To run
   just that test locally, use the command in its name.
 

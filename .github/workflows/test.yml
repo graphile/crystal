@@ -7,44 +7,73 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  seed:
+    name: Choose test seed
+    runs-on: ubuntu-latest
+    outputs:
+      test_seed: ${{ steps.seed.outputs.TEST_SEED }}
+    steps:
+      - name: Choose and print TEST_SEED
+        id: seed
+        run: |
+          echo "TEST_SEED=$((16#${GITHUB_SHA:0:8}))" | tee -a "$GITHUB_OUTPUT"
+
   dataplan_pg:
     name: "@dataplan/pg tests"
+    needs: seed
     uses: ./.github/workflows/test-base.yml
     with:
+      test_seed: ${{ needs.seed.outputs.test_seed }}
       package: "@dataplan/pg"
       testcommand: "test"
 
   postgraphile_jest:
     name: PostGraphile jest tests
+    needs: seed
     uses: ./.github/workflows/test-base.yml
     with:
+      test_seed: ${{ needs.seed.outputs.test_seed }}
       package: "postgraphile"
       testcommand: "test:jest"
 
   postgraphile_schema_exports:
     name: PostGraphile schema export tests
+    needs: seed
     uses: ./.github/workflows/test-base.yml
     with:
+      test_seed: ${{ needs.seed.outputs.test_seed }}
       package: "postgraphile"
       testcommand: "test:schema-exports"
 
   postgraphile_export_typeDefs:
     name: PostGraphile tests (exported as typeDefs)
+    needs: seed
     uses: ./.github/workflows/test-base.yml
     with:
+      test_seed: ${{ needs.seed.outputs.test_seed }}
       package: "postgraphile"
       testcommand: "test:operations-exports:typeDefs"
 
   postgraphile_export_graphqljs:
     name: PostGraphile tests (exported as graphql-js)
+    needs: seed
     uses: ./.github/workflows/test-base.yml
     with:
+      test_seed: ${{ needs.seed.outputs.test_seed }}
       package: "postgraphile"
       testcommand: "test:operations-exports:graphql-js"
 
   small_packages:
     name: Small package tests
+    needs: seed
     uses: ./.github/workflows/test-base.yml
     with:
+      test_seed: ${{ needs.seed.outputs.test_seed }}
       package: "{pg-sql2,tamedevil,@grafserv/persisted,@graphile/lru,@graphile/simplify-inflection,@localrepo/grafast-bench,@localrepo/grafast-website,grafast,graphile,graphile-build-pg,graphile-config,graphile-utils,jest-serializer-graphql-schema,pg-introspection,grafserv}"
       testcommand: "test"
+
+  posttest:
+    needs: seed
+    uses: ./.github/workflows/posttest.yml
+    with:
+      test_seed: ${{ needs.seed.outputs.test_seed }}
