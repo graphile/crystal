@@ -38,7 +38,7 @@ it("gathers keys that identify a row including null values", async () => {
   if (nullsNotDistinct) {
     await pgPool.query(`
       alter table identifiers.example add column g int unique nulls not distinct;
-      create table identifiers.peer (rank int unique nulls not distinct, label text not null);
+      create table identifiers.peer (rank int unique nulls not distinct, label text not null unique);
       insert into identifiers.peer values (null, 'first'), (1, 'second')
     `);
   }
@@ -64,8 +64,20 @@ it("gathers keys that identify a row including null values", async () => {
   expect(getIdentifierUnique(keyless, false)?.attributes).toEqual(["b"]);
   expect(getIdentifierUnique(keyless)).toBeUndefined();
   expect(getIdentifierUnique(unconstrained, false)).toBeUndefined();
-  expect(getIdentifierUnique(parent)).toBeUndefined();
-  expect(getIdentifierUnique(parent, false)?.attributes).toEqual(["id"]);
+  expect(getIdentifierUnique(parent)?.attributes).toEqual(["id"]);
+  expect(
+    isIdentifierUnique(parent.codec, {
+      attributes: ["id"],
+      isPrimary: true,
+      isIdentifier: false,
+    }),
+  ).toBe(true);
+  if (nullsNotDistinct) {
+    // The explicit identifier takes precedence over the inferred unique on label.
+    expect(
+      getIdentifierUnique(input.pgRegistry.pgResources.peer)?.attributes,
+    ).toEqual(["rank"]);
+  }
 
   const schema = buildSchema(resolvedPreset, input);
   async function checkPages(

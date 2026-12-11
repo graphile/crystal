@@ -149,8 +149,7 @@ const userFileCodec = recordCodec({
 });
 const fileUniques = [{
   attributes: ["id"],
-  isPrimary: true,
-  isIdentifier: false
+  isPrimary: true
 }];
 const userUniques = [{
   attributes: ["id"],
@@ -173,8 +172,7 @@ const user_resourceOptionsConfig = {
 };
 const user_fileUniques = [{
   attributes: ["id"],
-  isPrimary: true,
-  isIdentifier: false
+  isPrimary: true
 }];
 const user_file_resourceOptionsConfig = {
   executor: executor,
@@ -400,12 +398,14 @@ const UserFilesOrderBy_ID_ASCApply = queryBuilder => {
     attribute: "id",
     direction: "ASC"
   });
+  queryBuilder.setOrderIsUnique();
 };
 const UserFilesOrderBy_ID_DESCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "id",
     direction: "DESC"
   });
+  queryBuilder.setOrderIsUnique();
 };
 const UserFilesOrderBy_FILENAME_ASCApply = queryBuilder => {
   queryBuilder.orderBy({
@@ -2193,20 +2193,8 @@ export const enums = {
   },
   UsersOrderBy: {
     values: {
-      ID_ASC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "id",
-          direction: "ASC"
-        });
-        queryBuilder.setOrderIsUnique();
-      },
-      ID_DESC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "id",
-          direction: "DESC"
-        });
-        queryBuilder.setOrderIsUnique();
-      },
+      ID_ASC: UserFilesOrderBy_ID_ASCApply,
+      ID_DESC: UserFilesOrderBy_ID_DESCApply,
       NAME_ASC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "name",

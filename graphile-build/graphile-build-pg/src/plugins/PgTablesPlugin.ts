@@ -486,17 +486,18 @@ select * from a where id = 1;
                 pgConstraint.conrelid === pgClass._id &&
                 (!pgClass.relhassubclass || pgClass.relkind === "p");
               const identifier =
-                local &&
-                (pgConstraint._id.startsWith("FAKE_") ||
-                  key.every((att) => att.attnotnull) ||
-                  pgClass
-                    .getIndexes()
-                    .some(
-                      (idx) =>
-                        idx.indexrelid === pgConstraint.conindid &&
-                        idx.indnullsnotdistinct === true &&
-                        idx.indpred == null,
-                    ));
+                pgConstraint.contype === "p" ||
+                (local &&
+                  (pgConstraint._id.startsWith("FAKE_") ||
+                    key.every((att) => att.attnotnull) ||
+                    pgClass
+                      .getIndexes()
+                      .some(
+                        (idx) =>
+                          idx.indexrelid === pgConstraint.conindid &&
+                          idx.indnullsnotdistinct === true &&
+                          idx.indpred == null,
+                      )));
               const unique: PgResourceUnique = {
                 attributes: key.map((att) => att.attname),
                 ...(pgConstraint.contype === "p" ? { isPrimary: true } : null),
