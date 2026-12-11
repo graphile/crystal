@@ -1,5 +1,28 @@
 # postgraphile
 
+## 5.3.1
+
+### Patch Changes
+
+- [#3306](https://github.com/graphile/crystal/pull/3306)
+  [`788c800`](https://github.com/graphile/crystal/commit/788c8009bf5c93877570d4c6df7a54b879012499)
+  Thanks [@benjie](https://github.com/benjie)! - Making the order of a
+  PgSelectStep request unique no longer adds redundant columns to the
+  `ORDER BY`.
+
+- [#3306](https://github.com/graphile/crystal/pull/3306)
+  [`146d733`](https://github.com/graphile/crystal/commit/146d733c70f335801037b4cb3c2b5ae526dab7d2)
+  Thanks [@benjie](https://github.com/benjie)! - Fix a bug where the first
+  column of a composite primary key is treated as if it is unique on its own;
+  makes ordering more stable for tables with composite primary keys and custom
+  orderBy.
+- Updated dependencies
+  [[`788c800`](https://github.com/graphile/crystal/commit/788c8009bf5c93877570d4c6df7a54b879012499),
+  [`146d733`](https://github.com/graphile/crystal/commit/146d733c70f335801037b4cb3c2b5ae526dab7d2),
+  [`a891e98`](https://github.com/graphile/crystal/commit/a891e980b1e5deab9c82a40df406d12efd79b4c5)]:
+  - @dataplan/pg@1.3.1
+  - graphile-build-pg@5.3.1
+
 ## 5.3.0
 
 ### Minor Changes

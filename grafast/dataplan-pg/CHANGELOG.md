@@ -1,5 +1,15 @@
 # @dataplan/pg
 
+## 1.3.1
+
+### Patch Changes
+
+- [#3306](https://github.com/graphile/crystal/pull/3306)
+  [`788c800`](https://github.com/graphile/crystal/commit/788c8009bf5c93877570d4c6df7a54b879012499)
+  Thanks [@benjie](https://github.com/benjie)! - Making the order of a
+  PgSelectStep request unique no longer adds redundant columns to the
+  `ORDER BY`.
+
 ## 1.3.0
 
 ### Minor Changes
