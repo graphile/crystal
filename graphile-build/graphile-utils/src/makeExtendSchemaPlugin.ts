@@ -1098,6 +1098,39 @@ export function extendSchema<
           };
         },
 
+        finalize(schema, build) {
+          const {
+            graphql,
+            makeExtendSchemaPlugin: {
+              [uniquePluginName]: { typeExtensions },
+            },
+          } = build;
+          const extensionKinds = [
+            ["type", typeExtensions.GraphQLObjectType, graphql.isObjectType],
+            [
+              "interface",
+              typeExtensions.GraphQLInterfaceType,
+              graphql.isInterfaceType,
+            ],
+            [
+              "input",
+              typeExtensions.GraphQLInputObjectType,
+              graphql.isInputObjectType,
+            ],
+          ] as const;
+          for (const [kind, extensions, matches] of extensionKinds) {
+            for (const name of Object.keys(extensions)) {
+              const type = schema.getType(name);
+              if (type != null && !matches(type)) {
+                throw new Error(
+                  `Cannot apply "extend ${kind} ${name}" in ${uniquePluginName}: "${name}" is a ${type.constructor.name}.`,
+                );
+              }
+            }
+          }
+          return schema;
+        },
+
         GraphQLObjectType_fields(fields, build, context: any) {
           const {
             extend,
