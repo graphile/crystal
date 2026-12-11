@@ -302,6 +302,8 @@ export function isIdentifierUnique(
     (unique.isIdentifier ??
       unique.attributes.every((name) => {
         const attribute = codec.attributes?.[name];
+        // attribute.notNull can come from a NOT NULL domain, which still allows
+        // a stored null unless the column itself is declared NOT NULL.
         return (
           attribute?.notNull === true && attribute.codec.domainOfCodec == null
         );
