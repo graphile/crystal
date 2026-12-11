@@ -753,6 +753,38 @@ it("scope", async () => {
   });
 });
 
+it("reports an object extension that targets an interface", () => {
+  expect(() =>
+    buildSchema(
+      {
+        plugins: [
+          QueryPlugin,
+          extendSchema({
+            typeDefs: gql`
+              interface Named {
+                name: String
+              }
+              extend type Query {
+                named: Named
+              }
+            `,
+          }),
+          extendSchema({
+            typeDefs: gql`
+              extend type Named {
+                description: String
+              }
+            `,
+          }),
+        ],
+      },
+      {} as any,
+    ),
+  ).toThrow(
+    /Cannot apply "extend type Named".*"Named" is a GraphQLInterfaceType/,
+  );
+});
+
 it("exposes types even if they're not directly referenced", async () => {
   const preset: GraphileConfig.Preset = {
     extends: [PostGraphileAmberPreset],
