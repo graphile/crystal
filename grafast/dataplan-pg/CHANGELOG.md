@@ -1,5 +1,70 @@
 # @dataplan/pg
 
+## 1.3.0
+
+### Minor Changes
+
+- [#3257](https://github.com/graphile/crystal/pull/3257)
+  [`9043312`](https://github.com/graphile/crystal/commit/90433121721ae55ddbc58bc0671343b62369aa61)
+  Thanks [@benjie](https://github.com/benjie)! - Add (experimentally) cross-step
+  batch requests as a core feature. Previously this was left for user-space to
+  solve, `loadOne`/`loadMany` had their own solution and `pgSelect`/`pgUnionAll`
+  used their own solution... Now we've standardized a common interface for all
+  of them to use in the form of the `ExecutionDetails.batch` function passed to
+  Step execute methods.
+
+  We then rewrote the aforementioned steps to use this new batching. Amongst
+  other improvements, this managed to reduce the number of SQL queries that our
+  test suite run, so hopefully it will have a positive impact on your apps too!
+
+  Batching works via an executor - your callback function - and compatible calls
+  from steps that become ready in the same tick get batched. Executors accept
+  both a list of keysets and optionally some options. The options objects are
+  deduplicated (otherwise you wouldn't get shared batching!) but you control how
+  via an `optionsMatch` spec. Similarly, each keyset in the keysets list can be
+  deduplicated via strict, tuple, or object equality checks. Results are
+  designed to be returned from the `execute` method: they remain in the caller's
+  original key order, including duplicates. Compatible calls share in-flight
+  work and cached results for the lifetime of the execution scope. Mutation
+  fields and subscription events each have their own scope.
+
+  (We also added the `defineBatchExecutor` TypeScript Identity Function to help
+  you define batch executors with strong types in your own code.)
+
+- [#3168](https://github.com/graphile/crystal/pull/3168)
+  [`39bb5b6`](https://github.com/graphile/crystal/commit/39bb5b699addf676b0a12500a1f886b9cd2b6b8e)
+  Thanks [@tsnobip](https://github.com/tsnobip)! - Introduce `@argNDescription`
+  smart tag to allow documentation of PostgreSQL function arguments, where N is
+  the zero-based index of the argument.
+
+### Patch Changes
+
+- [#3258](https://github.com/graphile/crystal/pull/3258)
+  [`b47e1e8`](https://github.com/graphile/crystal/commit/b47e1e803c697853bb33a57a0ae370f0667b9849)
+  Thanks [@benjie](https://github.com/benjie)! - Fixes a bug where `pgSelect`
+  and `pgUnionAll` used the GraphQL operation type rather than step mode to
+  determine behaviour.
+
+- [#3251](https://github.com/graphile/crystal/pull/3251)
+  [`8aa5408`](https://github.com/graphile/crystal/commit/8aa5408f9a31390f2335b9f18b7b1765ab087e83)
+  Thanks [@benjie](https://github.com/benjie)! - Allow `@types/node` versions
+  22, 24 and 26, making it easier for consumers to use the Node.js types that
+  match their projects.
+
+- [#3277](https://github.com/graphile/crystal/pull/3277)
+  [`c27629f`](https://github.com/graphile/crystal/commit/c27629ff48ed9fe7e65590f41b6db2898ce31e3e)
+  Thanks [@benjie](https://github.com/benjie)! - When using
+  `@graphile-pro/postgraphile` v0.4.0+ for type generation,
+  `addPgTableCondition` now infers the table's attributes for
+  `condition.where({ type: "attribute", ... })` in `apply` callbacks.
+- Updated dependencies
+  [[`9043312`](https://github.com/graphile/crystal/commit/90433121721ae55ddbc58bc0671343b62369aa61),
+  [`6290ef9`](https://github.com/graphile/crystal/commit/6290ef93dc25748c5dbc74ec35d6a79fc4f765cd),
+  [`81e4bd4`](https://github.com/graphile/crystal/commit/81e4bd40e92fbab863bebe5708d335f1eac923ec),
+  [`6e438e0`](https://github.com/graphile/crystal/commit/6e438e058efd6822cd2838c53e2f5c3a3af1f868),
+  [`12a8bd0`](https://github.com/graphile/crystal/commit/12a8bd0c1df0466d42d3b2217bf964b0834169ee)]:
+  - grafast@1.3.0
+
 ## 1.2.2
 
 ### Patch Changes

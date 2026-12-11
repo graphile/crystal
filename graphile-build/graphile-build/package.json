@@ -1,6 +1,6 @@
 {
   "name": "graphile-build",
-  "version": "5.2.1",
+  "version": "5.2.2",
   "description": "Build a GraphQL schema from plugins",
   "type": "commonjs",
   "main": "./dist/index.js",
