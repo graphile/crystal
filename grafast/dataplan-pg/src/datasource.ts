@@ -283,11 +283,72 @@ export interface PgResourceUnique<
    * If this is true, this represents the "primary key" of the resource.
    */
   isPrimary?: boolean;
+  /** The entire key uniquely identifies a row, including null values. Implied by isPrimary. */
+  isIdentifier?: boolean;
   description?: string;
   /**
    * Space for you to add your own metadata
    */
   extensions?: DataplanPg.PgResourceUniqueExtensions;
+}
+
+/** Whether this unique identifies a row when nulls are compared as equal. */
+export function isIdentifierUnique(
+  codec: PgCodec,
+  unique: PgResourceUnique,
+): boolean {
+  return (
+    unique.isPrimary === true ||
+    (unique.isIdentifier ??
+      unique.attributes.every((name) => {
+        const attribute = codec.attributes?.[name];
+        // attribute.notNull can come from a NOT NULL domain, which still allows
+        // a stored null unless the column itself is declared NOT NULL.
+        return (
+          attribute?.notNull === true && attribute.codec.domainOfCodec == null
+        );
+      }))
+  );
+}
+
+const strictIdentifierCache = new WeakMap<
+  PgResource,
+  PgResourceUnique | null
+>();
+const looseIdentifierCache = new WeakMap<PgResource, PgResourceUnique | null>();
+
+/** @internal */
+export function getIdentifierUnique(
+  resource: PgResource,
+  strict = true,
+): PgResourceUnique | undefined {
+  let identifier = strictIdentifierCache.get(resource);
+  if (identifier === undefined) {
+    const { uniques, codec } = resource;
+    identifier = null;
+    for (const unique of uniques) {
+      if (unique.isPrimary) {
+        identifier = unique;
+        break;
+      }
+      if (identifier?.isIdentifier === true) continue;
+      if (
+        unique.isIdentifier === true ||
+        (identifier === null && isIdentifierUnique(codec, unique))
+      ) {
+        identifier = unique;
+      }
+    }
+    strictIdentifierCache.set(resource, identifier);
+  }
+  if (identifier !== null || strict) return identifier ?? undefined;
+
+  let fallback = looseIdentifierCache.get(resource);
+  if (fallback === undefined) {
+    fallback = resource.uniques[0] ?? null;
+    looseIdentifierCache.set(resource, fallback);
+  }
+  return fallback ?? undefined;
 }
 
 export interface PgCodecRefPathEntry {

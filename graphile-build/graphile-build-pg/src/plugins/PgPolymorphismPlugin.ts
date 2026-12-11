@@ -24,6 +24,7 @@ import type {
   PgSelectSingleStep,
   PgUnionAllStepMember,
 } from "@dataplan/pg";
+import { getIdentifierUnique } from "@dataplan/pg";
 import type {
   DataFromObjectSteps,
   ExecutableStep,
@@ -1569,7 +1570,7 @@ return function (access, inhibitOnNull) {
                         [PgUnionAllSingleStep],
                       ),
                       planType: EXPORTABLE(
-                        (get, resourceByTypeName) =>
+                        (get, getIdentifierUnique, resourceByTypeName) =>
                           function planType($specifier) {
                             const $__typename = get($specifier, "__typename");
                             return {
@@ -1581,9 +1582,12 @@ return function (access, inhibitOnNull) {
                                     `Type ${t.name} has no associated resource`,
                                   );
                                 }
-                                const pk =
-                                  resource.uniques.find((u) => u.isPrimary) ??
-                                  resource.uniques[0];
+                                const pk = getIdentifierUnique(resource, false);
+                                if (!pk) {
+                                  throw new Error(
+                                    `Resource ${resource.name} has no unique key for ${t.name}`,
+                                  );
+                                }
                                 const spec = Object.create(null);
                                 for (const attrName of pk.attributes) {
                                   spec[attrName] = get($specifier, attrName);
@@ -1592,7 +1596,7 @@ return function (access, inhibitOnNull) {
                               },
                             };
                           },
-                        [get, resourceByTypeName],
+                        [get, getIdentifierUnique, resourceByTypeName],
                       ),
                     };
                   },
@@ -1659,7 +1663,7 @@ return function (access, inhibitOnNull) {
                       )
                       .filter(isNotNullish),
                   planType: EXPORTABLE(
-                    (get, resourceByTypeName) =>
+                    (get, getIdentifierUnique, resourceByTypeName) =>
                       function planType($specifier) {
                         const $__typename = get($specifier, "__typename");
                         return {
@@ -1671,9 +1675,12 @@ return function (access, inhibitOnNull) {
                                 `Could not determine resource for ${t.name}`,
                               );
                             }
-                            const pk =
-                              resource.uniques.find((u) => u.isPrimary) ??
-                              resource.uniques[0];
+                            const pk = getIdentifierUnique(resource, false);
+                            if (!pk) {
+                              throw new Error(
+                                `Resource ${resource.name} has no unique key for ${t.name}`,
+                              );
+                            }
                             const spec = Object.create(null);
                             for (const attrName of pk.attributes) {
                               spec[attrName] = get($specifier, attrName);
@@ -1682,7 +1689,7 @@ return function (access, inhibitOnNull) {
                           },
                         };
                       },
-                    [get, resourceByTypeName],
+                    [get, getIdentifierUnique, resourceByTypeName],
                   ),
                 };
               },

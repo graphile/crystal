@@ -717,7 +717,8 @@ const updatable_viewUniques = [{
       __proto__: null,
       behavior: "-single -update -delete"
     }
-  }
+  },
+  isIdentifier: true
 }];
 const authenticateFunctionIdentifer = sql.identifier("b", "authenticate");
 const jwt_token_resourceOptionsConfig = {

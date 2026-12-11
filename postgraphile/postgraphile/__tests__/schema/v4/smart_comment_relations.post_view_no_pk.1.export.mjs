@@ -496,7 +496,8 @@ const postsUniques = [{
       __proto__: null,
       behavior: "-single -update -delete"
     }
-  }
+  },
+  isIdentifier: true
 }];
 const posts_resourceOptionsConfig = {
   executor: executor,

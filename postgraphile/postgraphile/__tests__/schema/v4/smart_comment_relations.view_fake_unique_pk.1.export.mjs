@@ -400,7 +400,8 @@ const housesUniques = [{
 }, {
   attributes: ["street_id", "property_name_or_number"]
 }, {
-  attributes: ["street_name", "building_name"]
+  attributes: ["street_name", "building_name"],
+  isIdentifier: true
 }];
 const offer_table_resourceOptionsConfig = {
   executor: executor,

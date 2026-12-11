@@ -5,7 +5,12 @@ import type {
   PgResourceOptions,
   PgResourceUnique,
 } from "@dataplan/pg";
-import { assertPgClassSingleStep, pgResourceOptions } from "@dataplan/pg";
+import {
+  assertPgClassSingleStep,
+  getIdentifierUnique,
+  isIdentifierUnique,
+  pgResourceOptions,
+} from "@dataplan/pg";
 import { createObjectAndApplyChildren, noop } from "grafast";
 import {
   EXPORTABLE,
@@ -457,36 +462,54 @@ select * from a where id = 1;
                   ),
                   ...directConstraints,
                 ];
+          // A partial unique index cannot back a PostgreSQL unique constraint.
+          // Only constraints (including those declared by plugins) enter here.
           const uniqueAttributeOnlyConstraints = constraints.filter(
             (c) =>
               ["u", "p"].includes(c.contype) && c.conkey?.every((k) => k > 0),
           );
-          const idx = uniqueAttributeOnlyConstraints.findIndex(
-            (c) => c.contype === "p",
+          // Inherited and local constraints can come from separate name-sorted lists.
+          uniqueAttributeOnlyConstraints.sort(
+            (a, z) =>
+              Number(z.contype === "p") - Number(a.contype === "p") ||
+              a.conname.localeCompare(z.conname, "en-US"),
           );
-
-          if (idx > 0) {
-            // Primary key was found, but wasn't in initial position; let's
-            // move it to the front
-            uniqueAttributeOnlyConstraints.unshift(
-              ...uniqueAttributeOnlyConstraints.splice(idx, 1),
-            );
-          }
 
           const uniques = await Promise.all(
             uniqueAttributeOnlyConstraints.map(async (pgConstraint) => {
               const { tags, description } =
                 pgConstraint.getTagsAndDescription();
+              const key = pgConstraint.conkey!.map(
+                (k) => attributes.find((att) => att.attnum === k)!,
+              );
+              const local =
+                pgConstraint.conrelid === pgClass._id &&
+                (!pgClass.relhassubclass || pgClass.relkind === "p");
+              const identifier =
+                pgConstraint.contype === "p" ||
+                (local &&
+                  (pgConstraint._id.startsWith("FAKE_") ||
+                    key.every((att) => att.attnotnull) ||
+                    pgClass
+                      .getIndexes()
+                      .some(
+                        (idx) =>
+                          idx.indexrelid === pgConstraint.conindid &&
+                          idx.indnullsnotdistinct === true &&
+                          idx.indpred == null,
+                      )));
               const unique: PgResourceUnique = {
-                attributes: pgConstraint.conkey!.map(
-                  (k) => attributes.find((att) => att.attnum === k)!.attname,
-                ),
+                attributes: key.map((att) => att.attname),
                 ...(pgConstraint.contype === "p" ? { isPrimary: true } : null),
                 ...(description ? { description } : null),
                 ...(Object.keys(tags).length > 0
                   ? { extensions: { tags } }
                   : null),
               };
+              // Only export the flag when the codec would infer a different value.
+              if (identifier !== isIdentifierUnique(codec, unique)) {
+                unique.isIdentifier = identifier;
+              }
               await info.process("pgTables_unique", {
                 serviceName,
                 pgClass,
@@ -811,10 +834,7 @@ select * from a where id = 1;
               const resource = Object.values(build.pgResources).find(
                 (r) => !r.parameters && r.codec === codec,
               );
-              const uniques = resource?.uniques as
-                | readonly PgResourceUnique[]
-                | undefined;
-              const pk = uniques?.find((u) => u.isPrimary) ?? uniques?.[0];
+              const pk = resource && getIdentifierUnique(resource, false);
               const pkCols = pk?.attributes;
               build.registerObjectType(
                 tableTypeName,
