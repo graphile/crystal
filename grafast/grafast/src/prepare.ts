@@ -32,11 +32,7 @@ import { executeOutputPlan } from "./engine/executeOutputPlan.ts";
 import type { OperationPlan } from "./engine/OperationPlan.ts";
 import { POLYMORPHIC_ROOT_PATH } from "./engine/OperationPlan.ts";
 import type { OutputPlan } from "./engine/OutputPlan.ts";
-import {
-  coerceError,
-  getChildBucketAndIndex,
-  getDirectLayerPlanChild,
-} from "./engine/OutputPlan.ts";
+import { coerceError, getChildBucketAndIndex } from "./engine/OutputPlan.ts";
 import type {
   ErrorBehavior,
   GrafastInternalExecutionArgs,
@@ -252,6 +248,7 @@ function outputBucket(
   path: readonly (string | number)[],
   variables: { [key: string]: any },
   asString: boolean,
+  plannedPaths?: SubsequentStreamSpec["plan"]["itemPaths"],
 ): [ctx: OutputPlanContext, result: JSONValue | null] /*PromiseOrDirect<
   ExecutionResult | AsyncGenerator<AsyncExecutionResult, void, void>
 >*/ {
@@ -280,6 +277,7 @@ function outputBucket(
       rootBucket,
       rootBucketIndex,
       null,
+      plannedPaths,
     );
     if (!c) {
       throw new Error(
@@ -822,18 +820,14 @@ async function processStream(
     const polymorphicPathList: (string | null)[] = [];
     const iterators: Array<Set<AsyncIterator<any> | Iterator<any>>> = [];
 
-    const directLayerPlanChild = getDirectLayerPlanChild(
-      spec.bucket.layerPlan,
-      spec.outputPlan.layerPlan,
-    );
-    const { id: listItemStepId, _isUnary: isUnary } =
-      directLayerPlanChild.rootStep!;
+    const { itemLayer } = spec.plan;
+    const { id: listItemStepId, _isUnary: isUnary } = itemLayer.rootStep!;
 
-    for (const copyStepId of directLayerPlanChild.copyStepIds) {
+    for (const copyStepId of itemLayer.copyStepIds) {
       const executionValue = spec.bucket.store.get(copyStepId)!;
       if (!executionValue) {
         throw new Error(
-          `GrafastInternalError<2db7b749-399f-486b-bd12-7ca337b937e4>: ${spec.bucket.layerPlan} doesn't seem to include ${copyStepId} (required by ${directLayerPlanChild} via ${spec.outputPlan})`,
+          `GrafastInternalError<2db7b749-399f-486b-bd12-7ca337b937e4>: ${spec.bucket.layerPlan} doesn't seem to include ${copyStepId} (required by ${itemLayer} via ${spec.outputPlan})`,
         );
       }
       if (executionValue.isBatch) {
@@ -861,10 +855,10 @@ async function processStream(
       iterators[bucketIndex] = new Set();
     }
 
-    // const childBucket = newBucket(directLayerPlanChild, noDepsList, store);
+    // const childBucket = newBucket(itemLayer, noDepsList, store);
     // const childBucketIndex = 0;
     const rootBucket = newBucket(spec.bucket, {
-      layerPlan: directLayerPlanChild,
+      layerPlan: itemLayer,
       size,
       store,
       flagUnion: NO_FLAGS,
@@ -888,6 +882,7 @@ async function processStream(
           [...spec.path, actualIndex],
           spec.root.variables,
           outputDataAsString,
+          spec.plan.itemPaths,
         );
         const iteratorPayload = Object.create(null);
         if (result !== undefined) {

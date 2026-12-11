@@ -229,7 +229,6 @@ export interface MetaByMetaKey {
 
 const REASON_ROOT = Object.freeze({ type: "root" });
 const OUTPUT_PLAN_TYPE_NULL = Object.freeze({ mode: "null" });
-const OUTPUT_PLAN_TYPE_ARRAY = Object.freeze({ mode: "array" });
 const newValueStepCallback = (isImmutable: boolean) =>
   new __ValueStep(isImmutable);
 
@@ -2273,7 +2272,11 @@ export class OperationPlan {
       const listOutputPlan = new OutputPlan(
         parentLayerPlan,
         $list,
-        OUTPUT_PLAN_TYPE_ARRAY,
+        {
+          mode: "array",
+          listItemLayerPlan: null,
+          info: null,
+        },
         locationDetails,
       );
       parentOutputPlan.addChild(parentObjectType, responseKey, {
@@ -2568,6 +2571,8 @@ export class OperationPlan {
       listDepth,
       stream,
     );
+    const listItemLayerPlan = $__item.layerPlan;
+    listOutputPlan.type.listItemLayerPlan = listItemLayerPlan;
     const $sideEffect = $__item.layerPlan.latestSideEffectStep;
     try {
       let $item: Step;
@@ -2596,7 +2601,12 @@ export class OperationPlan {
         polymorphicPaths: newPolymorphicPaths,
         parentStep: $item,
         positionType: nullableFieldType.ofType,
-        layerPlan: $item.layerPlan,
+        // A listItem resolver can return a step from an ancestor layer (e.g.
+        // a constant). Output it once per item using the value copied there.
+        layerPlan:
+          listItemLayerPlan.ancestry[$item.layerPlan.depth] === $item.layerPlan
+            ? listItemLayerPlan
+            : $item.layerPlan,
         selections,
         parentObjectType: null,
         responseKey: null,
