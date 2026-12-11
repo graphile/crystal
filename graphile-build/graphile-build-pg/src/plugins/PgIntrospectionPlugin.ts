@@ -1,3 +1,5 @@
+import { setTimeout } from "node:timers/promises";
+
 import type { KeysOfType, PgExecutor, PgExecutorContext } from "@dataplan/pg";
 import type { PromiseOrDirect, Step } from "grafast";
 import type { GatherPluginContext } from "graphile-build";
@@ -88,11 +90,33 @@ const DEFAULT_ENTITIES: readonly GraphileBuild.PgIntrospectionEntities[] =
     "am",
   ]);
 
-const sleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
+const abortableSleep = (ms: number, signal: AbortSignal, $$stop: symbol) =>
+  setTimeout(ms, undefined, { signal }).then(null, () => $$stop);
 
 /** Someone else created */
 const CLASH_CODES = ["23505", "42P06", "42P07", "42710"];
+
+/** Connection failed */
+const CONNECTION_CODES = [
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ETIMEDOUT",
+  "EHOSTUNREACH",
+  "ENOENT", // Unix sockets
+  "57P01", // admin_shutdown
+  "57P03", // cannot_connect_now
+];
+
+/** The database could not be reached; trying again later may succeed */
+const isConnectionError = (e: any): boolean => {
+  const code: unknown = e?.code;
+  return (
+    typeof code === "string" &&
+    (CONNECTION_CODES.includes(code) || code.startsWith("08")) // connection_exception
+  );
+};
 
 export type PgEntityWithId =
   | PgNamespace
@@ -775,42 +799,65 @@ export const PgIntrospectionPlugin: GraphileConfig.Plugin = {
           );
           continue;
         }
+        const $$stop = Symbol("stop");
+        const controller = new AbortController();
+        const signal = controller.signal;
+        unlistens.push(() => void controller.abort());
+
+        const regather = () => {
+          // Delete the introspection results
+          info.cache.introspectionResultsPromise = null;
+          // Deleting the introspection results is not sufficient since they might be replaced before gather runs again
+          info.cache.dirty = true;
+          // Trigger re-gather
+          callback();
+        };
+
         // install the watch fixtures
         if (info.options.installWatchFixtures ?? true) {
-          try {
-            await withSuperuserPgClientFromPgService(
-              pgService,
-              null,
-              (client) => client.query({ text: watchFixtures }),
-            );
-          } catch (e) {
-            const code = e?.code;
-            if (CLASH_CODES.includes(code)) {
-              // Ignore; most likely someone else is installing it currently
-            } else {
-              console.warn(
-                `Failed to install watch fixtures into '${pgService.name}'.\nInstalling watch fixtures requires superuser privileges; have you correctly configured a 'superuserConnectionString'?\nYou may also opt to configure 'installWatchFixtures: false' and install them yourself.\n\nPostgres says: ${e}`,
+          // Without the fixtures no change is ever notified, so a database
+          // that cannot be reached yet must not disable watch mode for good.
+          const installWatchFixtures = async (attempts: number) => {
+            try {
+              await withSuperuserPgClientFromPgService(
+                pgService,
+                null,
+                (client) => client.query({ text: watchFixtures }),
               );
+              if (attempts > 0 && !signal.aborted) {
+                // Changes made before the fixtures existed were not notified
+                regather();
+              }
+            } catch (e) {
+              if (signal.aborted) return;
+              const code = e?.code;
+              if (CLASH_CODES.includes(code)) {
+                // Ignore; most likely someone else is installing it currently
+              } else if (isConnectionError(e)) {
+                let delay = 50 * Math.pow(1.5, attempts);
+                const MAX_DELAY = 30_000;
+                if (delay > MAX_DELAY) {
+                  delay = MAX_DELAY * (Math.random() + 0.5);
+                }
+                console.warn(
+                  `Failed to connect to '${pgService.name}' to install watch fixtures (${e}); waiting ${delay.toFixed(0)}ms then retrying`,
+                );
+                const result = await abortableSleep(delay, signal, $$stop);
+                if (result !== $$stop) {
+                  installWatchFixtures(attempts + 1).then(null, noop);
+                }
+              } else {
+                console.warn(
+                  `Failed to install watch fixtures into '${pgService.name}'.\nInstalling watch fixtures requires superuser privileges; have you correctly configured a 'superuserConnectionString'?\nYou may also opt to configure 'installWatchFixtures: false' and install them yourself.\n\nPostgres says: ${e}`,
+                );
+              }
             }
-          }
+          };
+          await installWatchFixtures(0);
         }
         try {
           let eventStream =
             await pgService.pgSubscriber.subscribe("postgraphile_watch");
-          const $$stop = Symbol("stop");
-
-          const controller = new AbortController();
-          const signal = controller.signal;
-          unlistens.push(() => void controller.abort());
-
-          const regather = () => {
-            // Delete the introspection results
-            info.cache.introspectionResultsPromise = null;
-            // Deleting the introspection results is not sufficient since they might be replaced before gather runs again
-            info.cache.dirty = true;
-            // Trigger re-gather
-            callback();
-          };
           const waitNext = () => {
             const next = Promise.resolve(
               abortable(signal, $$stop, eventStream.next()),
@@ -856,7 +903,7 @@ export const PgIntrospectionPlugin: GraphileConfig.Plugin = {
             console.error(
               `postgraphile_watch subscription failed (${e}); waiting ${delay.toFixed(0)}ms then re-establishing`,
             );
-            const result = await abortable(signal, $$stop, sleep(delay));
+            const result = await abortableSleep(delay, signal, $$stop);
             if (result === $$stop) {
               return;
             }
