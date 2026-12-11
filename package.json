@@ -21,6 +21,7 @@
     "w": "yarn workspace",
     "postgraphile": "cd postgraphile/postgraphile && node dist/cli-run.js",
     "website:update": "node scripts/website-import-config.mjs && yarn prettier:fix",
+    "website:promote": "yarn workspaces foreach -A run promote",
     "website:grafast": "cd grafast/website && yarn start",
     "website:postgraphile": "cd postgraphile/website && yarn start",
     "website:build": "cd graphile-build/website && yarn start",
