@@ -106,7 +106,9 @@ export const PgOrderAllAttributesPlugin: GraphileConfig.Plugin = {
                 return memo;
               }
               const isUnique = uniques.some(
-                (list) => list.attributes[0] === attributeName,
+                (unique) =>
+                  unique.attributes.length === 1 &&
+                  unique.attributes[0] === attributeName,
               );
 
               const ascFieldName = inflection.orderByAttributeEnum({

@@ -11,7 +11,7 @@ select
       ) and (
         true /* authorization checks */
       )
-    order by __messages__."id" asc, __messages__."id" asc
+    order by __messages__."id" asc
   )::text as "1"
 from unnest(app_public.random_user_array()) as __random_user_array__
 where (

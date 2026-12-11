@@ -4745,20 +4745,6 @@ const SingleTableItemRelation_singleTableItemByChildIdPlan = $record => resource
   id: $record.get("child_id")
 });
 const SingleTableItemRelationCondition_childIdApply = ($condition, val) => applyAttributeCondition("child_id", TYPES.int, $condition, val);
-const SingleTableItemRelationsOrderBy_PARENT_ID_ASCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "parent_id",
-    direction: "ASC"
-  });
-  queryBuilder.setOrderIsUnique();
-};
-const SingleTableItemRelationsOrderBy_PARENT_ID_DESCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "parent_id",
-    direction: "DESC"
-  });
-  queryBuilder.setOrderIsUnique();
-};
 const SingleTableItemRelationsOrderBy_CHILD_ID_ASCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "child_id",
@@ -22741,8 +22727,8 @@ export const enums = {
     values: {
       CHILD_ID_ASC: SingleTableItemRelationsOrderBy_CHILD_ID_ASCApply,
       CHILD_ID_DESC: SingleTableItemRelationsOrderBy_CHILD_ID_DESCApply,
-      PARENT_ID_ASC: SingleTableItemRelationsOrderBy_PARENT_ID_ASCApply,
-      PARENT_ID_DESC: SingleTableItemRelationsOrderBy_PARENT_ID_DESCApply,
+      PARENT_ID_ASC: SingleTableItemsOrderBy_PARENT_ID_ASCApply,
+      PARENT_ID_DESC: SingleTableItemsOrderBy_PARENT_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
         relational_item_relation_composite_pksUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -22769,8 +22755,8 @@ export const enums = {
       CHILD_ID_DESC: SingleTableItemRelationsOrderBy_CHILD_ID_DESCApply,
       ID_ASC: LogEntriesOrderBy_ID_ASCApply,
       ID_DESC: LogEntriesOrderBy_ID_DESCApply,
-      PARENT_ID_ASC: SingleTableItemRelationsOrderBy_PARENT_ID_ASCApply,
-      PARENT_ID_DESC: SingleTableItemRelationsOrderBy_PARENT_ID_DESCApply,
+      PARENT_ID_ASC: SingleTableItemsOrderBy_PARENT_ID_ASCApply,
+      PARENT_ID_DESC: SingleTableItemsOrderBy_PARENT_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
         relational_item_relationsUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -23069,8 +23055,8 @@ export const enums = {
     values: {
       CHILD_ID_ASC: SingleTableItemRelationsOrderBy_CHILD_ID_ASCApply,
       CHILD_ID_DESC: SingleTableItemRelationsOrderBy_CHILD_ID_DESCApply,
-      PARENT_ID_ASC: SingleTableItemRelationsOrderBy_PARENT_ID_ASCApply,
-      PARENT_ID_DESC: SingleTableItemRelationsOrderBy_PARENT_ID_DESCApply,
+      PARENT_ID_ASC: SingleTableItemsOrderBy_PARENT_ID_ASCApply,
+      PARENT_ID_DESC: SingleTableItemsOrderBy_PARENT_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
         single_table_item_relation_composite_pksUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -23097,8 +23083,8 @@ export const enums = {
       CHILD_ID_DESC: SingleTableItemRelationsOrderBy_CHILD_ID_DESCApply,
       ID_ASC: LogEntriesOrderBy_ID_ASCApply,
       ID_DESC: LogEntriesOrderBy_ID_DESCApply,
-      PARENT_ID_ASC: SingleTableItemRelationsOrderBy_PARENT_ID_ASCApply,
-      PARENT_ID_DESC: SingleTableItemRelationsOrderBy_PARENT_ID_DESCApply,
+      PARENT_ID_ASC: SingleTableItemsOrderBy_PARENT_ID_ASCApply,
+      PARENT_ID_DESC: SingleTableItemsOrderBy_PARENT_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
         single_table_item_relationsUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
