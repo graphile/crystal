@@ -55,10 +55,22 @@ into 4 main categories based on the root folders, each of which have a
    - Avoid stylistic rewrites without functional gain.
    - Avoid moving/renaming files/pages unless essential.
    - Avoid changing lockfiles or versions unless essential.
-1. **Edit in stages** when performing larger edits; for example: when
-   refactoring, reorder the code first (without changes), commit, then edit the
-   functionality. Many commits are preferred as it allows stepping through the
-   work completed in logical chunks.
+   - Minimize the diff against the requested base branch. Preserve existing
+     variable names, code structure, statement order and formatting wherever the
+     requested change allows. Leave optional cleanup for separate work.
+   - Before requesting review, read the cumulative diff against that base and
+     remove incidental changes. Each remaining hunk should help the reviewer
+     understand the intended change or how it is tested.
+1. **Edit in stages.** When the requested change requires refactoring, isolate
+   mechanical changes in a separate commit so reviewers can see the behaviour
+   change on its own.
+
+## Review skills
+
+- For speed or memory trade-offs, use the
+  [performance review skill](.skills/crystal-performance-review/SKILL.md).
+- For branch reviews and follow-up findings, use the
+  [regression review skill](.skills/crystal-regression-review/SKILL.md).
 
 ## Always Allowed
 
@@ -171,9 +183,12 @@ the query shape.
 
 ### Aesthetics
 
-- Use block bodies for `if`, `else`, `for`, and `while`. In a short function, a
-  standalone `if` can omit braces when its condition is a single comparison and
-  the entire statement fits comfortably on one line.
+- Prefer top-level imports unless there is a strong reason to use a dynamic
+  import.
+- Use block bodies for `if`, `else`, `for`, and `while`. Always use braces for a
+  multiline `if` statement. In a short function, a standalone `if` can omit
+  braces when its condition is a single comparison and the entire statement fits
+  comfortably on a single line.
 - Use a block body for any `switch` clause that declares or assigns a variable,
   or contains more than four statements. If one clause uses a block body, use
   block bodies for all clauses in that `switch`.

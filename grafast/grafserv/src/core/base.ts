@@ -45,7 +45,7 @@ import {
 import type { OptionsFromConfig } from "../options.ts";
 import { optionsFromConfig } from "../options.ts";
 import {
-  handleErrors,
+  formatPayload,
   normalizeRequest,
   requestErrorOrFallback,
   sleep,
@@ -727,7 +727,7 @@ export function convertHandlerResultToResult(
         request: { preferJSON },
       } = handlerResult;
 
-      handleErrors(payload);
+      const formatted = formatPayload(payload);
       const headers: Record<string, string> = {
         __proto__: null as never,
         ...eventStreamHeaders(dynamicOptions),
@@ -735,10 +735,10 @@ export function convertHandlerResultToResult(
         ...handlerResult.headers,
       };
       if (preferJSON && !outputDataAsString) {
-        return { type: "json", statusCode, headers, json: payload as any };
+        return { type: "json", statusCode, headers, json: formatted };
       } else {
         const buffer = Buffer.from(
-          stringifyPayload(payload as any, outputDataAsString),
+          stringifyPayload(formatted, outputDataAsString),
           "utf8",
         );
         headers["content-length"] = String(buffer.length);
@@ -763,9 +763,9 @@ export function convertHandlerResultToResult(
       const bufferIterator = mapIterator(
         iterator,
         (payload) => {
-          handleErrors(payload);
+          const formatted = formatPayload(payload);
           const payloadBuffer = Buffer.from(
-            stringifyPayload(payload as any, outputDataAsString),
+            stringifyPayload(formatted, outputDataAsString),
             "utf8",
           );
           return Buffer.concat([DIVIDE, payloadBuffer]);

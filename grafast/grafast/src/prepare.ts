@@ -304,9 +304,67 @@ function outputBucket(
       [],
     );
     ctx.root.errors.push(error);
+    // A null result has no descendants to stream or defer. The finally block
+    // will release any iterators that output had already registered.
+    ctx.root.streams.length = 0;
+    ctx.root.queue.length = 0;
     return [ctx, null];
   } finally {
     releaseUnusedIterators(rootBucket, rootBucketIndex, ctx.root.streams);
+  }
+}
+
+class RequestAbortController {
+  private controller: AbortController | null = null;
+  private aborted = false;
+  private reason: unknown = undefined;
+
+  get signal(): AbortSignal {
+    let controller = this.controller;
+    if (controller === null) {
+      controller = this.controller = new AbortController();
+      if (this.aborted) {
+        controller.abort(this.reason);
+      }
+    }
+    return controller.signal;
+  }
+
+  abort(reason?: unknown): void {
+    if (!this.aborted) {
+      this.aborted = true;
+      this.reason = reason;
+      this.controller?.abort(reason);
+    }
+  }
+}
+
+class ExecutionRequestTools implements RequestTools {
+  readonly args: GrafastInternalExecutionArgs;
+  readonly onError: ErrorBehavior;
+  readonly startTime: number;
+  readonly stopTime: number | null;
+  readonly eventEmitter: RequestTools["eventEmitter"];
+  private readonly abortController: RequestAbortController;
+
+  constructor(
+    args: GrafastInternalExecutionArgs,
+    onError: ErrorBehavior,
+    startTime: number,
+    stopTime: number | null,
+    abortController: RequestAbortController,
+  ) {
+    this.args = args;
+    this.onError = onError;
+    this.startTime = startTime;
+    this.stopTime = stopTime;
+    this.eventEmitter = args[$$eventEmitter];
+    this.abortController = abortController;
+  }
+
+  // Keep the getter shared across requests so request tools use fast properties.
+  get abortSignal(): AbortSignal {
+    return this.abortController.signal;
   }
 }
 
@@ -318,7 +376,7 @@ function executePreemptive(
   onError: ErrorBehavior,
   outputDataAsString: boolean,
   executionTimeout: number | null,
-  requestAbortSignal: AbortSignal,
+  requestAbortController: RequestAbortController,
 ): PromiseOrDirect<
   ExecutionResult | AsyncGenerator<AsyncExecutionResult, void, void>
 > {
@@ -354,15 +412,13 @@ function executePreemptive(
   const startTime = timeSource.now();
   const stopTime =
     executionTimeout !== null ? startTime + executionTimeout : null;
-  const requestContext: RequestTools = {
+  const requestContext = new ExecutionRequestTools(
     args,
     onError,
     startTime,
     stopTime,
-    // toSerialize: [],
-    eventEmitter: args[$$eventEmitter],
-    abortSignal: requestAbortSignal,
-  };
+    requestAbortController,
+  );
 
   const bucketPromise = executeBucket(rootBucket, requestContext);
 
@@ -473,6 +529,7 @@ function executePreemptive(
       // `releaseUnusedIterators(rootBucket, rootBucketIndex, null)` here.
       const arr = bucketRootValue as StreamMoreableArray;
       const stream = arr[$$streamMore];
+      const requestAbortSignal = requestAbortController.signal;
       const iteratorAbortController = new AbortController();
       const abortIteratorWhenRequestAborts = () =>
         iteratorAbortController.abort();
@@ -482,21 +539,20 @@ function executePreemptive(
         { once: true },
       );
       const iteratorAbortSignal = iteratorAbortController.signal;
+      let sourceDone = false;
       const iterator = newIterator((e) => {
         iteratorAbortController.abort();
         requestAbortSignal.removeEventListener(
           "abort",
           abortIteratorWhenRequestAborts,
         );
-        if (e != null) {
+        if (!sourceDone) {
           try {
-            consume(stream.throw?.(e));
-          } catch {
-            /*noop*/
-          }
-        } else {
-          try {
-            consume(stream.return?.());
+            if (e != null && stream.throw != null) {
+              consume(stream.throw(e));
+            } else {
+              consume(stream.return?.());
+            }
           } catch {
             /*noop*/
           }
@@ -504,19 +560,17 @@ function executePreemptive(
       });
       (async () => {
         let i = 0;
-        // eslint-disable-next-line no-constant-condition
-        while (true) {
+        while (!iteratorAbortSignal.aborted) {
           const next = await abortable(
             iteratorAbortSignal,
             undefined,
             stream.next(),
           );
           if (next === undefined) {
-            consume(stream.return?.());
             break;
           }
           if (next.done) {
-            // Stream already exited
+            sourceDone = true;
             break;
           }
           try {
@@ -615,7 +669,7 @@ export function grafastPrepare(
   }
 
   const executionTimeout = args.timeouts?.execution ?? null;
-  const abortController = new AbortController();
+  const abortController = new RequestAbortController();
   try {
     const result = executePreemptive(
       args,
@@ -624,7 +678,7 @@ export function grafastPrepare(
       onError,
       args.outputDataAsString ?? false,
       executionTimeout,
-      abortController.signal,
+      abortController,
     );
     if (isPromiseLike(result)) {
       return result.then(
@@ -1143,7 +1197,7 @@ function processDeferred(
  * If so, wrap it so that we know when the generator completes.
  */
 function handleMaybeIterator(
-  abortController: AbortController,
+  abortController: RequestAbortController,
   result:
     | graphql.ExecutionResult
     | AsyncGenerator<graphql.AsyncExecutionResult, void, void>,
