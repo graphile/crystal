@@ -1,6 +1,7 @@
 ---
 "@dataplan/pg": patch
 "graphile-build-pg": patch
+"postgraphile": patch
 ---
 
 Prefer a unique constraint that identifies every row when adding a tie-breaker
