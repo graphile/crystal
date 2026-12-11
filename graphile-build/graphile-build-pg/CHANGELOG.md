@@ -1,5 +1,22 @@
 # graphile-build-pg
 
+## 5.3.1
+
+### Patch Changes
+
+- [#3306](https://github.com/graphile/crystal/pull/3306)
+  [`146d733`](https://github.com/graphile/crystal/commit/146d733c70f335801037b4cb3c2b5ae526dab7d2)
+  Thanks [@benjie](https://github.com/benjie)! - Fix a bug where the first
+  column of a composite primary key is treated as if it is unique on its own;
+  makes ordering more stable for tables with composite primary keys and custom
+  orderBy.
+
+- [#3316](https://github.com/graphile/crystal/pull/3316)
+  [`a891e98`](https://github.com/graphile/crystal/commit/a891e980b1e5deab9c82a40df406d12efd79b4c5)
+  Thanks [@dargmuesli](https://github.com/dargmuesli)! - Watch mode now retries
+  installing its watch fixtures when the database cannot be reached at startup,
+  instead of giving up after one attempt and never noticing a schema change.
+
 ## 5.3.0
 
 ### Minor Changes
