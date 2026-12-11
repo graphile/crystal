@@ -283,7 +283,7 @@ export interface PgResourceUnique<
    * If this is true, this represents the "primary key" of the resource.
    */
   isPrimary?: boolean;
-  /** The entire key uniquely identifies a row, including null values. */
+  /** The entire key uniquely identifies a row, including null values. Implied by isPrimary. */
   isIdentifier?: boolean;
   description?: string;
   /**
@@ -298,8 +298,8 @@ export function isIdentifierUnique(
   unique: PgResourceUnique,
 ): boolean {
   return (
-    unique.isIdentifier ??
-    (unique.isPrimary === true ||
+    unique.isPrimary === true ||
+    (unique.isIdentifier ??
       unique.attributes.every((name) => {
         const attribute = codec.attributes?.[name];
         return (
@@ -323,10 +323,20 @@ export function getIdentifierUnique(
   let identifier = strictIdentifierCache.get(resource);
   if (identifier === undefined) {
     const { uniques, codec } = resource;
-    identifier =
-      uniques.find((u) => u.isPrimary && u.isIdentifier !== false) ??
-      uniques.find((u) => isIdentifierUnique(codec, u)) ??
-      null;
+    identifier = null;
+    for (const unique of uniques) {
+      if (unique.isPrimary) {
+        identifier = unique;
+        break;
+      }
+      if (identifier?.isIdentifier === true) continue;
+      if (
+        unique.isIdentifier === true ||
+        (identifier === null && isIdentifierUnique(codec, unique))
+      ) {
+        identifier = unique;
+      }
+    }
     strictIdentifierCache.set(resource, identifier);
   }
   if (identifier !== null || strict) return identifier ?? undefined;
