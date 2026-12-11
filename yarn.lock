@@ -14842,6 +14842,7 @@ __metadata:
     "@graphile/lru": "workspace:^"
     "@graphql-codegen/cli": "npm:^6.1.0"
     "@graphql-codegen/plugin-helpers": "npm:^6.1.0"
+    "@localrepo/test-helpers": "workspace:*"
     "@types/chai": "npm:^5.2.3"
     "@types/jest": "npm:^30.0.0"
     "@types/lodash": "npm:^4.17.21"
@@ -14855,6 +14856,7 @@ __metadata:
     eventemitter3: "npm:^5.0.1"
     graphile-config: "workspace:^"
     graphql: "npm:^16.9.0"
+    graphql-v17: "npm:graphql@17.1.0"
     iterall: "npm:^1.3.0"
     jest: "npm:^30.2.0"
     lodash: "npm:^4.18.1"
@@ -15262,6 +15264,13 @@ __metadata:
   peerDependencies:
     graphql: ^0.9.0 || ^0.10.0 || ^0.11.0 || ^0.12.0 || ^0.13.0 || ^14.0.0 || ^15.0.0 || ^16.0.0
   checksum: 10c0/7763a72011bda454ed8ff1a0d82325f43ca6478e4ce4ab8b7910c4c651dd00db553132171c04d80af5d5aebf1ef6a8a9fd53ccfa33b90ddc00aa3d4be6114419
+  languageName: node
+  linkType: hard
+
+"graphql-v17@npm:graphql@17.1.0":
+  version: 17.1.0
+  resolution: "graphql@npm:17.1.0"
+  checksum: 10c0/7bebb1c13c352577c14e10accd38ce51c642bf8e7bfb474c49790c893636f8abf7d61802c47f3ce413703b0a669220c142de9aed67b3e961da3c00d005c9cfd3
   languageName: node
   linkType: hard
 
