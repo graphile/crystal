@@ -1,31 +1,44 @@
 name: Posttest
 
-on:
-  workflow_call:
-    inputs:
-      test_seed:
-        type: string
-        required: true
+on: [push, pull_request]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  seed:
+    name: Choose posttest seed
+    runs-on: ubuntu-latest
+    outputs:
+      test_seed: ${{ steps.seed.outputs.TEST_SEED }}
+    steps:
+      - name: Choose and print TEST_SEED
+        id: seed
+        run: |
+          echo "TEST_SEED=$((16#${GITHUB_SHA:0:8}))" | tee -a "$GITHUB_OUTPUT"
+
   star_and_build_websites:
     name: star/build website posttests
+    needs: seed
     uses: ./.github/workflows/test-base.yml
     with:
-      test_seed: ${{ inputs.test_seed }}
+      test_seed: ${{ needs.seed.outputs.test_seed }}
       package: "{@localrepo/star-website,@localrepo/graphile-build-website}"
       testcommand: "posttest"
   grafast_and_postgraphile_websites:
     name: Grafast/PostGraphile website posttests
+    needs: seed
     uses: ./.github/workflows/test-base.yml
     with:
-      test_seed: ${{ inputs.test_seed }}
+      test_seed: ${{ needs.seed.outputs.test_seed }}
       package: "{@localrepo/grafast-website,@localrepo/postgraphile-website}"
       testcommand: "posttest"
   small_packages:
     name: Small package posttests
+    needs: seed
     uses: ./.github/workflows/test-base.yml
     with:
-      test_seed: ${{ inputs.test_seed }}
+      test_seed: ${{ needs.seed.outputs.test_seed }}
       package: "{@dataplan/pg,pg-sql2,tamedevil,grafserv}"
       testcommand: "posttest"

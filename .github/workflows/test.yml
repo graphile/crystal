@@ -71,9 +71,3 @@ jobs:
       test_seed: ${{ needs.seed.outputs.test_seed }}
       package: "{pg-sql2,tamedevil,@grafserv/persisted,@graphile/lru,@graphile/simplify-inflection,@localrepo/grafast-bench,@localrepo/grafast-website,grafast,graphile,graphile-build-pg,graphile-config,graphile-utils,jest-serializer-graphql-schema,pg-introspection,grafserv}"
       testcommand: "test"
-
-  posttest:
-    needs: seed
-    uses: ./.github/workflows/posttest.yml
-    with:
-      test_seed: ${{ needs.seed.outputs.test_seed }}
