@@ -6,9 +6,9 @@ import type {
   Node,
   QuickInfo,
   SourceFile,
-  TypeChecker,
-  Type,
   Symbol as TSSymbol,
+  Type,
+  TypeChecker,
 } from "typescript";
 import {
   findConfigFile,
