@@ -98,14 +98,16 @@ export class CollectionReader<TItem> {
 
   /** Wakes on the terminal page or when the stream relinquishes the reader. */
   waitForStream() {
-    if (!this.closed)
+    if (!this.closed) {
       return (this.complete ??= Promise.withResolvers<void>()).promise;
+    }
   }
 
   completeForData(waitForItems: boolean): PromiseOrDirect<void> {
     if (this.closed) return;
-    if (waitForItems)
+    if (waitForItems) {
       return this.waitForStream()!.then(() => this.completeForData(false));
+    }
     if (!this.collecting) {
       this.discardItems = true;
       this.rows = [];
@@ -137,6 +139,7 @@ export class CollectionReader<TItem> {
     if (!this.shared) {
       if (!this.keepForData) this.closeSource();
       this.rows = [];
+      this.full = undefined;
       this.buffered = false;
     }
     this.complete?.resolve();
@@ -156,8 +159,9 @@ export class CollectionReader<TItem> {
     this.collecting = true;
     if (this.started && !this.closed) {
       // A data request may have prefetched arrays owned by the producer.
-      for (let i = 0; i < this.rows.length; i++)
+      for (let i = 0; i < this.rows.length; i++) {
         if (this.rows[i].length > 0) this.rows[i] = this.rows[i].slice();
+      }
     }
   }
 
@@ -179,8 +183,9 @@ export class CollectionReader<TItem> {
       (!done && typeof next !== "function") ||
       !Array.isArray(results) ||
       results.length !== this.states.length
-    )
+    ) {
       throw new Error("Invalid collection page or batch length");
+    }
     let progressed = false;
     for (let i = 0; i < results.length; i++) {
       const state = this.states[i];
@@ -195,8 +200,9 @@ export class CollectionReader<TItem> {
         if (done) this.states[i] = CLOSED;
       } else if (Array.isArray(entry)) {
         if (entry.length > 0) progressed = true;
-        if (!this.discardItems && entry.length === 0 && !this.started && done)
+        if (!this.discardItems && entry.length === 0 && !this.started && done) {
           this.rows[i] = entry;
+        }
         if (!this.discardItems && entry.length > 0) {
           const rows = this.rows[i];
           if (!this.collecting || rows === EMPTY_ROWS) {
@@ -222,8 +228,9 @@ export class CollectionReader<TItem> {
         progressed = true;
       }
     }
-    if (!progressed && this.open > 0 && prefix !== 0)
+    if (!progressed && this.open > 0 && prefix !== 0) {
       throw new Error("Collection page made no progress");
+    }
     this.continuation = next;
     this.buffered = this.started = true;
     if (this.open === 0) this.closeSource();
@@ -266,10 +273,11 @@ export class CollectionReader<TItem> {
           wait === undefined
             ? next({ targetItemCount: target })
             : wait.then(() => {
-                if (this.closed)
+                if (this.closed) {
                   throw new Error(
                     "Collection reader closed before its next page",
                   );
+                }
                 return next({ targetItemCount: target });
               });
       } else {
@@ -278,19 +286,28 @@ export class CollectionReader<TItem> {
       if (this.observe !== undefined) page = this.observe(page);
       if (isPromiseLike(page)) {
         const pending = (this.pagePending = Promise.withResolvers<void>());
-        void Promise.resolve(page)
-          .then((result) => this.accept(result, requiredPrefix))
-          .catch((error) => this.fail(error))
-          .then(() => {
-            this.pagePending = null;
-            pending.resolve();
-          }, pending.reject);
+        void this.acceptPending(page, requiredPrefix, pending);
         return pending.promise;
       }
       this.accept(page, requiredPrefix);
     } catch (error) {
       this.fail(error as Error);
     }
+  }
+
+  // Cancellation can release the waiting readers before the producer returns.
+  private async acceptPending(
+    page: PromiseLike<CollectionPage<TItem>>,
+    prefix: number | null,
+    pending: PromiseWithResolvers<void>,
+  ) {
+    try {
+      this.accept(await page, prefix);
+    } catch (error) {
+      this.fail(error as Error);
+    }
+    this.pagePending = null;
+    pending.resolve();
   }
 
   /** Read synchronous pages inline; stop at the first outstanding I/O. */
@@ -302,8 +319,9 @@ export class CollectionReader<TItem> {
   }
 
   private completedLists(): readonly CollectionPageEntry<TItem>[] {
-    if (this.open !== 0 || this.rows.length !== this.states.length)
+    if (this.open !== 0 || this.rows.length !== this.states.length) {
       throw new Error("Collection rows have been released");
+    }
     let result: CollectionPageEntry<TItem>[] | undefined;
     for (let i = 0; i < this.states.length; i++) {
       const state = this.states[i];
@@ -341,8 +359,9 @@ export class CollectionReader<TItem> {
       !this.closed &&
       this.pagePending === null &&
       this.continuation !== false
-    )
+    ) {
       return this.beforeAdvance(true);
+    }
   }
 
   nextBatch() {
@@ -354,65 +373,68 @@ export class CollectionReader<TItem> {
   ): PromiseOrDirect<readonly CollectionPageEntry<TItem>[]> {
     if (limit === Infinity) {
       const rows = this.fullRows();
-      if (isPromiseLike(rows))
+      if (isPromiseLike(rows)) {
         return rows.then((result) => {
           this.close();
           return result;
         });
+      }
       this.close();
       return rows;
     }
 
-    const deliver = () => {
-      const result: CollectionPageEntry<TItem>[] = arrayOfLength(
-        this.states.length,
-        EMPTY_ROWS,
-      );
-      this.buffered = false;
-      let capacity = limit === null ? STREAM_BATCH_TARGET : Infinity;
-      for (let i = 0; i < result.length; i++) {
-        const offset = this.offsets[i];
-        if (offset < 0) continue;
-        const rows = this.rows[i];
-        const state = this.states[i];
-        if (rows !== undefined && offset < rows.length) {
-          const end = Math.min(
-            rows.length,
-            offset + Math.min(limit ?? Infinity, capacity),
-          );
-          if (end > offset) {
-            result[i] =
-              offset === 0 &&
-              end === rows.length &&
-              (!this.collecting || this.open === 0)
-                ? rows
-                : rows.slice(offset, end);
-            capacity -= end - offset;
-            this.offsets[i] = end;
-          }
-          if (end === rows.length && !this.collecting) {
-            this.rows[i] = EMPTY_ROWS;
-            this.offsets[i] = 0;
-          }
-          if (end < rows.length || typeof state !== "number")
-            this.buffered = true;
-        } else if (typeof state !== "number") {
-          result[i] = state;
-          this.offsets[i] = -1;
-        }
-      }
-      // An active replay target still owns its final projection and nested
-      // work. Its publisher closes it when that work finishes.
-      if (!this.buffered && this.open === 0 && this.beforeAdvance === undefined)
-        this.close();
-      return result;
-    };
-
     if (!this.buffered && !this.closed) {
       const prefix = this.started ? null : limit;
       const pending = this.readPage(prefix, null);
-      if (pending !== undefined) return pending.then(deliver);
+      if (pending !== undefined) return pending.then(() => this.deliver(limit));
     }
-    return deliver();
+    return this.deliver(limit);
+  }
+
+  private deliver(limit: number | null) {
+    const result: CollectionPageEntry<TItem>[] = arrayOfLength(
+      this.states.length,
+      EMPTY_ROWS,
+    );
+    this.buffered = false;
+    let capacity = limit === null ? STREAM_BATCH_TARGET : Infinity;
+    for (let i = 0; i < result.length; i++) {
+      const offset = this.offsets[i];
+      if (offset < 0) continue;
+      const rows = this.rows[i];
+      const state = this.states[i];
+      if (rows !== undefined && offset < rows.length) {
+        const end = Math.min(
+          rows.length,
+          offset + Math.min(limit ?? Infinity, capacity),
+        );
+        if (end > offset) {
+          result[i] =
+            offset === 0 &&
+            end === rows.length &&
+            (!this.collecting || this.open === 0)
+              ? rows
+              : rows.slice(offset, end);
+          capacity -= end - offset;
+          this.offsets[i] = end;
+        }
+        if (end === rows.length && !this.collecting) {
+          this.rows[i] = EMPTY_ROWS;
+          this.offsets[i] = 0;
+        }
+        if (end < rows.length || typeof state !== "number") {
+          this.buffered = true;
+        }
+      } else if (typeof state !== "number") {
+        result[i] = state;
+        this.offsets[i] = -1;
+      }
+    }
+    // An active replay target still owns its final projection and nested
+    // work. Its publisher closes it when that work finishes.
+    if (!this.buffered && this.open === 0 && this.beforeAdvance === undefined) {
+      this.close();
+    }
+    return result;
   }
 }

@@ -562,6 +562,36 @@ it("closes after entering a failing prepare and skips close if prepare was absen
   assert.deepEqual(events, ["destroy", "close", "destroy"]);
 });
 
+it("closes before destroying a producer with a pending data read", async () => {
+  const scope = new CollectionScope();
+  const pending = Promise.withResolvers<number[]>();
+  const events: string[] = [];
+  const execution = new CollectionExecution(
+    {
+      onPrepare() {},
+      getFirstPage: () => assert.fail("Unexpected page request"),
+      getData: () => pending.promise,
+      onClose: () => events.push("close"),
+      onDestroy: () => events.push("destroy"),
+    },
+    1,
+    new AbortController().signal,
+    {
+      mode: "noPages",
+      dataKeys: new Map([["count", "any"]]),
+      maxPrefixLength: 0,
+    },
+    [1],
+    scope,
+  );
+  const count = execution.readData("count");
+  scope.finish();
+  assert.deepEqual(events, ["close"]);
+  pending.resolve([3]);
+  assert.deepEqual(await count, [3]);
+  assert.deepEqual(events, ["close", "destroy"]);
+});
+
 it("destroys once on abort and observes late page and keyed data failures", async () => {
   const controller = new AbortController();
   const pages = Promise.withResolvers<CollectionPage<number>>();

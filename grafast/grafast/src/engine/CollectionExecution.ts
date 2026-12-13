@@ -44,9 +44,11 @@ function readerInputIndexes(
     for (let i = 0; i < count; i++) {
       const position = positions.at(i);
       const indexes = grouped.get(position.execution);
-      if (indexes === undefined)
+      if (indexes === undefined) {
         grouped.set(position.execution, [position.index]);
-      else indexes.push(position.index);
+      } else {
+        indexes.push(position.index);
+      }
     }
     replayInputs.set(details, grouped);
   }
@@ -191,26 +193,30 @@ class CollectionReplay {
     if (
       this.active.delete(target) &&
       compareReplayPosition(target, this.latest) > 0
-    )
+    ) {
       this.ready--;
+    }
     this.waiting.get(target)?.resolve();
     this.waiting.delete(target);
-    if (this.waiting.size > 0 && this.ready === this.active.size)
+    if (this.waiting.size > 0 && this.ready === this.active.size) {
       this.advanceReady();
+    }
   }
 
   private advanceReady(request?: ReplayPosition) {
     let next: ReplayPosition | undefined;
     if (this.active.size > 0) {
       for (const position of this.active) {
-        if (next === undefined || compareReplayPosition(position, next) < 0)
+        if (next === undefined || compareReplayPosition(position, next) < 0) {
           next = position;
+        }
       }
     } else {
       next = request;
       for (const position of this.waiting.keys()) {
-        if (next === undefined || compareReplayPosition(position, next) > 0)
+        if (next === undefined || compareReplayPosition(position, next) > 0) {
           next = position;
+        }
       }
     }
     if (next === undefined) return;
@@ -253,8 +259,9 @@ export class ReplayTarget implements ReplayPosition {
 
   waitFor(child: ReplayTarget): boolean {
     const suspended = this.group.waitFor(child.group);
-    if (suspended && ++this.suspensions === 1 && this.claimed)
+    if (suspended && ++this.suspensions === 1 && this.claimed) {
       this.group.release(this);
+    }
     return suspended;
   }
 
@@ -283,8 +290,11 @@ class ReplayRetention {
   }
 
   retain(index?: number) {
-    if (index === undefined) this.all++;
-    else this.counts[index]++;
+    if (index === undefined) {
+      this.all++;
+    } else {
+      this.counts[index]++;
+    }
   }
 
   release(index?: number) {
@@ -294,7 +304,9 @@ class ReplayRetention {
           if (this.counts[i] === 0) this.drop(i);
         }
       }
-    } else if (--this.counts[index] === 0 && this.all === 0) this.drop(index);
+    } else if (--this.counts[index] === 0 && this.all === 0) {
+      this.drop(index);
+    }
   }
 
   private drop(index: number) {
@@ -310,8 +322,11 @@ class ReplayRetention {
     for (let i = 0; i < results.length; i++) {
       const entry = results[i];
       if (!Array.isArray(entry) || entry.length === 0) continue;
-      if (this.all === 0 && this.counts[i] === 0) results[i] = DISCARDED_ITEMS;
-      else (this.pagesByInput[i] ??= []).push(results);
+      if (this.all === 0 && this.counts[i] === 0) {
+        results[i] = DISCARDED_ITEMS;
+      } else {
+        (this.pagesByInput[i] ??= []).push(results);
+      }
     }
   }
 }
@@ -321,10 +336,7 @@ export class CollectionExecution {
   private source: MaterializableCollectionSpec<any, any, any> | null;
   private readonly live: Set<CollectionExecution>;
   private readonly readers = new Map<CollectionReader<any>, CollectionScope>();
-  private readonly data = new Map<
-    string,
-    PromiseOrDirect<readonly unknown[]>
-  >();
+  private data: Map<string, PromiseOrDirect<readonly unknown[]>> | undefined;
   // Undefined until the first traversal opens, null after it closes.
   private primary: CollectionReader<any> | null | undefined;
   private primaryClaimed = false;
@@ -383,10 +395,11 @@ export class CollectionExecution {
         synchronousProducer !== undefined &&
         !isPromiseLike(result) &&
         result.next !== false
-      )
+      ) {
         throw new Error(
           `${synchronousProducer}.getFirstPage() must return a terminal page when isSyncAndSafe`,
         );
+      }
       return result;
     };
     if (replayReaders > 1) {
@@ -444,12 +457,14 @@ export class CollectionExecution {
   ): PromiseOrDirect<T> {
     if (!isPromiseLike(result)) return result;
     this.pendingCalls++;
-    const pending = Promise.resolve(result).finally(() => {
+    const pending = Promise.resolve(result);
+    const finish = () => {
       this.pendingCalls--;
       if (this.closed && this.pendingCalls === 0) this.destroy();
-    });
+    };
+    // Track lifetime separately so consumers can await the original promise.
+    void pending.then(finish, finish);
     if (this.synchronousProducer !== undefined) {
-      consume(pending);
       throw new Error(
         `${this.synchronousProducer}.${method}() must be synchronous when isSyncAndSafe`,
       );
@@ -495,7 +510,7 @@ export class CollectionExecution {
   }
 
   readData(key: string): PromiseOrDirect<readonly unknown[]> {
-    const cached = this.data.get(key);
+    const cached = this.data?.get(key);
     if (cached !== undefined) return cached;
     const validate = (values: readonly unknown[]) => {
       if (!Array.isArray(values) || values.length !== this.count) {
@@ -510,8 +525,9 @@ export class CollectionExecution {
     let result: PromiseOrDirect<readonly unknown[]>;
     try {
       const phase = this.preparation.dataKeys.get(key);
-      if (phase === undefined)
+      if (phase === undefined) {
         throw new Error(`Unplanned collection data key: ${key}`);
+      }
       let ready: PromiseOrDirect<void> = undefined;
       if (phase !== "any") {
         let reader = this.primary;
@@ -527,15 +543,17 @@ export class CollectionExecution {
           if (
             this.reserved === reader &&
             this.preparation.mode !== "streamOnly"
-          )
+          ) {
             reader.retainRows();
+          }
           ready = reader.completeForData(this.primaryClaimed);
         }
       }
       const read = () => {
         const source = this.source;
-        if (this.closed || source === null)
+        if (this.closed || source === null) {
           throw new Error("Collection is closed");
+        }
         return source.getData === undefined
           ? arrayOfLength(this.count, undefined)
           : this.observe(source.getData(key), "getData");
@@ -547,7 +565,7 @@ export class CollectionExecution {
     } catch (error) {
       result = failure(error as Error);
     }
-    this.data.set(key, result);
+    (this.data ??= new Map()).set(key, result);
     return result;
   }
 
@@ -571,8 +589,9 @@ export class CollectionExecution {
     const isPrimary = this.primary === undefined;
     let inputIndexes: number[] | undefined;
     if (!isPrimary && this.retention !== undefined) {
-      if (details === undefined) this.retention.retain();
-      else {
+      if (details === undefined) {
+        this.retention.retain();
+      } else {
         inputIndexes = readerInputIndexes(details, this);
         for (const index of inputIndexes) this.retention.retain(index);
       }
@@ -582,8 +601,9 @@ export class CollectionExecution {
     const reader = new CollectionReader(
       {
         getFirstPage: (options) => {
-          if (this.firstPage === undefined)
+          if (this.firstPage === undefined) {
             throw new Error("Collection first page unavailable");
+          }
           return this.firstPage(options);
         },
       },
@@ -592,8 +612,11 @@ export class CollectionExecution {
         this.readers.get(reader)?.readers?.delete(reader);
         this.readers.delete(reader);
         if (!isPrimary && this.retention !== undefined) {
-          if (inputIndexes === undefined) this.retention.release();
-          else for (const index of inputIndexes) this.retention.release(index);
+          if (inputIndexes === undefined) {
+            this.retention.release();
+          } else {
+            for (const index of inputIndexes) this.retention.release(index);
+          }
         }
         target?.close();
         if (this.primary === reader) this.primaryClaimed = false;
@@ -639,8 +662,9 @@ export class CollectionExecution {
 
   retain(layerId?: number, index?: number) {
     this.holds++;
-    if (layerId === undefined) this.retention?.retain();
-    else if (this.readerLayers?.has(layerId)) {
+    if (layerId === undefined) {
+      this.retention?.retain();
+    } else if (this.readerLayers?.has(layerId)) {
       this.pageHolds++;
       this.retention?.retain(index);
     }
@@ -648,8 +672,9 @@ export class CollectionExecution {
 
   release(layerId?: number, index?: number) {
     this.holds--;
-    if (layerId === undefined) this.retention?.release();
-    else if (this.readerLayers?.has(layerId)) {
+    if (layerId === undefined) {
+      this.retention?.release();
+    } else if (this.readerLayers?.has(layerId)) {
       this.pageHolds--;
       this.retention?.release(index);
     }
@@ -711,7 +736,7 @@ export class CollectionExecution {
     this.forgetFirstPage();
     this.scope.owned?.delete(this);
     this.live.delete(this);
-    this.data.clear();
+    this.data = undefined;
     this.primary?.releaseRows();
     this.primary = null;
     this.reserved = undefined;
