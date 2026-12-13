@@ -599,7 +599,20 @@ it("destroys once on abort and observes late page and keyed data failures", asyn
   const pendingRows = execution.openReader(scope).take(1);
   const pendingData = execution.readData("total");
   assert.equal(execution.readData("total"), pendingData);
+  let siblingDestroyed = 0;
+  new CollectionExecution(
+    {
+      getFirstPage: () => assert.fail("Unexpected page request"),
+      onDestroy: () => siblingDestroyed++,
+    },
+    1,
+    controller.signal,
+    preparation,
+    [1],
+    scope,
+  );
   controller.abort();
+  assert.equal(siblingDestroyed, 1);
   const failure = new Error("cancelled");
   pages.reject(failure);
   data.reject(failure);

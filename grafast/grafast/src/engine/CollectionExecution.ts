@@ -17,6 +17,14 @@ export interface CollectionPosition {
 
 const executionsBySignal = new WeakMap<AbortSignal, Set<CollectionExecution>>();
 
+// A closure in the constructor can keep the first producer alive for the
+// entire request, even after its execution has been removed from the set.
+function abortCollections(this: AbortSignal) {
+  for (const execution of executionsBySignal.get(this)!) {
+    execution.destroy();
+  }
+}
+
 // A combined bucket can select rows from many producer invocations. Group
 // its positions once if replay needs per-reader retention.
 const replayInputs = new WeakMap<
@@ -399,13 +407,7 @@ export class CollectionExecution {
     if (live === undefined) {
       live = new Set();
       executionsBySignal.set(signal, live);
-      signal.addEventListener(
-        "abort",
-        () => {
-          for (const execution of live!) execution.destroy();
-        },
-        { once: true },
-      );
+      signal.addEventListener("abort", abortCollections, { once: true });
     }
     this.live = live;
     if (signal.aborted) {
