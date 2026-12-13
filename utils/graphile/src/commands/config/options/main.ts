@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join, parse, resolve, sep } from "node:path";
 
 import chalk from "chalk";
@@ -16,10 +17,8 @@ import {
   isInterfaceDeclaration,
   isPropertySignature,
   isTypeReferenceNode,
-  readConfigFile,
   ScriptTarget,
   SymbolFlags,
-  sys,
   TypeFlags,
 } from "typescript";
 
@@ -525,9 +524,11 @@ function owningPackage(fileName: string): string | undefined {
   while (parts.length > 0) {
     parts.pop();
     const manifest = join(root, ...parts, "package.json");
-    if (sys.fileExists(manifest)) {
-      const name = readConfigFile(manifest, sys.readFile).config?.name;
+    try {
+      const name = JSON.parse(readFileSync(manifest, "utf8"))?.name;
       if (typeof name === "string" && name.length > 0) return name;
+    } catch {
+      // Keep looking if the manifest is missing, unreadable or invalid.
     }
   }
 }
