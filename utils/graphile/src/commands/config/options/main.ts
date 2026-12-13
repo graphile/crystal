@@ -1,4 +1,4 @@
-import { dirname, join, resolve } from "node:path";
+import { join, parse, resolve, sep } from "node:path";
 
 import chalk from "chalk";
 import type {
@@ -519,16 +519,16 @@ const OPTION_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 // Build directories can have a package.json that sets only "type".
 function owningPackage(fileName: string): string | undefined {
-  let directory = dirname(resolve(fileName));
-  while (true) {
-    const manifest = join(directory, "package.json");
+  const file = resolve(fileName);
+  const { root } = parse(file);
+  const parts = file.slice(root.length).split(sep);
+  while (parts.length > 0) {
+    parts.pop();
+    const manifest = join(root, ...parts, "package.json");
     if (sys.fileExists(manifest)) {
       const name = readConfigFile(manifest, sys.readFile).config?.name;
       if (typeof name === "string" && name.length > 0) return name;
     }
-    const parent = dirname(directory);
-    if (parent === directory) return;
-    directory = parent;
   }
 }
 
