@@ -392,12 +392,6 @@ export const PgTablesPlugin: GraphileConfig.Plugin = {
             return null;
           }
 
-          const attributes =
-            await info.helpers.pgIntrospection.getAttributesForClass(
-              serviceName,
-              pgClass._id,
-            );
-
           const codec = await info.helpers.pgCodecs.getCodecFromClass(
             serviceName,
             pgClass._id,
@@ -479,25 +473,21 @@ select * from a where id = 1;
             uniqueAttributeOnlyConstraints.map(async (pgConstraint) => {
               const { tags, description } =
                 pgConstraint.getTagsAndDescription();
-              const key = pgConstraint.conkey!.map(
-                (k) => attributes.find((att) => att.attnum === k)!,
-              );
-              const local =
-                pgConstraint.conrelid === pgClass._id &&
-                (!pgClass.relhassubclass || pgClass.relkind === "p");
+              // Inherited constraints use the declaring table's column numbers.
+              const key = pgConstraint.getAttributes()!;
               const identifier =
                 pgConstraint.contype === "p" ||
-                (local &&
-                  (pgConstraint._id.startsWith("FAKE_") ||
-                    key.every((att) => att.attnotnull) ||
-                    pgClass
-                      .getIndexes()
-                      .some(
-                        (idx) =>
-                          idx.indexrelid === pgConstraint.conindid &&
-                          idx.indnullsnotdistinct === true &&
-                          idx.indpred == null,
-                      )));
+                pgConstraint._id.startsWith("FAKE_") ||
+                key.every((att) => att.attnotnull) ||
+                pgConstraint
+                  .getClass()!
+                  .getIndexes()
+                  .some(
+                    (idx) =>
+                      idx.indexrelid === pgConstraint.conindid &&
+                      idx.indnullsnotdistinct === true &&
+                      idx.indpred == null,
+                  );
               const unique: PgResourceUnique = {
                 attributes: key.map((att) => att.attname),
                 ...(pgConstraint.contype === "p" ? { isPrimary: true } : null),

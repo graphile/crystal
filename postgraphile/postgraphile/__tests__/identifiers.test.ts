@@ -24,6 +24,7 @@ it("gathers keys that identify a row including null values", async () => {
       f int not null
     );
     create table identifiers.alternate (a int unique, b int not null unique);
+    create table identifiers.subtype () inherits (identifiers.alternate);
     insert into identifiers.alternate values (null, 2), (null, 1);
     create table identifiers.keyless (
       a int constraint z_key unique, b int constraint a_key unique
@@ -58,6 +59,9 @@ it("gathers keys that identify a row including null values", async () => {
   ).toEqual(nullsNotDistinct ? ["a,b", "e", "g", "id"] : ["a,b", "e", "id"]);
   expect(getIdentifierUnique(example)?.attributes).toEqual(["id"]);
   expect(getIdentifierUnique(alternate)?.attributes).toEqual(["b"]);
+  expect(
+    getIdentifierUnique(input.pgRegistry.pgResources.subtype)?.attributes,
+  ).toEqual(["b"]);
   expect(getIdentifierUnique(alternate, false)).toBe(
     getIdentifierUnique(alternate),
   );
