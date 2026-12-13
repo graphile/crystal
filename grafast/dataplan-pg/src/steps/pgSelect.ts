@@ -43,7 +43,11 @@ import sql, { $$symbolToIdentifier, $$toSQL, arraysMatch } from "pg-sql2";
 
 import type { PgCodecAttributes } from "../codecs.ts";
 import { listOfCodec, sqlValueWithCodec, TYPES } from "../codecs.ts";
-import type { PgResource, PgResourceParameter } from "../datasource.ts";
+import type {
+  PgResource,
+  PgResourceParameter,
+  PgResourceUnique,
+} from "../datasource.ts";
 import { getIdentifierUnique } from "../datasource.ts";
 import type { PgExecutorContext, PgExecutorInput } from "../executor.ts";
 import { PgExecutor } from "../executor.ts";
@@ -3248,6 +3252,7 @@ function buildTheQueryCore<
   }
 
   // beforeLock("orderBy"): Now the runtime orders/etc have been added, mutate `orders` to be unique
+  const requestedOrderCount = info.orders.length;
   makeOrderUniqueIfPossible(info);
 
   // afterLock("orderBy"): Now the runtime orders/etc have been performed,
@@ -3310,8 +3315,8 @@ function buildTheQueryCore<
   }
 
   // apply conditions from the cursor
-  applyConditionFromCursor(info, "after", after);
-  applyConditionFromCursor(info, "before", before);
+  applyConditionFromCursor(info, "after", after, requestedOrderCount);
+  applyConditionFromCursor(info, "before", before, requestedOrderCount);
 
   applyCommonPaginationStuff(info);
 
@@ -3911,16 +3916,47 @@ function applyConditionFromCursor<
   info: MutablePgSelectQueryInfo<TResource>,
   beforeOrAfter: "before" | "after",
   parsedCursor: Maybe<any[]>,
+  requestedOrderCount: number,
 ): void {
   if (parsedCursor == null) return;
-  const { orders, isOrderUnique, alias, resource, cursorDigest } = info;
+  const { isOrderUnique, alias, resource, cursorDigest } = info;
   if (cursorDigest == null) {
     throw new Error(`Cursor passed, but could not determine order digest.`);
   }
+  // An older cursor may omit the tie-breaker we now append. Only accept
+  // the original order if the supplied values identify a single row.
+  const legacy =
+    requestedOrderCount > 0 &&
+    requestedOrderCount < info.orders.length &&
+    parsedCursor.length === requestedOrderCount + 1;
+  const orders = legacy
+    ? info.orders.slice(0, requestedOrderCount)
+    : info.orders;
   const orderCount = orders.length;
-
-  // Cursor validity check
-  validateParsedCursor(parsedCursor, cursorDigest, orderCount, beforeOrAfter);
+  validateParsedCursor(
+    parsedCursor,
+    legacy ? getOrderByDigest(info, orders) : cursorDigest,
+    orderCount,
+    beforeOrAfter,
+  );
+  if (legacy) {
+    const unambiguous = (resource.uniques as readonly PgResourceUnique[]).some(
+      (key) =>
+        key.attributes.every((attribute) =>
+          orders.some(
+            (order, i) =>
+              order.attribute === attribute &&
+              !order.callback &&
+              parsedCursor[i + 1] != null,
+          ),
+        ),
+    );
+    if (!unambiguous) {
+      throw new SafeError(
+        `Ambiguous '${beforeOrAfter}' cursor. Restart pagination with the current ordering.`,
+      );
+    }
+  }
 
   if (orderCount === 0) {
     // Natural pagination `['natural', N]`
@@ -4063,14 +4099,13 @@ and ${sql.indent(sql.parens(condition(i + 1)))}`}
  */
 function getOrderByDigest<
   TResource extends PgResource<any, any, any, any, any, any, any>,
->(info: MutablePgSelectQueryInfo<TResource>) {
+>(info: MutablePgSelectQueryInfo<TResource>, orders = info.orders) {
   const {
     placeholderSymbols,
     deferredSymbols,
     alias,
     resource,
     fixedPlaceholderValues,
-    orders,
   } = info;
   if (orders.length === 0) {
     return "natural";

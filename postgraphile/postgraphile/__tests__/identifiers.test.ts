@@ -25,7 +25,7 @@ it("gathers keys that identify a row including null values", async () => {
     );
     create table identifiers.alternate (a int unique, b int not null unique);
     create table identifiers.subtype () inherits (identifiers.alternate);
-    insert into identifiers.alternate values (null, 2), (null, 1);
+    insert into identifiers.alternate values (null, 2), (null, 1), (0, 0);
     create table identifiers.keyless (
       a int constraint z_key unique, b int constraint a_key unique
     );
@@ -87,8 +87,9 @@ it("gathers keys that identify a row including null values", async () => {
   async function checkPages(
     source: string,
     values: readonly (string | number)[],
+    initialCursor?: string,
   ) {
-    let after: string | undefined;
+    let after = initialCursor;
     for (const value of values) {
       const result = await grafast({
         schema,
@@ -108,15 +109,33 @@ it("gathers keys that identify a row including null values", async () => {
       expect(typeof after).toBe("string");
     }
   }
-  await checkPages(
-    `query($after: Cursor) {
-    page: allAlternates(orderBy: A_ASC, first: 1, after: $after) {
-      nodes { value: b }
-      pageInfo { endCursor }
+  const alternates = /* GraphQL */ `
+    query ($after: Cursor) {
+      page: allAlternates(orderBy: A_ASC, first: 1, after: $after) {
+        nodes {
+          value: b
+        }
+        pageInfo {
+          endCursor
+        }
+      }
     }
-  }`,
-    [1, 2],
-  );
+  `;
+  await checkPages(alternates, [0, 1, 2]);
+  // Issued before b was appended to A_ASC. The non-null a identifies row 0.
+  await checkPages(alternates, [1, 2], "WyI2ZmJhZDgwOWFhIiwwXQ==");
+
+  // The same digest with a null value cannot distinguish the remaining rows.
+  const ambiguous = await grafast({
+    schema,
+    resolvedPreset,
+    requestContext: {},
+    source: alternates,
+    variableValues: { after: "WyI2ZmJhZDgwOWFhIixudWxsXQ==" },
+  });
+  if (!("errors" in ambiguous)) throw new Error("Expected a cursor error");
+  expect(ambiguous.errors?.[0].message).toMatch(/restart pagination/i);
+
   if (nullsNotDistinct) {
     await checkPages(
       `query($after: Cursor) {
