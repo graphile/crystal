@@ -52,7 +52,38 @@ declare global {
         /** @internal */
         privateOption?: RetryOptions;
         publicDelay?: RetryOptions["retryState"];
-        picked?: Pick<RetryOptions, "attempts" | "retryState">;
+        picked?: Pick<RetryOptions, "attempts" | "retryState"> & {
+          /** Only retry locally. */
+          local?: boolean;
+        };
+        recursive?: RetryOptions;
+        combined?: {
+          /** Maximum number of attempts. */
+          attempts?: number;
+        } & {
+          /** Only retry locally. */
+          local?: boolean;
+        };
+        alternate?:
+          | {
+              /** First variant. */
+              a: number;
+            }
+          | {
+              /** Second variant. */
+              b: number;
+            };
+        optional?:
+          | boolean
+          | string
+          | null
+          | {
+              /** @internal */
+              secret?: string;
+              /** Enable retries. */
+              enabled?: boolean;
+              retry?: false | RetryOptions;
+            };
         tasks?: {
           /** @internal */
           privateTaskId: number;
@@ -122,7 +153,7 @@ test("config options documents nested settings under their full paths", () => {
   assert.match(markdown, /^#### example\.inspect\.depth$/m);
   assert.match(markdown, /^#### example\.files\.absolute$/m);
   const warning =
-    "> [!CAUTION]\n> **Experimental**\n>\n> Still in development, behavior may not be complete, may be buggy, and may be changed or removed in any release.";
+    "> [!CAUTION]\n> **Experimental**\n>\n> Still in development, behaviour may not be complete, may be buggy, and may be changed or removed in any release.";
   assert.ok(markdown.includes("### example.batching\n\n" + warning));
   assert.ok(
     markdown.includes(
@@ -147,7 +178,20 @@ Type:`,
     ),
   );
   assert.doesNotMatch(markdown, /^:::/m);
-  assert.doesNotMatch(markdown, /^#+ example\.(partial|variant)\./m);
+  assert.match(markdown, /^#### example\.combined\.local$/m);
+  assert.match(markdown, /^#### example\.combined\.attempts$/m);
+  assert.doesNotMatch(
+    markdown,
+    /^#+ example\.(partial|variant|alternate|picked)\./m,
+  );
+  assert.match(
+    markdown,
+    /^#### example\.optional\.enabled\n\nType: `boolean \| undefined`\n\nEnable retries\./m,
+  );
+  assert.match(
+    markdown,
+    /^#### example\.optional\.retry\.delayMs\n\nType: `number \| undefined` {2}\nDefault value: `1000`/m,
+  );
   assert.doesNotMatch(
     markdown,
     /^#+ example\.queue\.(max-attempts|3tries|404)/m,
@@ -212,7 +256,7 @@ test("skip-module handles @types packages and unnamed build manifests", () => {
   assert.match(markdown, /^##### example\.queue\.retry\.delayMs$/m);
 });
 
-test("config options omits internal properties from signatures and sections", () => {
+test("config options keeps internal fields in signatures without giving them headings", () => {
   const markdown = stripVTControlCharacters(
     main({ filename: import.meta.filename, skipModules: ["node", "glob"] }),
   );
@@ -223,11 +267,22 @@ test("config options omits internal properties from signatures and sections", ()
   );
   assert.match(
     markdown,
-    /^### example\.picked\n\nType: `Pick<RetryOptions, "attempts">/m,
+    /Pick<RetryOptions, "attempts" \| "retryState"> & \{\n {2}local\?: boolean;/,
   );
   assert.doesNotMatch(
     markdown,
-    /privateScope|privateOption|privateContainer|privateTaskId|retryState|Private retry setting/,
+    /^#+ (?:.*\.)?(privateScope|privateOption|privateContainer|privateTaskId|retryState|secret)\b/m,
   );
+  assert.doesNotMatch(markdown, /Private retry setting/);
+  assert.match(
+    markdown,
+    /\/\*\* @internal \*\/ privateOption\?: RetryOptions;/,
+  );
+  assert.match(markdown, /\/\*\* @internal \*\/ privateTaskId: number;/);
+  assert.match(
+    markdown,
+    /\/\*\* @internal \*\/ privateContainer\?: RetryOptions;/,
+  );
+  assert.match(markdown, /\/\*\* @internal \*\/ secret\?: string;/);
   assert.match(markdown, /title: string;/);
 });

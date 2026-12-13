@@ -48,7 +48,7 @@ Options serialized as JSON and sent to the browser.
 
 :::danger Experimental
 
-Still in development, behavior may not be complete, may be buggy, and may be changed or removed in any release.
+Still in development, behaviour may not be complete, may be buggy, and may be changed or removed in any release.
 
 :::
 

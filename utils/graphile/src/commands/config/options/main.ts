@@ -31,7 +31,7 @@ import {
 import type { Mode } from "./cli.ts";
 
 const EXPERIMENTAL_WARNING =
-  "Still in development, behavior may not be complete, may be buggy, and may be changed or removed in any release.";
+  "Still in development, behaviour may not be complete, may be buggy, and may be changed or removed in any release.";
 
 const FORBIDDEN = [
   // PostGraphile V4 workarounds
@@ -82,18 +82,15 @@ function isInternal(property: TSSymbol, checker: TypeChecker): boolean {
   return property.getJsDocTags(checker).some((tag) => tag.name === "internal");
 }
 
-// Filter the displayed signature only. Public properties can depend on
-// internal members via indexed access or mapped types.
+// Quick info drops JSDoc from inline types. Restore the internal marker
+// without changing the signature (including keys selected by Pick).
 function optionType(
   info: QuickInfo | undefined,
   property: TSSymbol | undefined,
   checker: TypeChecker,
 ): string {
   const text = prettyDisplayParts(info?.displayParts, ":");
-  if (
-    property === undefined ||
-    (!text.includes("{") && !text.includes("Pick<"))
-  ) {
+  if (property === undefined || !text.includes("{")) {
     return text;
   }
 
@@ -106,11 +103,12 @@ function optionType(
   let result = "";
   let start = prefix.length;
 
-  function visit(node: Node, type: Type): void {
+  function visit(node: Node, type: Type | undefined): void {
+    if (type === undefined || isTypeReferenceNode(node)) return;
     if (isArrayTypeNode(node)) {
       const element = type.getNumberIndexType();
       if (element !== undefined) {
-        visit(node.elementType, element.getNonNullableType());
+        visit(node.elementType, objectVariant(element));
       }
       return;
     }
@@ -118,29 +116,13 @@ function optionType(
       const member = type.getProperty(node.name.text);
       if (member !== undefined) {
         if (isInternal(member, checker)) {
-          result += source.text.slice(start, node.getFullStart());
-          start = node.end;
-        } else if (node.type !== undefined) {
-          visit(
-            node.type,
-            checker.getTypeOfSymbol(member).getNonNullableType(),
-          );
+          const position = node.getStart(source);
+          result += source.text.slice(start, position) + "/** @internal */ ";
+          start = position;
         }
-      }
-      return;
-    }
-
-    // Pick exposes the selected property names in its second argument.
-    if (isTypeReferenceNode(node) && node.typeName.getText(source) === "Pick") {
-      const keys = node.typeArguments?.[1];
-      const members = type.getProperties();
-      const visible = members.filter((member) => !isInternal(member, checker));
-      if (keys !== undefined && visible.length < members.length) {
-        result += source.text.slice(start, keys.getStart(source));
-        result +=
-          visible.map((member) => JSON.stringify(member.name)).join(" | ") ||
-          "never";
-        start = keys.end;
+        if (node.type !== undefined) {
+          visit(node.type, objectVariant(checker.getTypeOfSymbol(member)));
+        }
       }
       return;
     }
@@ -148,7 +130,7 @@ function optionType(
     node.forEachChild((child) => visit(child, type));
   }
 
-  visit(source, checker.getTypeOfSymbol(property).getNonNullableType());
+  visit(source, objectVariant(checker.getTypeOfSymbol(property)));
   return result + source.text.slice(start);
 }
 
@@ -298,15 +280,12 @@ modules).\
           checker.getTypeOfSymbol(scopeSymbol).getNonNullableType();
         for (const subkey of relevant) {
           const property = scopeType?.getProperty(subkey);
-          if (property !== undefined && isInternal(property, checker)) {
-            continue;
-          }
-          const withSubpropertyAccess =
-            withProperty + `preset${accessKey(key)}!${accessKey(subkey)}`;
-          const info = getQuickInfo(withSubpropertyAccess);
+          const subproperty = `preset${accessKey(key)}!${accessKey(subkey)}`;
+          const info = getQuickInfo(withProperty + subproperty);
 
           const tags = getTags(info);
           const displayParts = optionType(info, property, checker);
+          const internal = tags.has("internal");
           const isDeprecated = tags.has("deprecated");
           const isAdvanced = tags.has("advanced");
           const outLaterStill = (line?: string): void => {
@@ -336,10 +315,11 @@ modules).\
               ? advancedSubentries
               : subentries
           ).push(
-            `${chalk.greenBright.bold(subkey)}?: ${displayParts
+            `${internal ? "/** @internal */ " : ""}${chalk.greenBright.bold(subkey)}?: ${displayParts
               .replace(/\| undefined$/, "")
               .trim()};`,
           );
+          if (internal) continue;
           const level = isAdvanced ? 4 : 3;
           renderOption(subkey, level, info, displayParts, tags, outLaterStill);
           if (property === undefined || !OPTION_NAME.test(subkey)) continue;
@@ -349,9 +329,14 @@ modules).\
             property,
             skipModule,
           )) {
-            const nestedInfo = getQuickInfo(
-              withSubpropertyAccess + "!." + path.join("!."),
-            );
+            // Narrow away primitive alternatives before each property access.
+            let query = withProperty;
+            let access = subproperty;
+            for (const name of path) {
+              query += `if (typeof ${access} === "object") `;
+              access += `!.${name}`;
+            }
+            const nestedInfo = getQuickInfo(query + access);
             renderOption(
               [subkey, ...path].join("."),
               level + depth,
@@ -557,14 +542,39 @@ function makeModuleFilter(names: readonly string[] | undefined) {
   };
 }
 
+const PRIMITIVE_FLAGS =
+  TypeFlags.StringLike |
+  TypeFlags.NumberLike |
+  TypeFlags.BooleanLike |
+  TypeFlags.BigIntLike |
+  TypeFlags.ESSymbolLike;
+
+// A setting can accept primitives (e.g. false) alongside one options object.
+// Multiple object variants may have mutually exclusive settings.
+function objectVariant(type: Type): Type | undefined {
+  const defined = type.getNonNullableType();
+  if (!defined.isUnion()) return defined;
+  let variant: Type | undefined;
+  for (const part of defined.types) {
+    if ((part.flags & PRIMITIVE_FLAGS) !== 0) continue;
+    if (variant !== undefined) return;
+    variant = part;
+  }
+  return variant;
+}
+
 function* nestedOptions(
   checker: TypeChecker,
   parent: TSSymbol,
   skipModule: ((source: SourceFile) => boolean) | undefined,
   ancestors = new Set<Type>(),
 ): Generator<{ path: string[]; depth: number; member: TSSymbol }> {
-  const object = checker.getTypeOfSymbol(parent).getNonNullableType();
-  if (ancestors.has(object) || !isConfigObject(checker, object)) {
+  const object = objectVariant(checker.getTypeOfSymbol(parent));
+  if (
+    object === undefined ||
+    ancestors.has(object) ||
+    !isConfigObject(checker, object)
+  ) {
     return;
   }
 
