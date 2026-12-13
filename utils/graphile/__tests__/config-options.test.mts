@@ -3,6 +3,8 @@ import { test } from "node:test";
 import type { InspectOptions } from "node:util";
 import { stripVTControlCharacters } from "node:util";
 
+import type { GlobOptions } from "glob";
+
 import { main } from "../dist/commands/config/options/main.js";
 
 interface RetryOptions {
@@ -19,6 +21,10 @@ interface RetryOptions {
    * @internal
    */
   retryState?: number;
+  /**
+   * @experimental Try this with a small queue.
+   */
+  jitter?: boolean;
   fallback?: RetryOptions;
   backoff?: {
     /** Multiply the delay after each retry. */
@@ -41,7 +47,17 @@ declare global {
         concurrency?: number;
         /** @internal */
         privateOption?: RetryOptions;
+        publicDelay?: RetryOptions["retryState"];
+        picked?: Pick<RetryOptions, "attempts" | "retryState">;
+        tasks?: {
+          /** @internal */
+          privateTaskId: number;
+          title: string;
+        }[];
         inspect?: InspectOptions;
+        files?: GlobOptions;
+        /** @experimental */
+        batching?: boolean;
         partial?: Partial<RetryOptions>;
         variant?: RetryOptions | (RetryOptions & { local: true });
         /** Options for the queue. */
@@ -96,6 +112,17 @@ test("config options documents nested settings under their full paths", () => {
   );
   assert.match(markdown, /^#### example\.queue\.secondary\.delayMs$/m);
   assert.match(markdown, /^#### example\.inspect\.depth$/m);
+  assert.match(markdown, /^#### example\.files\.absolute$/m);
+  const warning =
+    "**Experimental**: still in development, behavior may not be complete, may be buggy, and may be changed or removed in any release.";
+  assert.ok(markdown.includes("### example.batching\n\n" + warning));
+  assert.ok(
+    markdown.includes(
+      "##### example.queue.retry.jitter\n\n" +
+        warning +
+        "\n\nTry this with a small queue.",
+    ),
+  );
   assert.doesNotMatch(markdown, /^#+ example\.(partial|variant)\./m);
   assert.doesNotMatch(
     markdown,
@@ -108,26 +135,37 @@ test("config options documents nested settings under their full paths", () => {
   assert.doesNotMatch(markdown, /example\.queue\.retry\.backoff\.factor/);
 });
 
-test("skip-module excludes nested declarations from the matching @types package", () => {
+test("skip-module handles @types packages and unnamed build manifests", () => {
   const markdown = stripVTControlCharacters(
     main({
       filename: import.meta.filename,
       scope: "example",
-      skipModules: ["node"],
+      // glob ships a package.json containing only "type" under dist/esm.
+      skipModules: ["node", "glob"],
     }),
   );
   assert.match(markdown, /^### example\.inspect$/m);
-  assert.doesNotMatch(markdown, /^#+ example\.inspect\./m);
+  assert.match(markdown, /^### example\.files$/m);
+  assert.doesNotMatch(markdown, /^#+ example\.(inspect|files)\./m);
   assert.match(markdown, /^##### example\.queue\.retry\.delayMs$/m);
 });
 
 test("config options omits internal properties from signatures and sections", () => {
   const markdown = stripVTControlCharacters(
-    main({ filename: import.meta.filename }),
+    main({ filename: import.meta.filename, skipModules: ["node", "glob"] }),
   );
   assert.match(markdown, /^##### example\.queue\.retry\.delayMs$/m);
+  assert.match(
+    markdown,
+    /^### example\.publicDelay\n\nType: `number \| undefined`/m,
+  );
+  assert.match(
+    markdown,
+    /^### example\.picked\n\nType: `Pick<RetryOptions, "attempts">/m,
+  );
   assert.doesNotMatch(
     markdown,
-    /privateScope|privateOption|privateContainer|retryState|Private retry setting/,
+    /privateScope|privateOption|privateContainer|privateTaskId|retryState|Private retry setting/,
   );
+  assert.match(markdown, /title: string;/);
 });

@@ -44,6 +44,17 @@ Type: `RuruClientConfig | undefined`
 
 Options serialized as JSON and sent to the browser.
 
+#### ruru.clientConfig.debugTools
+
+**Experimental**: still in development, behavior may not be complete, may be buggy, and may be changed or removed in any release.
+
+Type: `("explain" | "plan")[] | undefined`
+
+The list of debug tools available to the user.
+
+explain - output the SQL executed
+plan - output the plan executed
+
 #### ruru.clientConfig.eventSourceInit
 
 Type: `RuruEventSourceInit | undefined`

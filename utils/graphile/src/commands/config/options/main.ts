@@ -1,4 +1,4 @@
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import chalk from "chalk";
 import type {
@@ -11,11 +11,13 @@ import type {
   TypeChecker,
 } from "typescript";
 import {
-  findConfigFile,
-  getJSDocTags,
+  createSourceFile,
+  isArrayTypeNode,
   isInterfaceDeclaration,
   isPropertySignature,
+  isTypeReferenceNode,
   readConfigFile,
+  ScriptTarget,
   SymbolFlags,
   sys,
   TypeFlags,
@@ -43,26 +45,78 @@ function code(string: string, lang = "") {
   }
 }
 
-// Filter the virtual declarations before asking for completions or quick info.
-// Otherwise internal properties still appear in inline object signatures.
-function publicDeclarations(source: SourceFile): string | undefined {
-  if (!source.text.includes("@internal")) return;
+function isInternal(property: TSSymbol, checker: TypeChecker): boolean {
+  return property.getJsDocTags(checker).some((tag) => tag.name === "internal");
+}
 
-  let result = "";
-  let start = 0;
-  function visit(node: Node): void {
-    if (
-      isPropertySignature(node) &&
-      getJSDocTags(node).some((tag) => tag.tagName.text === "internal")
-    ) {
-      result += source.text.slice(start, node.getFullStart());
-      start = node.end;
-    } else {
-      node.forEachChild(visit);
-    }
+// Filter the displayed signature only. Public properties can depend on
+// internal members via indexed access or mapped types.
+function optionType(
+  info: QuickInfo | undefined,
+  property: TSSymbol | undefined,
+  checker: TypeChecker,
+): string {
+  const text = prettyDisplayParts(info?.displayParts, ":");
+  if (
+    property === undefined ||
+    (!text.includes("{") && !text.includes("Pick<"))
+  ) {
+    return text;
   }
-  source.forEachChild(visit);
-  if (start > 0) return result + source.text.slice(start);
+
+  const prefix = "type Option = ";
+  const source = createSourceFile(
+    "option.ts",
+    prefix + text,
+    ScriptTarget.Latest,
+  );
+  let result = "";
+  let start = prefix.length;
+
+  function visit(node: Node, type: Type): void {
+    if (isArrayTypeNode(node)) {
+      const element = type.getNumberIndexType();
+      if (element !== undefined) {
+        visit(node.elementType, element.getNonNullableType());
+      }
+      return;
+    }
+    if (isPropertySignature(node) && "text" in node.name) {
+      const member = type.getProperty(node.name.text);
+      if (member !== undefined) {
+        if (isInternal(member, checker)) {
+          result += source.text.slice(start, node.getFullStart());
+          start = node.end;
+        } else if (node.type !== undefined) {
+          visit(
+            node.type,
+            checker.getTypeOfSymbol(member).getNonNullableType(),
+          );
+        }
+      }
+      return;
+    }
+
+    // Pick exposes the selected property names in its second argument.
+    if (isTypeReferenceNode(node) && node.typeName.getText(source) === "Pick") {
+      const keys = node.typeArguments?.[1];
+      const members = type.getProperties();
+      const visible = members.filter((member) => !isInternal(member, checker));
+      if (keys !== undefined && visible.length < members.length) {
+        result += source.text.slice(start, keys.getStart(source));
+        result +=
+          visible.map((member) => JSON.stringify(member.name)).join(" | ") ||
+          "never";
+        start = keys.end;
+      }
+      return;
+    }
+
+    node.forEachChild((child) => visit(child, type));
+  }
+
+  visit(source, checker.getTypeOfSymbol(property).getNonNullableType());
+  return result + source.text.slice(start);
 }
 
 export function main(options: {
@@ -107,13 +161,6 @@ from time to time (for example, when you upgrade a module, or add/remove
 modules).\
 `);
     out();
-  }
-
-  for (const source of env.languageService.getProgram()!.getSourceFiles()) {
-    const contents = publicDeclarations(source);
-    if (contents !== undefined) {
-      env.updateFile(source.fileName, contents);
-    }
   }
 
   // Keep one type checker for the traversal. Quick info queries update the
@@ -163,6 +210,10 @@ modules).\
   }
   const entries: string[] = [];
   for (const key of keys) {
+    const scopeSymbol = presetType.getProperty(key);
+    if (scopeSymbol !== undefined && isInternal(scopeSymbol, checker)) {
+      continue;
+    }
     // Always an object, unless...
     const isArray = [
       "disablePlugins",
@@ -174,10 +225,7 @@ modules).\
     if (isArray) {
       const info = getQuickInfo(` = [];\npreset${accessKey(key)}`);
       entries.push(
-        `${chalk.cyanBright(key)}?: ${prettyDisplayParts(
-          info?.displayParts,
-          ":",
-        )
+        `${chalk.cyanBright(key)}?: ${optionType(info, scopeSymbol, checker)
           .replace(/\| undefined$/, "")
           .trim()}`,
       );
@@ -189,10 +237,7 @@ modules).\
       )}${SUFFIX1}${SUFFIX2}`;
       const info = getQuickInfo(withProperty, SUFFIX1.length + SUFFIX2.length);
       entries.push(
-        `${chalk.cyanBright(key)}?: ${prettyDisplayParts(
-          info?.displayParts,
-          ":",
-        )};`,
+        `${chalk.cyanBright(key)}?: ${optionType(info, scopeSymbol, checker)};`,
       );
 
       const completions = getCompletions(withProperty, SUFFIX2.length);
@@ -214,16 +259,20 @@ modules).\
         let normal: Array<string | undefined> = [];
         let advanced: Array<string | undefined> = [];
         let deprecated: Array<string | undefined> = [];
-        const scopeSymbol = presetType.getProperty(key);
         const scopeType =
           scopeSymbol &&
           checker.getTypeOfSymbol(scopeSymbol).getNonNullableType();
         for (const subkey of relevant) {
+          const property = scopeType?.getProperty(subkey);
+          if (property !== undefined && isInternal(property, checker)) {
+            continue;
+          }
           const withSubpropertyAccess =
             withProperty + `preset${accessKey(key)}!${accessKey(subkey)}`;
           const info = getQuickInfo(withSubpropertyAccess);
 
           const tags = getTags(info);
+          const displayParts = optionType(info, property, checker);
           const isDeprecated = tags.has("deprecated");
           const isAdvanced = tags.has("advanced");
           const outLaterStill = (line?: string): void => {
@@ -253,19 +302,15 @@ modules).\
               ? advancedSubentries
               : subentries
           ).push(
-            `${chalk.greenBright.bold(subkey)}?: ${prettyDisplayParts(
-              info?.displayParts,
-              ":",
-            )
+            `${chalk.greenBright.bold(subkey)}?: ${displayParts
               .replace(/\| undefined$/, "")
               .trim()};`,
           );
           const level = isAdvanced ? 4 : 3;
-          renderOption(subkey, level, info, tags, outLaterStill);
-          const property = scopeType?.getProperty(subkey);
+          renderOption(subkey, level, info, displayParts, tags, outLaterStill);
           if (property === undefined || !OPTION_NAME.test(subkey)) continue;
 
-          for (const { path, depth } of nestedOptions(
+          for (const { path, depth, member } of nestedOptions(
             checker,
             property,
             skipModule,
@@ -277,6 +322,7 @@ modules).\
               [subkey, ...path].join("."),
               level + depth,
               nestedInfo,
+              optionType(nestedInfo, member, checker),
               getTags(nestedInfo),
               outLaterStill,
             );
@@ -287,6 +333,7 @@ modules).\
           path: string,
           level: number,
           info: QuickInfo | undefined,
+          displayParts: string,
           tags: Map<string, JSDocTagInfo>,
           outLaterStill: (line?: string) => void,
         ) {
@@ -311,15 +358,14 @@ modules).\
             outLaterStill();
           }
           if (experimentalTag) {
-            outLaterStill(":::danger Experimental");
-            outLaterStill();
             outLaterStill(
-              prettyDisplayParts(experimentalTag.text) ??
-                "This feature may change or be removed in a patch release.",
+              "**Experimental**: still in development, behavior may not be complete, may be buggy, and may be changed or removed in any release.",
             );
             outLaterStill();
-            outLaterStill(":::");
-            outLaterStill();
+            if (experimentalTag.text) {
+              outLaterStill(prettyDisplayParts(experimentalTag.text));
+              outLaterStill();
+            }
           }
           if (advancedTag) {
             outLaterStill(":::warning Advanced");
@@ -331,7 +377,6 @@ modules).\
             outLaterStill(":::");
             outLaterStill();
           }
-          const displayParts = prettyDisplayParts(info?.displayParts, ":");
           const hasDefaultValue = defaultValueTag?.text;
           outLaterStill(
             `${chalk.greenBright.bold("Type")}: ${code(
@@ -433,6 +478,21 @@ const MAX_NESTED_DEPTH = 2;
 
 const OPTION_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+// Build directories can have a package.json that sets only "type".
+function owningPackage(fileName: string): string | undefined {
+  let directory = dirname(resolve(fileName));
+  while (true) {
+    const manifest = join(directory, "package.json");
+    if (sys.fileExists(manifest)) {
+      const name = readConfigFile(manifest, sys.readFile).config?.name;
+      if (typeof name === "string" && name.length > 0) return name;
+    }
+    const parent = dirname(directory);
+    if (parent === directory) return;
+    directory = parent;
+  }
+}
+
 function makeModuleFilter(names: readonly string[] | undefined) {
   if (names === undefined || names.length === 0) return;
 
@@ -450,14 +510,8 @@ function makeModuleFilter(names: readonly string[] | undefined) {
     const cached = cache.get(source);
     if (cached !== undefined) return cached;
 
-    const manifest = findConfigFile(
-      dirname(resolve(source.fileName)),
-      sys.fileExists,
-      "package.json",
-    );
-    const skip =
-      manifest !== undefined &&
-      excluded.has(readConfigFile(manifest, sys.readFile).config?.name);
+    const name = owningPackage(source.fileName);
+    const skip = name !== undefined && excluded.has(name);
     cache.set(source, skip);
     return skip;
   };
@@ -468,7 +522,7 @@ function* nestedOptions(
   parent: TSSymbol,
   skipModule: ((source: SourceFile) => boolean) | undefined,
   ancestors = new Set<Type>(),
-): Generator<{ path: string[]; depth: number }> {
+): Generator<{ path: string[]; depth: number; member: TSSymbol }> {
   const object = checker.getTypeOfSymbol(parent).getNonNullableType();
   if (ancestors.has(object) || !isConfigObject(checker, object)) {
     return;
@@ -487,11 +541,12 @@ function* nestedOptions(
     ) {
       continue;
     }
+    if (isInternal(property, checker)) continue;
     const documented =
       property.getDocumentationComment(checker).length > 0 ||
       property.getJsDocTags(checker).some(isOptionTag);
     if (documented) {
-      yield { path: [name], depth: 1 };
+      yield { path: [name], depth: 1, member: property };
     }
     if (ancestors.size >= MAX_NESTED_DEPTH) {
       continue;
@@ -506,6 +561,7 @@ function* nestedOptions(
       yield {
         path: [name, ...child.path],
         depth: child.depth + (documented ? 1 : 0),
+        member: child.member,
       };
     }
   }

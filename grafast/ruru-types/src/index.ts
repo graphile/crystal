@@ -55,7 +55,7 @@ export interface RuruProps
    * explain - output the SQL executed
    * plan - output the plan executed
    *
-   * @internal
+   * @experimental
    */
   debugTools?: Array<"explain" | "plan">;
 
