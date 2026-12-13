@@ -5,6 +5,7 @@ import chalk from "chalk";
 import type {
   JSDocTagInfo,
   Node,
+  Program,
   QuickInfo,
   SourceFile,
   Symbol as TSSymbol,
@@ -141,7 +142,6 @@ export function main(options: {
   mode?: Mode;
 }) {
   const { filename, scope, skipModules, mode = "gfm" } = options;
-  const skipModule = makeModuleFilter(skipModules);
   const { env, FAKE_FILENAME, getCompletions, getQuickInfo } = configVfs({
     filename,
     initialCode: `const preset: GraphileConfig.Preset`,
@@ -182,6 +182,7 @@ modules).\
   // Keep one type checker for the traversal. Quick info queries update the
   // virtual file, so types from successive queries need not share identity.
   const program = env.languageService.getProgram()!;
+  const skipModule = makeModuleFilter(program, skipModules);
   const checker = program.getTypeChecker();
   const preset = checker.resolveName(
     "preset",
@@ -518,10 +519,9 @@ function owningPackage(fileName: string): string | undefined {
   }
 }
 
-function makeModuleFilter(names: readonly string[] | undefined) {
-  if (names === undefined || names.length === 0) return;
-
+function makeModuleFilter(program: Program, names: readonly string[] = []) {
   const excluded = new Set(names);
+  excluded.add("@types/node");
   for (const name of names) {
     // DefinitelyTyped publishes @scope/pkg as @types/scope__pkg.
     const typesName = name.startsWith("@")
@@ -535,6 +535,12 @@ function makeModuleFilter(names: readonly string[] | undefined) {
     const cached = cache.get(source);
     if (cached !== undefined) return cached;
 
+    // The VFS exposes standard library declarations as e.g. /lib.dom.d.ts,
+    // outside the TypeScript package directory.
+    if (program.isSourceFileDefaultLibrary(source)) {
+      cache.set(source, true);
+      return true;
+    }
     const name = owningPackage(source.fileName);
     const skip = name !== undefined && excluded.has(name);
     cache.set(source, skip);
@@ -566,7 +572,7 @@ function objectVariant(type: Type): Type | undefined {
 function* nestedOptions(
   checker: TypeChecker,
   parent: TSSymbol,
-  skipModule: ((source: SourceFile) => boolean) | undefined,
+  skipModule: (source: SourceFile) => boolean,
   ancestors = new Set<Type>(),
 ): Generator<{ path: string[]; depth: number; member: TSSymbol }> {
   const object = objectVariant(checker.getTypeOfSymbol(parent));
@@ -586,7 +592,7 @@ function* nestedOptions(
       !property.declarations?.every(
         (declaration) =>
           isPropertySignature(declaration) &&
-          skipModule?.(declaration.getSourceFile()) !== true,
+          !skipModule(declaration.getSourceFile()),
       )
     ) {
       continue;

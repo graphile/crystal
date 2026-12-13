@@ -25,10 +25,12 @@ Outputs markdown detailing the full list of options that you may specify in your
 config file, suitable for inclusion in your repository's documentation folder.
 Output is honed specifically to your set of plugins and presets.
 
-Nested options can come from other packages. Use `--skip-module=jsonwebtoken` to
-omit nested entries declared by `jsonwebtoken` or `@types/jsonwebtoken` while
-keeping the parent option and its type. Repeat `--skip-module` to exclude more
-packages.
+Nested options can come from other packages. The generator skips members
+declared by TypeScript's standard libraries and `@types/node` automatically, so
+options such as `signal` retain their type and description without listing the
+properties of an `AbortSignal`. Use `--skip-module=jsonwebtoken` to omit nested
+entries declared by `jsonwebtoken` or `@types/jsonwebtoken` while keeping the
+parent option and its type. Repeat `--skip-module` to exclude more packages.
 
 By default (`--mode=gfm`), experimental options use GitHub's `[!CAUTION]` alert
 and advanced and deprecated options use `[!WARNING]`. Use `--mode=docusaurus` to

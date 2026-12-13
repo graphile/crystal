@@ -4,6 +4,7 @@ import type { InspectOptions } from "node:util";
 import { stripVTControlCharacters } from "node:util";
 
 import type { GlobOptions } from "glob";
+import type mock from "mock-fs";
 
 import { main } from "../dist/commands/config/options/main.js";
 
@@ -90,7 +91,9 @@ declare global {
           title: string;
         }[];
         inspect?: InspectOptions;
+        pattern?: RegExp;
         files?: GlobOptions;
+        mock?: Parameters<typeof mock>[1];
         /** @experimental */
         batching?: boolean;
         /** @advanced */
@@ -150,8 +153,18 @@ test("config options documents nested settings under their full paths", () => {
     /^##### example\.queue\.retry\.attempts\n\nType: .*\nDefault value: `3`$/m,
   );
   assert.match(markdown, /^#### example\.queue\.secondary\.delayMs$/m);
-  assert.match(markdown, /^#### example\.inspect\.depth$/m);
+  assert.match(markdown, /^### example\.inspect$/m);
+  assert.match(markdown, /^### example\.pattern$/m);
   assert.match(markdown, /^#### example\.files\.absolute$/m);
+  assert.match(
+    markdown,
+    /^#### example\.files\.signal\n\nType: `AbortSignal \| undefined`\n\nAn AbortSignal/m,
+  );
+  assert.doesNotMatch(
+    markdown,
+    /^#+ example\.(inspect|pattern|files\.signal)\./m,
+  );
+  assert.match(markdown, /^#### example\.mock\.createCwd$/m);
   const warning =
     "> [!CAUTION]\n> **Experimental**\n>\n> Still in development, behaviour may not be complete, may be buggy, and may be changed or removed in any release.";
   assert.ok(markdown.includes("### example.batching\n\n" + warning));
@@ -208,7 +221,7 @@ test("Docusaurus warnings use the experimental tag text when supplied", () => {
     main({
       filename: import.meta.filename,
       scope: "example",
-      skipModules: ["node", "glob"],
+      skipModules: ["mock-fs", "glob"],
       mode: "docusaurus",
     }),
   );
@@ -247,18 +260,18 @@ test("skip-module handles @types packages and unnamed build manifests", () => {
       filename: import.meta.filename,
       scope: "example",
       // glob ships a package.json containing only "type" under dist/esm.
-      skipModules: ["node", "glob"],
+      skipModules: ["mock-fs", "glob"],
     }),
   );
-  assert.match(markdown, /^### example\.inspect$/m);
+  assert.match(markdown, /^### example\.mock$/m);
   assert.match(markdown, /^### example\.files$/m);
-  assert.doesNotMatch(markdown, /^#+ example\.(inspect|files)\./m);
+  assert.doesNotMatch(markdown, /^#+ example\.(mock|files|inspect)\./m);
   assert.match(markdown, /^##### example\.queue\.retry\.delayMs$/m);
 });
 
 test("config options keeps internal fields in signatures without giving them headings", () => {
   const markdown = stripVTControlCharacters(
-    main({ filename: import.meta.filename, skipModules: ["node", "glob"] }),
+    main({ filename: import.meta.filename, skipModules: ["mock-fs", "glob"] }),
   );
   assert.match(markdown, /^##### example\.queue\.retry\.delayMs$/m);
   assert.match(
