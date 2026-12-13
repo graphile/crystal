@@ -127,6 +127,7 @@ async function getContentForOptions(project) {
   return graphile(cwd, [
     "config",
     "options",
+    "--mode=docusaurus",
     ...extraArgs,
     scope,
     ...skipModules,

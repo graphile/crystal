@@ -30,6 +30,11 @@ omit nested entries declared by `jsonwebtoken` or `@types/jsonwebtoken` while
 keeping the parent option and its type. Repeat `--skip-module` to exclude more
 packages.
 
+By default (`--mode=gfm`), experimental options use GitHub's `[!CAUTION]` alert
+and advanced and deprecated options use `[!WARNING]`. Use `--mode=docusaurus` to
+render Docusaurus admonitions. Text supplied with `@experimental` replaces the
+standard warning in both formats.
+
 ## `graphile inflection`
 
 Inflection debugging commands

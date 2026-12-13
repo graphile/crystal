@@ -23,6 +23,10 @@ interface RetryOptions {
   retryState?: number;
   /**
    * @experimental Try this with a small queue.
+   *
+   * Check the retry rate.
+   * - Start with one worker.
+   * - Increase concurrency gradually.
    */
   jitter?: boolean;
   fallback?: RetryOptions;
@@ -58,6 +62,10 @@ declare global {
         files?: GlobOptions;
         /** @experimental */
         batching?: boolean;
+        /** @advanced */
+        tuning?: boolean;
+        /** @deprecated Use batching instead. */
+        batch?: boolean;
         partial?: Partial<RetryOptions>;
         variant?: RetryOptions | (RetryOptions & { local: true });
         /** Options for the queue. */
@@ -114,15 +122,31 @@ test("config options documents nested settings under their full paths", () => {
   assert.match(markdown, /^#### example\.inspect\.depth$/m);
   assert.match(markdown, /^#### example\.files\.absolute$/m);
   const warning =
-    "**Experimental**: still in development, behavior may not be complete, may be buggy, and may be changed or removed in any release.";
+    "> [!CAUTION]\n> **Experimental**\n>\n> Still in development, behavior may not be complete, may be buggy, and may be changed or removed in any release.";
   assert.ok(markdown.includes("### example.batching\n\n" + warning));
   assert.ok(
     markdown.includes(
-      "##### example.queue.retry.jitter\n\n" +
-        warning +
-        "\n\nTry this with a small queue.",
+      `##### example.queue.retry.jitter
+
+> [!CAUTION]
+> **Experimental**
+>
+> Try this with a small queue.
+>
+> Check the retry rate.
+> - Start with one worker.
+> - Increase concurrency gradually.
+
+Type:`,
     ),
   );
+  assert.ok(markdown.includes("> [!WARNING]\n> **Advanced**\n\nType:"));
+  assert.ok(
+    markdown.includes(
+      "> [!WARNING]\n> **Deprecated**\n>\n> Use batching instead.\n\nType:",
+    ),
+  );
+  assert.doesNotMatch(markdown, /^:::/m);
   assert.doesNotMatch(markdown, /^#+ example\.(partial|variant)\./m);
   assert.doesNotMatch(
     markdown,
@@ -133,6 +157,44 @@ test("config options documents nested settings under their full paths", () => {
     /^#+ .+\.(fallback|history|callback|logger)\b/m,
   );
   assert.doesNotMatch(markdown, /example\.queue\.retry\.backoff\.factor/);
+});
+
+test("Docusaurus warnings use the experimental tag text when supplied", () => {
+  const markdown = stripVTControlCharacters(
+    main({
+      filename: import.meta.filename,
+      scope: "example",
+      skipModules: ["node", "glob"],
+      mode: "docusaurus",
+    }),
+  );
+  assert.match(
+    markdown,
+    /### example\.batching\n\n:::danger Experimental\n\nStill in development,/,
+  );
+  assert.ok(
+    markdown.includes(
+      `##### example.queue.retry.jitter
+
+:::danger Experimental
+
+Try this with a small queue.
+
+Check the retry rate.
+- Start with one worker.
+- Increase concurrency gradually.
+
+:::
+
+Type:`,
+    ),
+  );
+  assert.ok(markdown.includes(":::warning Advanced\n\n:::\n\nType:"));
+  assert.ok(
+    markdown.includes(
+      ":::warning Deprecated\n\nUse batching instead.\n\n:::\n\nType:",
+    ),
+  );
 });
 
 test("skip-module handles @types packages and unnamed build manifests", () => {

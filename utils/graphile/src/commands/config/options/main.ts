@@ -29,6 +29,10 @@ import {
   prettyDisplayParts,
   prettyDocumentation,
 } from "../../../utils/typescriptVfs.ts";
+import type { Mode } from "./cli.ts";
+
+const EXPERIMENTAL_WARNING =
+  "Still in development, behavior may not be complete, may be buggy, and may be changed or removed in any release.";
 
 const FORBIDDEN = [
   // PostGraphile V4 workarounds
@@ -42,6 +46,36 @@ function code(string: string, lang = "") {
     return `\n\`\`\`${lang}\n${string.trimEnd()}\n\`\`\`\n`;
   } else {
     return `\`${string}\``;
+  }
+}
+
+const GFM_ALERTS = {
+  warning: "WARNING",
+  danger: "CAUTION",
+} as const;
+
+function callout(
+  mode: Mode,
+  kind: keyof typeof GFM_ALERTS,
+  title: string,
+  message: string,
+): string {
+  if (mode === "docusaurus") {
+    const body = message.length > 0 ? message + "\n\n" : "";
+    return `:::${kind} ${title}\n\n${body}:::`;
+  } else if (mode === "gfm") {
+    const heading = `> [!${GFM_ALERTS[kind]}]\n> **${title}**`;
+    if (message.length === 0) return heading;
+
+    // Quote blank lines too so multiple paragraphs form one block quote.
+    const body = message
+      .split(/\r?\n/)
+      .map((line) => (line.length > 0 ? `> ${line}` : ">"))
+      .join("\n");
+    return `${heading}\n>\n${body}`;
+  } else {
+    const never: never = mode;
+    throw new Error(`Unknown Markdown mode '${never}'`);
   }
 }
 
@@ -123,8 +157,9 @@ export function main(options: {
   filename?: string;
   scope?: string;
   skipModules?: readonly string[];
+  mode?: Mode;
 }) {
-  const { filename, scope, skipModules } = options;
+  const { filename, scope, skipModules, mode = "gfm" } = options;
   const skipModule = makeModuleFilter(skipModules);
   const { env, FAKE_FILENAME, getCompletions, getQuickInfo } = configVfs({
     filename,
@@ -348,33 +383,37 @@ modules).\
           );
           outLaterStill();
           if (deprecatedTag) {
-            outLaterStill(":::warning Deprecated");
-            outLaterStill();
-            if (deprecatedTag.text) {
-              outLaterStill(prettyDisplayParts(deprecatedTag.text));
-              outLaterStill();
-            }
-            outLaterStill(":::");
+            outLaterStill(
+              callout(
+                mode,
+                "warning",
+                "Deprecated",
+                prettyDisplayParts(deprecatedTag.text),
+              ),
+            );
             outLaterStill();
           }
           if (experimentalTag) {
             outLaterStill(
-              "**Experimental**: still in development, behavior may not be complete, may be buggy, and may be changed or removed in any release.",
+              callout(
+                mode,
+                "danger",
+                "Experimental",
+                prettyDisplayParts(experimentalTag.text) ||
+                  EXPERIMENTAL_WARNING,
+              ),
             );
             outLaterStill();
-            if (experimentalTag.text) {
-              outLaterStill(prettyDisplayParts(experimentalTag.text));
-              outLaterStill();
-            }
           }
           if (advancedTag) {
-            outLaterStill(":::warning Advanced");
-            outLaterStill();
-            if (advancedTag?.text) {
-              outLaterStill(prettyDisplayParts(advancedTag.text));
-              outLaterStill();
-            }
-            outLaterStill(":::");
+            outLaterStill(
+              callout(
+                mode,
+                "warning",
+                "Advanced",
+                prettyDisplayParts(advancedTag.text),
+              ),
+            );
             outLaterStill();
           }
           const hasDefaultValue = defaultValueTag?.text;
