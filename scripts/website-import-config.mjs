@@ -5,6 +5,15 @@ import { promisify, stripVTControlCharacters } from "node:util";
 const execFileAsync = promisify(execFile);
 const __dirname = import.meta.dirname;
 
+// These packages describe options that our integrations override or cannot
+// pass through to the client. Keep their documentation out of our references.
+const skipModules = [
+  "--skip-module=jsonwebtoken",
+  "--skip-module=graphiql",
+  "--skip-module=@graphiql/react",
+  "--skip-module=@graphiql/plugin-history",
+];
+
 const postgraphileBase = {
   cwd: "postgraphile/postgraphile",
   extraArgs: ["-C", "graphile.config.vanilla.ts"],
@@ -85,14 +94,12 @@ await Promise.all(
       if (closeTagPosition < 0) {
         throw new Error(`${startTag} found, but no ${closeTag}!`);
       }
-      const newContent = await getContentFor(topic);
+      const newContent = "\n\n" + (await getContentFor(topic)) + "\n\n";
       contents =
         contents.slice(0, contentStart) +
-        "\n\n" +
         newContent +
-        "\n\n" +
         contents.slice(closeTagPosition);
-      i = closeTagPosition + closeTag.length;
+      i = contentStart + newContent.length + closeTag.length;
     }
     if (contents !== original) {
       await writeFile(file, contents);
@@ -117,7 +124,14 @@ async function getContentForOptions(project) {
     throw new Error(`Unknown options scope ${JSON.stringify(project)}`);
   }
   const { cwd, scope, extraArgs = [] } = config;
-  return graphile(cwd, ["config", "options", ...extraArgs, scope]);
+  return graphile(cwd, [
+    "config",
+    "options",
+    "--mode=docusaurus",
+    ...extraArgs,
+    scope,
+    ...skipModules,
+  ]);
 }
 
 async function getContentForInflection(project) {

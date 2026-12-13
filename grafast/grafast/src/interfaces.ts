@@ -66,16 +66,12 @@ export interface GrafastTimeouts {
   planning?: number;
 
   /**
-   * How many milliseconds should we allow for execution. We will only check
-   * this immediately before triggering the execution of an asynchronous step,
-   * and if it is exceeded it will only prevent the execution of asynchronous
-   * steps, not synchronous ones.
+   * The time budget for execution, in milliseconds. This is a best-effort
+   * limit. There is no guarantee that the deadline will be checked before
+   * every step, or that a synchronous step will run once the deadline passes.
    *
-   * IMPORTANT: since we only check this _before_ an asynchronous step
-   * executes, there's nothing to stop an asynchronous step from continuing to
-   * execute long after the timeout has expired - therefore it's the
-   * responsibility of each step to abort itself if it goes over the allocated
-   * time budget (which is detailed in `ExecutionExtra.stopTime`).
+   * Steps are responsible for stopping their own work when the budget runs
+   * out. Use `ExecutionExtra.stopTime` to check the deadline.
    */
   execution?: number;
 

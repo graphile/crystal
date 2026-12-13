@@ -6,8 +6,8 @@ import type { RuruProps } from "ruru-types";
  */
 export interface RuruHTMLParts {
   /**
-   * `<meta />` tags to add to the `<head>` of the HTML page; by default this
-   * is `<meta charset="utf-8" />`
+   * Tags in the HTML `<head>` that set the character encoding and preload
+   * the Ruru module by default.
    */
   metaTags: string;
 
@@ -28,7 +28,8 @@ export interface RuruHTMLParts {
   configScript: string;
 
   /**
-   * `<script>` tags to put in the header; by default this installs `prettier`.
+   * Scripts in the HTML `<head>`. The default script configures Monaco's
+   * web workers for the editor, JSON and GraphQL.
    */
   headerScripts: string;
 
@@ -39,16 +40,15 @@ export interface RuruHTMLParts {
   bodyContent: string;
 
   /**
-   * `<script>` tags to add below the `bodyContent` in the HTML `<body>`. By
-   * default this is the Ruru bundle, but you might consider replacing it with a
-   * `<script src="..."></script>` to enable better browser caching, or even
-   * replace with your own custom Ruru bundle.
+   * Scripts after `bodyContent`. The default script applies the saved layout
+   * and theme to the loading screen.
    */
   bodyScripts: string;
 
   /**
-   * The very last `<script>` tag in the HTML `<body>`; this is what triggers
-   * Ruru to start running.
+   * The final script in the HTML `<body>`. By default it imports `ruru.js`
+   * and mounts Ruru in `#ruru-root`. Replace this script to load a custom
+   * bundle.
    */
   bodyInitScript: string;
 }
@@ -109,7 +109,7 @@ export interface RuruConfig {
   enableProxy?: boolean;
 
   /**
-   * Override the HTML parts that are used to build the Ruru
+   * Override the HTML parts used to build the Ruru page.
    */
   htmlParts?: {
     [K in keyof RuruHTMLParts]?:
@@ -123,6 +123,6 @@ export interface RuruConfig {
         ) => string);
   };
 
-  /** Will be serialized and sent to the client */
+  /** Options serialized as JSON and sent to the browser. */
   clientConfig?: RuruClientConfig;
 }

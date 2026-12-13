@@ -150,6 +150,24 @@ limit should be set quite high - e.g. 6x the selection set depth.
 
 Type: `GrafastTimeouts | undefined`
 
+#### grafast.timeouts.planning
+
+Type: `number | undefined`
+
+How many milliseconds should we allow for planning. Remember: planning is
+synchronous, so whilst it is happening the event loop is blocked.
+
+#### grafast.timeouts.execution
+
+Type: `number | undefined`
+
+The time budget for execution, in milliseconds. This is a best-effort
+limit. There is no guarantee that the deadline will be checked before
+every step, or that a synchronous step will run once the deadline passes.
+
+Steps are responsible for stopping their own work when the budget runs
+out. Use `ExecutionExtra.stopTime` to check the deadline.
+
 ### Advanced
 
 Only use these settings if you know what you are doing!
