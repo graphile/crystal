@@ -1,0 +1,127 @@
+---
+title: "PostGraphile V5.3 — Registry Reduction"
+description: "PostGraphile V5.3 brings significant improvements to memory usage, schema building, operation execution and developer experience."
+slug: 2026-12-14-v5.3-published
+authors: [benjie, jem]
+tags: [releases, v5]
+date: 2026-12-14T02:00:00
+---
+
+import Link from "@docusaurus/Link";
+import styles from "@site/src/css/common.module.css";
+
+<div className={styles.intro}>
+
+We’re pleased to announce the release of PostGraphile V5.3 and Gra*fast* V1.3, bringing significant improvements to memory usage, schema building, operation execution and the developer experience.
+
+In our [V5.2 release announcement](./2026-10-28-v5.2-published/), we shared our plans to focus on reducing the memory requirements of PostGraphile and Gra*fast*. We’ve been seeking sponsorship from businesses using PostGraphile to collectively fund this work, and thanks to [Steelhead](https://www.gosteelhead.com/) and [Constructive](https://constructive.io/), we’ve been able to get started.
+
+This release marks the first milestone in that initiative, with some particularly promising results!
+
+</div>
+
+{/* truncate */}
+
+## Reducing the PgRegistry memory footprint
+
+When building your GraphQL schema, PostGraphile introspects your PostgreSQL database to learn about its tables, functions, types, relationships and other resources.
+
+With V5.3 we’re introducing **_opt-in_** multipass introspection, enabling PostGraphile to be much more selective about the information it retrieves from PostgreSQL. Rather than gathering everything it might possibly need up front in a single query, PostGraphile starts with what it knows it will need (granted tables/functions/etc in your selected database schema), and then spiders outwards discovering the related entities that will be required a layer at a time.
+
+This significantly reduces the size and scope of the introspection data, thereby reducing the size of your PgRegistry and by extension the memory requirements of building your GraphQL schema. This is particularly impactful if any of the following apply:
+
+- You have a large database but only expose a subset of its schemas through PostGraphile.
+- You use PostgreSQL GRANTs to only expose a small subset of your tables/functions.
+- You have a multi-tenant database with a separate PostgreSQL schema for each tenant.
+
+In testing a multi-tenant database with identical schemas for each of 150 tenants, we’ve observed a whopping **97% reduction in JavaScript heap size** (as measured by Node’s <code>[heapTotal](https://nodejs.org/learn/diagnostics/memory/understanding-and-tuning-memory)</code>) when building the GraphQL schema!
+
+### Constructive’s independent benchmarking
+
+As one of the sponsors of this work, Constructive independently benchmarked multipass introspection ahead of this release. In a [standalone benchmark](https://github.com/constructive-io/graphile-multitenant-memory-repro/blob/main/results/postgraphile-5.3.0-multipass/README.md), using a database with 60 tenants and maintaining 50 tenant instances within a single Node.js process, they compared PostGraphile V5.2.2 with a V5.3 release candidate with multipass introspection enabled, observing:
+
+- An **89% reduction in retained JavaScript heap**, from 1,244 MiB to 140 MiB.
+- A **79% reduction in peak process memory usage (RSS)**, from 1,901 MiB to 409 MiB.
+- A **16-fold improvement in schema building performance**, with the time taken to build all 50 GraphQL schemas dropping from 53.1 seconds to just 3.2 seconds.
+
+Following these promising results from a standalone benchmark, Constructive tested [multipass introspection within their own PostGraphile-powered application](https://github.com/constructive-io/graphile-multitenant-memory-repro/blob/main/results/postgraphile-5.3.0-multipass/constructive-http.md#three-stages-stock-scoped-and-multipass-introspection), which builds and caches individual handlers for each tenant. Using a database containing 480 tenants, they observed an **87% reduction in server memory usage (RSS)** with 20 tenant handlers cached, from 1,743 MiB with PostGraphile V5.1.4 to just 221 MiB with the V5.3 release candidate.
+
+The performance improvements were particularly pronounced when serving more tenants than could be accommodated in the cache, requiring handlers to be evicted and rebuilt as requests came in. When serving 24 tenants with a cache capacity of 20 handlers, the median time taken to rebuild a handler dropped from 1,868 ms to just 29 ms – **over 64 times faster** – and p99 request latency dropped from 5,476 ms to 186 ms.
+
+<blockquote>
+
+We wanted this fixed upstream for everyone, not kept in a fork. Benjie took
+our scoped introspection work and turned it into something better, and on
+our 480-tenant benchmark multipass rebuilt handlers about 19x faster than
+our own approach. **It shows what funding open source can do**.
+
+  <footer>
+    — Dan Lynch, CEO of <a href="https://constructive.io">Constructive</a>
+  </footer>
+</blockquote>
+
+Naturally, the extent of the improvements for your project will depend on the structure of your database, which resources you expose through PostGraphile and the characteristics of your deployment, though we hope the majority of users will see at least a little impact.
+
+To avoid introducing breaking changes, multipass introspection is currently opt-in. You can enable it by adding the following preset to your graphile configuration’s extends list: `{gather:{pgMultipassIntrospection: true}}`. We recommend all users adopt it, it will be the default in the next major release of PostGraphile. Should multipass omit anything critical, [use a multipassInclude plugin](.././postgraphile/next/introspection#multipass-introspection) to explicitly include the missing entities.
+
+Constructive have supported this work both financially and technically.
+
+## More efficient database access
+
+PostGraphile V5.3 further improves the efficiency with which we retrieve data from PostgreSQL. Thanks to improvements in batching in our underlying planning and execution engine, Gra*fast*, compatible requests for data from different steps can now be batched together, sharing in-flight requests and cached results.
+
+PostGraphile’s `pgSelect` and `pgUnionAll` steps now take advantage of this new functionality, which was extracted and expanded from Gra*fast*’s `loadOne` and `loadMany` steps.
+
+We’ve already seen a reduction in the number of SQL queries issued across our test suite, and we hope you’ll see similar benefits in your applications!
+
+For those writing their own steps to extend PostGraphile, Gra*fast* V1.3 makes this new experimental cross-step batching functionality available via the `ExecutionDetails.batch` API.
+
+## Faster schema building and exporting
+
+We’ve also had some fantastic contributions from the community targeting schema building and exporting performance.
+
+Optimizations to PostGraphile’s behavior system significantly improve schema build times for large GraphQL schemas. **One report from a user with a schema containing around 8,500 types sees <code>buildSchema</code> go from taking 33 seconds to just 6.5 seconds**.
+
+Exporting your executable schema also gets a performance boost in this release, with `exportSchema` now up to four times faster.
+
+## Further improvements
+
+Other improvements in this release include:
+
+- Improved planning for polymorphic relations, reducing the number of SQL queries issued.
+- Further TypeScript improvements for plugin authors, particularly when taking advantage of the type generation functionality in PostGraphile V5 Pro.
+- A new `scopedUtils` helper for binding schema helpers to a named generated type scope.
+- A new `@argNDescription` smart tag for documenting individual PostgreSQL function arguments.
+- The `minify` preset now supports configuration: do you want minify to drop descriptions (default: true), deprecation reasons (default: true) and/or deprecated entities (default: false)?
+- Improved support for PostgreSQL’s `ltree` extension.
+- Various fixes and improvements throughout the stack.
+
+For full details, please see the [release changelogs](https://github.com/graphile/crystal/pull/3305).
+
+## Help us reduce PostGraphile’s resource requirements further
+
+The improvements in this release are just the beginning of a much larger body of work we’d like to undertake.
+
+With the release of PostGraphile V5, we moved much of the work that was previously performed in PostgreSQL into the JavaScript layer, enabling users to scale their applications in ways that weren’t possible with V4. However, the JavaScript layer is more memory hungry than we’d like it to be.
+
+We’ve identified a number of opportunities to reduce the resource requirements of PostGraphile and Gra*fast*, both when building your GraphQL schema and when planning and executing GraphQL operations.
+
+Some of the remaining work requires considerably deeper architectural changes, including an overhaul of how Gra*fast* handles `@stream` and `@defer`. There’s also scope for improvements to startup times, executable schema exports and the way in which Gra*fast* plans operations.
+
+We’re seeking funding specifically for this work. Rather than asking one business to fund a substantial development project in its entirety, we’re inviting businesses across the PostGraphile and Gra*fast* communities to pool their resources, enabling us to dedicate more development time to these improvements.
+
+For businesses running PostGraphile at scale (or hoping to reach scale!), a one-off contribution towards reducing its resource requirements could translate into ongoing savings on infrastructure costs. And, as open-source software, the resulting improvements benefit the entire community.
+
+Thanks to the contributions we’ve received so far, we’ve been able to get the initial work underway. **Constructive’s benchmark results are a fantastic example of what businesses using PostGraphile can gain from collectively funding improvements to the software they depend on. If your business would benefit from a more memory-efficient PostGraphile, please consider contributing to this initiative. We’d love to hear from you, whether you’re already a sponsor or not.**
+
+<div className="text--center">
+  <Link className="button button--primary button--lg" to="/contact">
+    {"Get in contact to donate to the crowdfund"}
+  </Link>
+</div>
+
+<figure>
+
+![Thank you](../static/img/news/thank-you.svg)
+
+</figure>
