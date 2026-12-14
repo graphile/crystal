@@ -292,7 +292,11 @@ export interface PgResourceUnique<
   extensions?: DataplanPg.PgResourceUniqueExtensions;
 }
 
-/** Whether this unique identifies a row when nulls are compared as equal. */
+/**
+ * Returns whether this unique identifies a row when nulls compare as equal.
+ * A primary key always qualifies. For other keys, an explicit `isIdentifier`
+ * takes precedence over inference from the codec's attributes.
+ */
 export function isIdentifierUnique(
   codec: PgCodec,
   unique: PgResourceUnique,
@@ -317,7 +321,15 @@ const strictIdentifierCache = new WeakMap<
 >();
 const looseIdentifierCache = new WeakMap<PgResource, PgResourceUnique | null>();
 
-/** @internal */
+/**
+ * Returns the resource's preferred identifier. The primary key takes priority,
+ * followed by keys marked `isIdentifier: true`, then keys inferred by
+ * {@link isIdentifierUnique}.
+ *
+ * @param strict - If no identifier exists, the default (`true`) returns
+ * `undefined`. Pass `false` to fall back to `resource.uniques[0]` instead.
+ * Multiple rows can share that key when it contains nulls.
+ */
 export function getIdentifierUnique(
   resource: PgResource,
   strict = true,
