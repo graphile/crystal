@@ -475,12 +475,7 @@ it("pgSmartTags rules matched by name drive multipass discovery of @enum @foreig
   );
   const fake = petTypeForeignKey(introspection);
   expect(fake).toBeDefined();
-  expect(
-    fake!
-      .getForeignClass()!
-      .getAttributes()
-      .map((attr) => attr.attname),
-  ).toEqual(["type"]);
+  expect(fake!.getForeignClass()!.getAttributeNames()).toEqual(["type"]);
   expect(introspection.classes.some((rel) => rel.relname === "unrelated")).toBe(
     false,
   );

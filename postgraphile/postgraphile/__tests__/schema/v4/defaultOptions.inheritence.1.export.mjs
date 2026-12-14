@@ -170,10 +170,6 @@ const user_resourceOptionsConfig = {
   },
   uniques: userUniques
 };
-const user_fileUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
 const user_file_resourceOptionsConfig = {
   executor: executor,
   name: "user_file",
@@ -187,7 +183,10 @@ const user_file_resourceOptionsConfig = {
       name: "user_file"
     }
   },
-  uniques: user_fileUniques
+  uniques: [{
+    attributes: fileUniques[0].attributes,
+    isPrimary: true
+  }]
 };
 const registry = makeRegistry({
   pgExecutors: {
@@ -328,7 +327,7 @@ const nodeIdHandler_UserFile = makeTableNodeIdHandler({
   identifier: "user_files",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_user_filePgResource,
-  pk: user_fileUniques[0].attributes
+  pk: fileUniques[0].attributes
 });
 const nodeFetcher_UserFile = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_UserFile));
@@ -393,6 +392,24 @@ function applyAttributeCondition(attributeName, attributeCodec, $condition, val)
 }
 const UserFileCondition_idApply = ($condition, val) => applyAttributeCondition("id", TYPES.int, $condition, val);
 const UserFileCondition_filenameApply = ($condition, val) => applyAttributeCondition("filename", TYPES.text, $condition, val);
+const UserFilesOrderBy_PRIMARY_KEY_ASCApply = queryBuilder => {
+  fileUniques[0].attributes.forEach(attributeName => {
+    queryBuilder.orderBy({
+      attribute: attributeName,
+      direction: "ASC"
+    });
+  });
+  queryBuilder.setOrderIsUnique();
+};
+const UserFilesOrderBy_PRIMARY_KEY_DESCApply = queryBuilder => {
+  fileUniques[0].attributes.forEach(attributeName => {
+    queryBuilder.orderBy({
+      attribute: attributeName,
+      direction: "DESC"
+    });
+  });
+  queryBuilder.setOrderIsUnique();
+};
 const UserFilesOrderBy_ID_ASCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "id",
@@ -487,7 +504,7 @@ const CreateUserPayload_userEdgePlan = ($mutation, fieldArgs) => pgMutationPaylo
 function UserInput_nameApply(obj, val, info) {
   obj.set("name", bakedInputRuntime(info.schema, info.field.type, val));
 }
-const CreateUserFilePayload_userFileEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_user_filePgResource, user_fileUniques[0].attributes, $mutation, fieldArgs);
+const CreateUserFilePayload_userFileEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_user_filePgResource, fileUniques[0].attributes, $mutation, fieldArgs);
 const CreateUserFilePayload_userByUserIdPlan = $record => resource_userPgResource.get({
   id: $record.get("result").get("user_id")
 });
@@ -1923,7 +1940,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of user_fileUniques[0].attributes) {
+      for (const pkCol of fileUniques[0].attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_user_filePgResource.get(spec);
@@ -2133,24 +2150,8 @@ export const enums = {
       FILENAME_DESC: UserFilesOrderBy_FILENAME_DESCApply,
       ID_ASC: UserFilesOrderBy_ID_ASCApply,
       ID_DESC: UserFilesOrderBy_ID_DESCApply,
-      PRIMARY_KEY_ASC(queryBuilder) {
-        fileUniques[0].attributes.forEach(attributeName => {
-          queryBuilder.orderBy({
-            attribute: attributeName,
-            direction: "ASC"
-          });
-        });
-        queryBuilder.setOrderIsUnique();
-      },
-      PRIMARY_KEY_DESC(queryBuilder) {
-        fileUniques[0].attributes.forEach(attributeName => {
-          queryBuilder.orderBy({
-            attribute: attributeName,
-            direction: "DESC"
-          });
-        });
-        queryBuilder.setOrderIsUnique();
-      }
+      PRIMARY_KEY_ASC: UserFilesOrderBy_PRIMARY_KEY_ASCApply,
+      PRIMARY_KEY_DESC: UserFilesOrderBy_PRIMARY_KEY_DESCApply
     }
   },
   UserFilesOrderBy: {
@@ -2159,24 +2160,8 @@ export const enums = {
       FILENAME_DESC: UserFilesOrderBy_FILENAME_DESCApply,
       ID_ASC: UserFilesOrderBy_ID_ASCApply,
       ID_DESC: UserFilesOrderBy_ID_DESCApply,
-      PRIMARY_KEY_ASC(queryBuilder) {
-        user_fileUniques[0].attributes.forEach(attributeName => {
-          queryBuilder.orderBy({
-            attribute: attributeName,
-            direction: "ASC"
-          });
-        });
-        queryBuilder.setOrderIsUnique();
-      },
-      PRIMARY_KEY_DESC(queryBuilder) {
-        user_fileUniques[0].attributes.forEach(attributeName => {
-          queryBuilder.orderBy({
-            attribute: attributeName,
-            direction: "DESC"
-          });
-        });
-        queryBuilder.setOrderIsUnique();
-      },
+      PRIMARY_KEY_ASC: UserFilesOrderBy_PRIMARY_KEY_ASCApply,
+      PRIMARY_KEY_DESC: UserFilesOrderBy_PRIMARY_KEY_DESCApply,
       USER_ID_ASC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "user_id",

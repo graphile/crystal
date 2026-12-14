@@ -22,6 +22,7 @@ import { arraysMatch, connection } from "grafast";
 import type { GraphQLFieldConfigMap, GraphQLObjectType } from "grafast/graphql";
 import { EXPORTABLE, gatherConfig } from "graphile-build";
 import type { PgAttribute, PgClass, PgConstraint } from "pg-introspection";
+import { getAttributeNames } from "pg-introspection";
 import sql from "pg-sql2";
 import type { TE } from "tamedevil";
 import te, { Idents, isSafeObjectPropertyName } from "tamedevil";
@@ -204,7 +205,7 @@ export const PgRelationsPlugin: GraphileConfig.Plugin = {
             localAttributes
           : // The other table has a constraint that references us; this is the backwards relation.
             foreignAttributes;
-        const attributeNames = attributes.map((col) => col.attname);
+        const attributeNames = getAttributeNames(attributes);
         return this.camelCase(
           `${isUnique ? remoteName : this.pluralize(remoteName)}-by-${
             isReferencee ? "their" : "my"
@@ -315,12 +316,12 @@ export const PgRelationsPlugin: GraphileConfig.Plugin = {
             `Invalid introspection: ${pgConstraint.contype} constraint ${pgConstraint.conname} on ${pgClass.relname}; can't read foreign class ${pgConstraint.confrelid}`,
           );
         }
-        const localAttributeNumbers = isReferencee
-          ? pgConstraint.confkey!
-          : pgConstraint.conkey!;
-        const foreignAttributeNumbers = isReferencee
-          ? pgConstraint.conkey!
-          : pgConstraint.confkey!;
+        const localAttributes = isReferencee
+          ? pgConstraint.getForeignAttributes()!
+          : pgConstraint.getAttributes()!;
+        const foreignAttributes = isReferencee
+          ? pgConstraint.getAttributes()!
+          : pgConstraint.getForeignAttributes()!;
         const isUnique = !isReferencee
           ? true
           : (() => {
@@ -346,27 +347,9 @@ export const PgRelationsPlugin: GraphileConfig.Plugin = {
               return isUnique;
             })();
         const { serviceName } = event;
-        const localAttributes = await Promise.all(
-          localAttributeNumbers.map((key) =>
-            info.helpers.pgIntrospection.getAttribute(
-              serviceName,
-              pgClass._id,
-              key,
-            ),
-          ),
-        );
         const localCodec = await info.helpers.pgCodecs.getCodecFromClass(
           serviceName,
           pgClass._id,
-        );
-        const foreignAttributes = await Promise.all(
-          foreignAttributeNumbers.map((key) =>
-            info.helpers.pgIntrospection.getAttribute(
-              serviceName,
-              foreignClass!._id,
-              key,
-            ),
-          ),
         );
         const foreignResourceOptions =
           (await info.helpers.pgTables.getResourceOptions(
@@ -384,21 +367,22 @@ export const PgRelationsPlugin: GraphileConfig.Plugin = {
           serviceName,
           pgConstraint,
           localClass: pgClass,
-          localAttributes: localAttributes as PgAttribute[],
+          localAttributes,
           foreignClass,
-          foreignAttributes: foreignAttributes as PgAttribute[],
+          foreignAttributes,
           isUnique,
           isReferencee,
         });
         const registryBuilder =
           await info.helpers.pgRegistry.getRegistryBuilder();
         const { codec } = event.resourceOptions;
+        const localAttributeNames = getAttributeNames(localAttributes);
         let localCodecPolymorphicTypes: string[] | undefined = undefined;
         if (codec.polymorphism?.mode === "single") {
           const poly = codec.polymorphism;
           if (
-            localAttributes.every((attr) =>
-              poly.commonAttributes.includes(attr!.attname),
+            localAttributeNames.every((name) =>
+              poly.commonAttributes.includes(name),
             )
           ) {
             // Common to all types
@@ -417,12 +401,10 @@ export const PgRelationsPlugin: GraphileConfig.Plugin = {
             localCodecPolymorphicTypes = [];
             for (const [typeKey, typeDetails] of Object.entries(poly.types)) {
               if (
-                localAttributes.every(
-                  (attr) =>
-                    poly.commonAttributes.includes(attr!.attname) ||
-                    typeDetails.attributes.some(
-                      (a) => a.attribute === attr!.attname,
-                    ),
+                localAttributeNames.every(
+                  (name) =>
+                    poly.commonAttributes.includes(name) ||
+                    typeDetails.attributes.some((a) => a.attribute === name),
                 )
               ) {
                 // MATCH!
@@ -452,10 +434,17 @@ export const PgRelationsPlugin: GraphileConfig.Plugin = {
         if (behavior.length) {
           tags.behavior = behavior;
         }
+        const remoteAttributeNames = getAttributeNames(foreignAttributes);
         const newRelation: PgCodecRelationConfig = {
           localCodec: localCodec as PgCodecWithAttributes,
-          localAttributes: localAttributes.map((c) => c!.attname),
-          remoteAttributes: foreignAttributes.map((c) => c!.attname),
+          // Sharing these arrays between both directions makes graphile-export
+          // reference registryConfig inside its own initializer.
+          localAttributes: isReferencee
+            ? localAttributeNames.slice()
+            : localAttributeNames,
+          remoteAttributes: isReferencee
+            ? remoteAttributeNames.slice()
+            : remoteAttributeNames,
           remoteResourceOptions: foreignResourceOptions,
           ...(isUnique ? { isUnique } : null),
           ...(isReferencee ? { isReferencee } : null),

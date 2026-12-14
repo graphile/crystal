@@ -207,10 +207,7 @@ export const PgPolymorphismPlugin: GraphileConfig.Plugin = {
                 ? rawTypeTags.map((t) => String(t))
                 : [String(rawTypeTags)];
 
-              const attributeNames = pgClass
-                .getAttributes()
-                .filter((a) => a.attnum >= 1)
-                .map((a) => a.attname);
+              const attributeNames = pgClass.getAttributeNames();
 
               const types: PgCodecPolymorphismSingle["types"] =
                 Object.create(null);
