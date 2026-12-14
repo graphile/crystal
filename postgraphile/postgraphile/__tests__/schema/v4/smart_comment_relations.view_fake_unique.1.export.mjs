@@ -489,8 +489,7 @@ const post_table_resourceOptionsConfig = {
   }]
 };
 const postsUniques = [{
-  attributes: ["id"],
-  isIdentifier: true
+  attributes: ["id"]
 }];
 const posts_resourceOptionsConfig = {
   executor: executor,
@@ -5152,8 +5151,18 @@ export const enums = {
   },
   PostsOrderBy: {
     values: {
-      ID_ASC: PropertiesOrderBy_ID_ASCApply,
-      ID_DESC: PropertiesOrderBy_ID_DESCApply
+      ID_ASC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "id",
+          direction: "ASC"
+        });
+      },
+      ID_DESC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "id",
+          direction: "DESC"
+        });
+      }
     }
   },
   PropertiesOrderBy: {

@@ -1576,17 +1576,16 @@ const personUniques = [{
   attributes: ["id"],
   isPrimary: true
 }, {
+  attributes: ["email"],
+  isIdentifier: true
+}, {
   attributes: ["about"],
   extensions: {
     tags: {
       __proto__: null,
       behavior: "-single -update -delete"
     }
-  },
-  isIdentifier: true
-}, {
-  attributes: ["email"],
-  isIdentifier: true
+  }
 }];
 const person_resourceOptionsConfig = {
   executor: executor,
@@ -13643,14 +13642,12 @@ export const enums = {
           attribute: "about",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       ABOUT_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "about",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       COMPUTED_OUT_ASC(queryBuilder) {
         applyOrderByCustomField(resource_person_computed_outPgResource, "asc", queryBuilder);

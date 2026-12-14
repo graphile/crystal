@@ -2612,8 +2612,7 @@ const updatable_viewUniques = [{
       __proto__: null,
       behavior: "-single -update -delete"
     }
-  },
-  isIdentifier: true
+  }
 }];
 const compound_keyUniques = [{
   attributes: ["person_id_1", "person_id_2"],
@@ -27134,14 +27133,12 @@ export const enums = {
           attribute: "x",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       X_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "x",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       }
     }
   },

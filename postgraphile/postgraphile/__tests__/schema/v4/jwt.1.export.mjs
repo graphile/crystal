@@ -717,8 +717,7 @@ const updatable_viewUniques = [{
       __proto__: null,
       behavior: "-single -update -delete"
     }
-  },
-  isIdentifier: true
+  }
 }];
 const authenticateFunctionIdentifer = sql.identifier("b", "authenticate");
 const jwt_token_resourceOptionsConfig = {
@@ -6422,14 +6421,12 @@ export const enums = {
           attribute: "x",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       X_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "x",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       }
     }
   }

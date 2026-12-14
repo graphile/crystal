@@ -477,7 +477,6 @@ select * from a where id = 1;
               const key = pgConstraint.getAttributes()!;
               const identifier =
                 pgConstraint.contype === "p" ||
-                pgConstraint._id.startsWith("FAKE_") ||
                 key.every((att) => att.attnotnull) ||
                 pgConstraint
                   .getClass()!
