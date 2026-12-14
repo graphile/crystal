@@ -90,10 +90,7 @@ const accessoryCodec = recordCodec({
   },
   executor: executor
 });
-const AccessoryUniques = [{
-  attributes: ["Id"],
-  isPrimary: true
-}];
+const AccessoryUniques_0_attributes = ["Id"];
 const resource_AccessoryPgResource = makeRegistry({
   pgExecutors: {
     __proto__: null,
@@ -120,7 +117,10 @@ const resource_AccessoryPgResource = makeRegistry({
           name: "Accessory"
         }
       },
-      uniques: AccessoryUniques
+      uniques: [{
+        attributes: AccessoryUniques_0_attributes,
+        isPrimary: true
+      }]
     }
   },
   pgRelations: {
@@ -161,7 +161,7 @@ const nodeIdHandler_Accessory = makeTableNodeIdHandler({
   identifier: "Accessory",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_AccessoryPgResource,
-  pk: AccessoryUniques[0].attributes
+  pk: AccessoryUniques_0_attributes
 });
 const specForHandlerCache = new Map();
 function specForHandler() {
@@ -235,27 +235,27 @@ const EMPTY_OBJECT3 = Object.freeze({});
 function queryPlan() {
   return constant(EMPTY_OBJECT3);
 }
-const getPgSelectSingleFromMutationResult = (pkAttributes, $mutation) => {
+const getPgSelectSingleFromMutationResult = $mutation => {
   const $result = $mutation.getStepForKey("result", true);
   if (!$result) return null;
   if ($result instanceof PgDeleteSingleStep) {
     return pgSelectFromRecord($result.resource, $result.record());
   } else {
-    const spec = pkAttributes.reduce((memo, attributeName) => {
+    const spec = AccessoryUniques_0_attributes.reduce((memo, attributeName) => {
       memo[attributeName] = $result.get(attributeName);
       return memo;
     }, Object.create(null));
     return resource_AccessoryPgResource.find(spec);
   }
 };
-const pgMutationPayloadEdge = (pkAttributes, $mutation, fieldArgs) => {
-  const $select = getPgSelectSingleFromMutationResult(pkAttributes, $mutation);
+const pgMutationPayloadEdge = ($mutation, fieldArgs) => {
+  const $select = getPgSelectSingleFromMutationResult($mutation);
   if (!$select) return constant(null);
   fieldArgs.apply($select, "orderBy");
   const $connection = connection($select);
   return new EdgeStep($connection, first($connection));
 };
-const CreateAccessoryPayload_accessoryEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(AccessoryUniques[0].attributes, $mutation, fieldArgs);
+const CreateAccessoryPayload_accessoryEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge($mutation, fieldArgs);
 function applyClientMutationIdForCreate(qb, val) {
   qb.setMeta("clientMutationId", val);
 }
@@ -760,7 +760,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of AccessoryUniques[0].attributes) {
+      for (const pkCol of AccessoryUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_AccessoryPgResource.get(spec);
@@ -911,7 +911,7 @@ export const enums = {
         });
       },
       PRIMARY_KEY_ASC(queryBuilder) {
-        AccessoryUniques[0].attributes.forEach(attributeName => {
+        AccessoryUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -920,7 +920,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        AccessoryUniques[0].attributes.forEach(attributeName => {
+        AccessoryUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"

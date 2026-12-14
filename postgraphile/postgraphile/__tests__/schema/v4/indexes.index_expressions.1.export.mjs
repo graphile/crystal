@@ -95,10 +95,7 @@ const employeeCodec = recordCodec({
   },
   executor: executor
 });
-const employeeUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
+const employeeUniques_0_attributes = ["id"];
 const resource_employeePgResource = makeRegistry({
   pgExecutors: {
     __proto__: null,
@@ -125,7 +122,10 @@ const resource_employeePgResource = makeRegistry({
           name: "employee"
         }
       },
-      uniques: employeeUniques
+      uniques: [{
+        attributes: employeeUniques_0_attributes,
+        isPrimary: true
+      }]
     }
   },
   pgRelations: {
@@ -166,7 +166,7 @@ const nodeIdHandler_Employee = makeTableNodeIdHandler({
   identifier: "employees",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_employeePgResource,
-  pk: employeeUniques[0].attributes
+  pk: employeeUniques_0_attributes
 });
 const specForHandlerCache = new Map();
 function specForHandler() {
@@ -448,7 +448,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of employeeUniques[0].attributes) {
+      for (const pkCol of employeeUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_employeePgResource.get(spec);
@@ -551,7 +551,7 @@ export const enums = {
         });
       },
       PRIMARY_KEY_ASC(queryBuilder) {
-        employeeUniques[0].attributes.forEach(attributeName => {
+        employeeUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -560,7 +560,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        employeeUniques[0].attributes.forEach(attributeName => {
+        employeeUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
