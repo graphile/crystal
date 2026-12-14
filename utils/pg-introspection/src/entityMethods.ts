@@ -72,6 +72,14 @@ export function attributeRelNumKey(relid: string, attnum: number) {
   return `${relid}|${attnum}`;
 }
 
+function attributeName(attribute: PgAttribute) {
+  return attribute.attname;
+}
+
+function indexAttributeName(attribute: PgAttribute | null) {
+  return attribute?.attname ?? null;
+}
+
 export function createEntityMethods(
   getIntrospection: () => Introspection<never>,
   lookups: IntrospectionLookups,
@@ -274,6 +282,9 @@ export function createEntityMethods(
       getAttributes: memo(function (this: PgClass) {
         return getAttributes(this._id);
       }),
+      getAttributeNames: memo(function (this: PgClass) {
+        return this.getAttributes().map(attributeName);
+      }),
       getConstraints: memo(function (this: PgClass) {
         return getConstraints(this._id);
       }),
@@ -357,6 +368,9 @@ export function createEntityMethods(
           }
           return attribute;
         });
+      }),
+      getAttributeNames: memo(function (this: PgIndex) {
+        return this.getKeys().map(indexAttributeName);
       }),
       getDescription: memo(function (this: PgIndex) {
         return this.getIndexClass()?.getDescription();
@@ -456,6 +470,9 @@ export function createEntityMethods(
           return attribute;
         });
       }),
+      getAttributeNames: memo(function (this: PgConstraint) {
+        return this.getAttributes()?.map(attributeName);
+      }),
       getType: memo(function (this: PgConstraint) {
         return getType(this.contypid);
       }),
@@ -502,6 +519,9 @@ export function createEntityMethods(
           }
           return attribute;
         });
+      }),
+      getForeignAttributeNames: memo(function (this: PgConstraint) {
+        return this.getForeignAttributes()?.map(attributeName);
       }),
       getDescription: memo(function (this: PgConstraint) {
         return getDescription(PG_CONSTRAINT, this._id);

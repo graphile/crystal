@@ -554,6 +554,46 @@ it("finds the supporting index on the referenced table for a foreign key", async
   });
 });
 
+it("reuses attribute names in table, foreign key and index order", async () => {
+  await withPgClientTransaction(async (client) => {
+    await client.query(`
+      create schema attribute_names;
+      create table attribute_names.parent (
+        id int, code int, primary key (id, code)
+      );
+      create table attribute_names.child (
+        parent_code int, parent_id int,
+        constraint parent_fk foreign key (parent_id, parent_code)
+          references attribute_names.parent (id, code)
+      );
+      create index on attribute_names.child (parent_id, (parent_code + 1));
+    `);
+    const result = await introspect({
+      runQuery: makeRunQuery(client),
+      onlyEntities: [
+        "namespaces",
+        "classes",
+        "attributes",
+        "constraints",
+        "indexes",
+      ],
+      filters: { namespaces: "nspname = 'attribute_names'" },
+    });
+    const namespace = result.getNamespace({ name: "attribute_names" })!;
+    const table = namespace.getClass({ name: "child" })!;
+    const fk = namespace.getConstraint({ name: "parent_fk" })!;
+    const index = table.getIndexes()[0];
+    assert.deepEqual(table.getAttributeNames(), ["parent_code", "parent_id"]);
+    assert.deepEqual(fk.getAttributeNames(), ["parent_id", "parent_code"]);
+    assert.deepEqual(fk.getForeignAttributeNames(), ["id", "code"]);
+    assert.deepEqual(index.getAttributeNames(), ["parent_id", null]);
+    assert.equal(table.getAttributeNames(), table.getAttributeNames());
+    assert.equal(fk.getAttributeNames(), fk.getAttributeNames());
+    assert.equal(fk.getForeignAttributeNames(), fk.getForeignAttributeNames());
+    assert.equal(index.getAttributeNames(), index.getAttributeNames());
+  });
+});
+
 it("supports catalogue names that match Object.prototype properties", async () => {
   await withPgClientTransaction(async (client) => {
     const runQuery = makeRunQuery(client);

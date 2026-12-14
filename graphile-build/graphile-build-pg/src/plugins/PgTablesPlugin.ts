@@ -480,7 +480,7 @@ select * from a where id = 1;
                 key.every((att) => att.attnotnull) ||
                 pgConstraint.getIndex()?.indnullsnotdistinct === true;
               const unique: PgResourceUnique = {
-                attributes: key.map((att) => att.attname),
+                attributes: pgConstraint.getAttributeNames()!,
                 ...(pgConstraint.contype === "p" ? { isPrimary: true } : null),
                 ...(description ? { description } : null),
                 ...(Object.keys(tags).length > 0
