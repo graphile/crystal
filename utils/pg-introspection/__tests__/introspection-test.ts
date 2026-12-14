@@ -6,6 +6,7 @@ import {
   augmentIntrospection,
   augmentIntrospectionData,
 } from "../dist/augmentIntrospection.js";
+import { memo } from "../dist/entityMethods.js";
 import type { DefaultEntities, IntrospectOptions } from "../dist/index.js";
 import {
   introspectRaw,
@@ -36,6 +37,40 @@ it("provides navigation helpers for selected entities", () => {
   assert.throws(() => namespace.getProcs({ name: "missing" }), /procs/);
   assert.equal(result.getNamespace({ id: namespace._id }), namespace);
   assert.throws(() => expandRoles(result, [result.roles[0]]), /auth_members/);
+});
+
+it("shares methods within an introspection and caches results per entity", () => {
+  const first = augmentIntrospectionData(
+    {},
+    structuredClone(rawIntrospectionResults),
+  );
+  const second = augmentIntrospectionData(
+    {},
+    structuredClone(rawIntrospectionResults),
+  );
+  const [a, b] = first.namespaces;
+  const [other] = second.namespaces;
+  assert.equal(a.getTags, b.getTags);
+  assert.notEqual(a.getTags, other.getTags);
+  const tags = a.getTags();
+  assert.notEqual(b.getTags(), tags);
+  assert.notEqual(other.getTags(), tags);
+  assert.equal(a.getTags(), tags);
+});
+
+it("memo retries after a throw and caches undefined", () => {
+  let calls = 0;
+  const entity = {
+    read: memo(() => {
+      calls++;
+      if (calls === 1) throw new Error("unavailable");
+      return undefined;
+    }),
+  };
+  assert.throws(() => entity.read(), /unavailable/);
+  assert.equal(entity.read(), undefined);
+  assert.equal(entity.read(), undefined);
+  assert.equal(calls, 2);
 });
 
 it("supports the legacy parser and entity helpers", () => {
