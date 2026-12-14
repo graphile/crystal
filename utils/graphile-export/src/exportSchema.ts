@@ -249,6 +249,14 @@ for (const reservedWord of reservedWords) {
 }
 Object.freeze(RESERVED_VARIABLES);
 
+interface InlineValue {
+  reference: t.MemberExpression;
+  expression: t.Expression;
+  identifier: t.Identifier | undefined;
+  nameHint: string;
+  statementIndex: number;
+}
+
 class CodegenFile {
   _variables: {
     [name: string]: true;
@@ -282,6 +290,8 @@ class CodegenFile {
   _statements: t.Statement[] = [];
 
   _values: Map<any, t.Expression> = new Map();
+  _inlineValues: InlineValue[] = [];
+  _pendingValues = new Map<t.MemberExpression, InlineValue>();
 
   _funcToAstCache: Map<AnyFunction, FunctionExpressionIncludingAttributes> =
     new Map();
@@ -1009,14 +1019,24 @@ function _convertToAST(
         !t.isIdentifier(tKey),
       );
       file._values.set(value, newReference);
+      const childName = nameHint + `.${key}`;
       const val = _convertToAST(
         file,
         value,
         locationHint + `[${JSON.stringify(key)}]`,
-        nameHint + `.${key}`,
+        childName,
         depth + 1,
         newReference,
       );
+      const inline = {
+        reference: newReference,
+        expression: val,
+        identifier: undefined,
+        nameHint: childName,
+        statementIndex: file._statements.length,
+      };
+      file._pendingValues.set(newReference, inline);
+      file._inlineValues.push(inline);
       return val;
     }
   };
@@ -1135,6 +1155,14 @@ function _convertToAST(
 const getExistingIdentifier = (file: CodegenFile, thing: unknown) => {
   const existingIdentifier = file._values.get(thing);
   if (existingIdentifier) {
+    if (t.isMemberExpression(existingIdentifier)) {
+      const pending = file._pendingValues.get(existingIdentifier);
+      if (pending !== undefined) {
+        // The enclosing constant isn't initialized yet. Give the shared
+        // value its own binding instead of reading through that constant.
+        return (pending.identifier ??= file.makeVariable(pending.nameHint));
+      }
+    }
     return existingIdentifier;
   }
   if (thing === null) {
@@ -1195,6 +1223,7 @@ function convertToIdentifierViaAST(
   const variableIdentifier = file.makeVariable(nameHint || "value");
   file._values.set(thing, variableIdentifier);
 
+  const firstInlineValue = file._inlineValues.length;
   const ast = _convertToAST(
     file,
     thing,
@@ -1203,6 +1232,10 @@ function convertToIdentifierViaAST(
     depth,
     variableIdentifier,
   );
+
+  if (file._inlineValues.length > firstInlineValue) {
+    finishInlineValues(file, ast, firstInlineValue);
+  }
 
   const existingVariableIdentifier =
     file._convertToIdentifierViaASTCache.get(ast);
@@ -1225,6 +1258,53 @@ function convertToIdentifierViaAST(
     ]),
   );
   return variableIdentifier;
+}
+
+function finishInlineValues(
+  file: CodegenFile,
+  ast: t.Expression,
+  firstInlineValue: number,
+) {
+  // Children finish before their parents. Merge their declarations with
+  // any intervening factory calls in that order, moving each statement at
+  // most once even when the initializer contains many shared values.
+  let replacements: Map<t.Expression, t.Identifier> | undefined;
+  let statements: t.Statement[] | undefined;
+  while (file._inlineValues.length > firstInlineValue) {
+    const { reference, expression, identifier, statementIndex } =
+      file._inlineValues.pop()!;
+    file._pendingValues.delete(reference);
+    if (identifier !== undefined) {
+      (replacements ??= new Map()).set(expression, identifier);
+      statements ??= [];
+      while (file._statements.length > statementIndex) {
+        statements.push(file._statements.pop()!);
+      }
+      statements.push(
+        t.variableDeclaration("const", [
+          t.variableDeclarator(identifier, expression),
+        ]),
+      );
+    }
+  }
+  if (statements !== undefined && replacements !== undefined) {
+    while (statements.length > 0) {
+      file._statements.push(statements.pop()!);
+    }
+    // Replace the first, inline occurrence too. Visit children first in
+    // case both a container and a value inside it were shared.
+    traverse(ast, {
+      noScope: true,
+      Expression: {
+        exit(path) {
+          const identifier = replacements.get(path.node);
+          if (identifier !== undefined) {
+            path.replaceWith(identifier);
+          }
+        },
+      },
+    });
+  }
 }
 
 function configToAST(o: {
