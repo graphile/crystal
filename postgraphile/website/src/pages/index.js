@@ -6,7 +6,7 @@ import HomepageTestimonials from "@site/src/components/HomepageTestimonials";
 import HomepageTools from "@site/src/components/HomepageTools";
 import SecondarySection from "@site/src/components/SecondarySection";
 import TertiarySection from "@site/src/components/TertiarySection";
-import ReleaseBanner from "@site/src/components/ReleaseBanner";
+import BetaBanner from "@site/src/components/Banners/BetaBanner";
 import styles from "@site/src/pages/index.module.css";
 import HeroImage from "@site/static/img/homepage/coder.svg";
 import Layout from "@theme/Layout";
@@ -72,13 +72,7 @@ export default function Home() {
       title={`PostGraphile`}
       description="Extensible high-performance GraphQL APIs backed primarily by PostgreSQL"
     >
-      <ReleaseBanner
-        title={`PostGraphile V5 is here!`}
-        primaryLink={`/news/2026-03-24-v5-published/`}
-        primaryButtonText={`And more — see the announcement!`}
-        secondaryLink={`/postgraphile/5/migrating-from-v4/`}
-        secondaryButtonText={<>V4&rarr;V5 Migration Guide</>}
-      />
+      <BetaBanner primaryLink="/news/2026-03-24-v5-published/" />
       <HomepageHeader />
       <main>
         <HomepageTestimonials />

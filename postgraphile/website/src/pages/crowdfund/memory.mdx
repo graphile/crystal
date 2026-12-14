@@ -1,0 +1,305 @@
+---
+title: Memory and performance crowdfund
+description: Help fund lower memory usage, faster startup and better performance in PostGraphile and Grafast. See the results so far and what your business can help make possible.
+hide_table_of_contents: true
+wrapperClassName: full-width
+---
+
+import Link from "@docusaurus/Link";
+import CalloutSection from "@site/src/components/CalloutSection";
+import calloutStyles from "@site/src/components/CalloutSection/styles.module.css";
+import MemoryBanner, {
+  fundingUrl,
+  contactUrl,
+} from "@site/src/components/Banners/MemoryBanner";
+import Sponsor from "@site/src/components/Sponsor";
+import Sponsors from "@site/src/components/Sponsors";
+import commonStyles from "@site/src/css/common.module.css";
+
+import v5Styles from "../v5beta.module.css";
+import styles from "./memory.module.css";
+
+{/* Editorial review before publication: confirm V5.3 delivery status. */}
+{/* Link the release and original benchmarks; approve the Constructive quote and figures. */}
+{/* The current status, quote and figures follow the campaign brief. */}
+
+<div className={styles.page}>
+
+<MemoryBanner />
+
+<div className={styles.container}>
+
+<section
+  className={`${styles.section} ${styles.sponsorSection}`}
+  aria-labelledby="sponsors"
+>
+<h2 className="" id="sponsors">With thanks to our crowdfund sponsors</h2>
+
+<Sponsors level="featured">
+  <Sponsor
+    name="Steelhead"
+    avatar="/images/sponsors/steelhead.svg"
+    href="https://gosteelhead.com"
+    business
+  />
+  <Sponsor
+    name="Constructive"
+    avatar="/images/sponsors/constructive.svg"
+    business
+  />
+</Sponsors>
+</section>
+
+<section className={styles.section} aria-labelledby="results">
+<h2 className="" id="results">What your funding has already achieved</h2>
+
+Multipass introspection is the first delivered milestone. In Constructive’s
+independent benchmarks, improvements included:
+
+{
+
+<dl className={styles.metrics}>
+  <div>
+    <dt>89%</dt>
+    <dd>reduction in retained JavaScript heap</dd>
+  </div>
+  <div>
+    <dt>16×</dt>
+    <dd>faster schema builds</dd>
+  </div>
+  <div>
+    <dt>19×</dt>
+    <dd>faster handler rebuilds</dd>
+  </div>
+</dl>
+
+}
+
+{
+
+<p className={styles.note}>
+  These figures come from different test scenarios; they do not describe a
+  single workload. The improvements your application sees will depend on its
+  schema and configuration.
+</p>
+
+}
+
+<figure className={styles.testimonial}>
+<blockquote>
+
+“Funding open source pays off for everyone. We backed Benjie’s work on
+multipass, and the results speak for themselves: 89% less memory and schema
+builds about 16x faster. Every PostGraphile user gets that for free.”
+
+</blockquote>
+<figcaption>
+<strong>Dan — Constructive</strong>
+<span>PostGraphile sponsor and crowdfund contributor</span>
+</figcaption>
+</figure>
+</section>
+
+<section className={styles.section} aria-labelledby="roadmap">
+<h2 className="" id="roadmap">The development roadmap</h2>
+
+Initial contributions have funded introspection and retained-plan memory work.
+Additional funding determines how much time we can dedicate to the next
+improvements, and how far we can take them.
+
+<ol className={styles.roadmap}>
+<li className={styles.delivered}>
+<span className={styles.marker} aria-hidden="true">✓</span>
+<div>
+<span className={styles.status}>Delivered in V5.3</span>
+<h3>Multipass introspection</h3>
+
+Reduce the memory and schema-building overhead of introspection,
+particularly for applications managing multiple schemas.
+
+</div>
+</li>
+<li className={styles.funded}>
+<span className={styles.marker} aria-hidden="true"></span>
+<div>
+<span className={styles.status}>Initial funding secured</span>
+<h3>Reduce retained plan memory</h3>
+
+Reduce the memory footprint of cached Gra*fast* operation plans, so
+applications can retain more plans within their memory budget.
+
+</div>
+</li>
+<li className={styles.seeking}>
+<span className={styles.marker} aria-hidden="true"></span>
+<div>
+<span className={styles.status}>Seeking funding</span>
+<h3>Improve process startup times</h3>
+
+Shorten development feedback loops and CI runs, including the repeated
+starts used by AI coding agents.
+
+</div>
+</li>
+<li className={styles.seeking}>
+<span className={styles.marker} aria-hidden="true"></span>
+<div>
+<span className={styles.status}>Seeking funding</span>
+<h3>Improve exported executable schemas</h3>
+
+Improve the exported schemas used to run PostGraphile in serverless
+environments.
+
+</div>
+</li>
+<li className={styles.seeking}>
+<span className={styles.marker} aria-hidden="true"></span>
+<div>
+<span className={styles.status}>Seeking funding</span>
+<h3>Further memory and performance improvements</h3>
+
+Investigate further opportunities to reduce resource usage and help
+applications scale efficiently.
+
+</div>
+</li>
+<li className={styles.exploring}>
+<span className={styles.marker} aria-hidden="true"></span>
+<div>
+<span className={styles.status}>Potential extended scope</span>
+<h3>Explore operation planning off the main runloop</h3>
+
+Explore ways to reduce runloop stalls during operation planning and
+their impact on request latency.
+
+</div>
+</li>
+</ol>
+{
+
+<p className={styles.note}>
+  This roadmap shows development and funding status, rather than a percentage
+  complete. Future work depends on funding and technical findings; exploratory
+  work is not a promised deliverable.
+</p>
+
+}
+
+</section>
+
+<section className={styles.section} aria-labelledby="business-case">
+<h2 className="" id="business-case">Invest in the software your team depends on</h2>
+<div className={styles.prose}>
+<h3>Make infrastructure go further</h3>
+
+Lower memory usage can reduce hosting requirements and make room for growth on
+your existing infrastructure.
+
+<h3>Give engineering time back</h3>
+
+Faster startup and rebuilds mean less waiting during local development,
+automated tests and CI runs.
+
+<h3>Share the cost of specialist work</h3>
+
+Pool resources with other businesses to fund improvements that would be
+expensive to develop and maintain independently.
+
+All improvements delivered through this crowdfund will be made available to the
+wider community as open-source software.
+
+</div>
+</section>
+
+<section className={styles.section} aria-labelledby="funding-model">
+<h2 className="" id="funding-model">How your funding makes a difference</h2>
+<div className={styles.prose}>
+
+Graphile is a small, independent company. Commercial support and consultancy
+help sustain the development and maintenance of our open-source projects.
+
+Crowdfunding enables us to dedicate more maintainer time to improvements that
+serve the wider PostGraphile community. We have identified promising avenues for
+reducing memory usage and improving performance. The more funding we raise, the
+more time we can commit to investigating and delivering them.
+
+This is an ongoing investment in efficiency. We will record delivered milestones
+here as the work progresses, so contributors can see what their funding has
+enabled.
+
+</div>
+</section>
+
+<section className={styles.section} aria-labelledby="milestones">
+  <h2 className="" id="milestones">Milestone releases</h2>
+  <div className={styles.tableWrapper}>
+    {
+
+<table className={v5Styles.releasesTable}>
+  <caption className={styles.visuallyHidden}>
+    {"Crowdfund milestones and release details"}
+  </caption>
+  <thead>
+    <tr>
+      <th scope="col">Release</th>
+      <th scope="col">Milestone</th>
+      <th scope="col">Details</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">V5.3</th>
+      <td>{"Multipass introspection"}</td>
+      <td>{"First delivered memory and schema-build improvements."}</td>
+    </tr>
+    <tr>
+      <th scope="row">V5.2</th>
+      <td>{"Campaign announced"}</td>
+      <td>
+        <Link to="/news/2026-10-28-v5.2-published#help-us-improve-v5-dx-and-performance">
+          Read the original scope and funding announcement
+        </Link>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+}
+
+  </div>
+</section>
+
+</div>
+
+<CalloutSection
+  className={styles.closing}
+  headingId="contribute"
+  title="Help your team build on a stronger foundation"
+  body="If your business relies on PostGraphile, help fund its next memory and performance improvements."
+>
+<div className={styles.actions}>
+<Link
+  className={`button button--primary button--lg ${calloutStyles.button}`}
+  to={fundingUrl}
+>
+Contribute funding
+</Link>
+<Link
+  className={`button button--outline button--primary button--lg ${calloutStyles.button}`}
+  to={contactUrl}
+>
+Discuss funding with us
+</Link>
+</div>
+{
+
+<p className={styles.fundingNote}>
+  Make a one-off contribution through GitHub Sponsors, or contact us to discuss
+  a company contribution and invoicing. Please mention the memory crowdfund so
+  we can allocate your funding to this work.
+</p>
+
+}
+
+</CalloutSection>
+</div>
