@@ -39,7 +39,7 @@ it("provides navigation helpers for selected entities", () => {
   assert.throws(() => expandRoles(result, [result.roles[0]]), /auth_members/);
 });
 
-it("shares methods within an introspection and caches results per entity", () => {
+it("keeps smart tag changes local to the entity and introspection", () => {
   const first = augmentIntrospectionData(
     {},
     structuredClone(rawIntrospectionResults),
@@ -48,14 +48,12 @@ it("shares methods within an introspection and caches results per entity", () =>
     {},
     structuredClone(rawIntrospectionResults),
   );
-  const [a, b] = first.namespaces;
-  const [other] = second.namespaces;
-  assert.equal(a.getTags, b.getTags);
-  assert.notEqual(a.getTags, other.getTags);
-  const tags = a.getTags();
-  assert.notEqual(b.getTags(), tags);
-  assert.notEqual(other.getTags(), tags);
-  assert.equal(a.getTags(), tags);
+  const [namespace, sibling] = first.namespaces;
+  const other = second.getNamespace({ id: namespace._id })!;
+  namespace.getTagsAndDescription().tags.name = "renamed";
+  assert.equal(sibling.getTags().name, undefined);
+  assert.equal(other.getTags().name, undefined);
+  assert.equal(namespace.getTags().name, "renamed");
 });
 
 it("memo retries after a throw and caches undefined", () => {
