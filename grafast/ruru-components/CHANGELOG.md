@@ -1,5 +1,22 @@
 # ruru-components
 
+## 2.0.4
+
+### Patch Changes
+
+- [#3251](https://github.com/graphile/crystal/pull/3251)
+  [`8aa5408`](https://github.com/graphile/crystal/commit/8aa5408f9a31390f2335b9f18b7b1765ab087e83)
+  Thanks [@benjie](https://github.com/benjie)! - Allow `@types/node` versions
+  22, 24 and 26, making it easier for consumers to use the Node.js types that
+  match their projects.
+- Updated dependencies
+  [[`9043312`](https://github.com/graphile/crystal/commit/90433121721ae55ddbc58bc0671343b62369aa61),
+  [`6290ef9`](https://github.com/graphile/crystal/commit/6290ef93dc25748c5dbc74ec35d6a79fc4f765cd),
+  [`81e4bd4`](https://github.com/graphile/crystal/commit/81e4bd40e92fbab863bebe5708d335f1eac923ec),
+  [`6e438e0`](https://github.com/graphile/crystal/commit/6e438e058efd6822cd2838c53e2f5c3a3af1f868),
+  [`12a8bd0`](https://github.com/graphile/crystal/commit/12a8bd0c1df0466d42d3b2217bf964b0834169ee)]:
+  - grafast@1.3.0
+
 ## 2.0.3
 
 ### Patch Changes

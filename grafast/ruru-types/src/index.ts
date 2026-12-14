@@ -52,8 +52,10 @@ export interface RuruProps
   /**
    * The list of debug tools available to the user.
    *
-   * explain - output the SQL executed
-   * plan - output the plan executed
+   * - `explain` - output the SQL executed
+   * - `plan` - output the plan executed
+   *
+   * @experimental
    */
   debugTools?: Array<"explain" | "plan">;
 

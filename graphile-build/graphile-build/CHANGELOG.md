@@ -1,5 +1,33 @@
 # graphile-build
 
+## 5.2.2
+
+### Patch Changes
+
+- [#3241](https://github.com/graphile/crystal/pull/3241)
+  [`70ac137`](https://github.com/graphile/crystal/commit/70ac13730ff8a40d150f2557d8ee6938bd9054cd)
+  Thanks [@benjie](https://github.com/benjie)! - Remove a few more descriptions
+  when using the minify preset.
+
+- [#3251](https://github.com/graphile/crystal/pull/3251)
+  [`8aa5408`](https://github.com/graphile/crystal/commit/8aa5408f9a31390f2335b9f18b7b1765ab087e83)
+  Thanks [@benjie](https://github.com/benjie)! - Allow `@types/node` versions
+  22, 24 and 26, making it easier for consumers to use the Node.js types that
+  match their projects.
+
+- [#3184](https://github.com/graphile/crystal/pull/3184)
+  [`26f4188`](https://github.com/graphile/crystal/commit/26f418812f05f798bf3be5117e7933abf150ece8)
+  Thanks [@Dodobibi](https://github.com/Dodobibi)! - Optimize behavior system to
+  improve schema build time. One report indicates a in schema of ~8,500 types,
+  `buildSchema` drops from 33s to 6.5s.
+
+- [#3242](https://github.com/graphile/crystal/pull/3242)
+  [`220beb3`](https://github.com/graphile/crystal/commit/220beb352c94e84681b74603a0706d5db4e64609)
+  Thanks [@benjie](https://github.com/benjie)! - The `minify` preset and
+  MinifySchemaPlugin now enable you to configure if you'd like descriptions
+  (default: true), deprecation reasons (default: true) and deprecated entities
+  (default: false) dropped from the schema on minify.
+
 ## 5.2.1
 
 ### Patch Changes
