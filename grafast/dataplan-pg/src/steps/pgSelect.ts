@@ -3276,8 +3276,7 @@ function buildTheQueryCore<
               : sql`${frag}::text`,
           ),
           codec,
-          nullable:
-            isNullable && getIdentifierUnique(info.resource) !== undefined,
+          nullable: isNullable,
         });
       }
     } else {
