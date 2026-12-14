@@ -45,15 +45,18 @@ import { parseSmartComment } from "./smartComments.ts";
 export function memo<TThis, TResult>(
   fn: (this: TThis) => TResult,
 ): (this: TThis) => TResult {
-  let cache: TResult;
-  let called = false;
+  // Each introspection owns its methods and already retains the entities
+  // through its lookup tables. Keep the cache local to the shared method.
+  let cache: Map<TThis, TResult> | undefined;
   return function (this: TThis) {
-    if (called) {
-      return cache;
+    cache ??= new Map();
+    const value = cache.get(this);
+    if (value !== undefined || cache.has(this)) {
+      return value as TResult;
     } else {
-      cache = fn.call(this);
-      called = true;
-      return cache;
+      const result = fn.call(this);
+      cache.set(this, result);
+      return result;
     }
   };
 }
