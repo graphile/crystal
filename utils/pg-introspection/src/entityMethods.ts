@@ -111,12 +111,12 @@ function getIndexAttributeNames(this: PgIndex) {
 
 function getConstraintAttributeNames(this: PgConstraint) {
   const attributes = this.getAttributes();
-  return attributes && getAttributeNames(attributes);
+  return attributes === undefined ? undefined : getAttributeNames(attributes);
 }
 
 function getForeignAttributeNames(this: PgConstraint) {
   const attributes = this.getForeignAttributes();
-  return attributes && getAttributeNames(attributes);
+  return attributes === undefined ? undefined : getAttributeNames(attributes);
 }
 
 export function createEntityMethods(

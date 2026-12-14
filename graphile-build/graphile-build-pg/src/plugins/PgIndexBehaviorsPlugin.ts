@@ -58,7 +58,7 @@ export const PgIndexBehaviorsPlugin: GraphileConfig.Plugin = {
           const referencedAttributes = pgConstraint.getAttributeNames()!;
           const isIndexed = remoteTable.getIndexes().some((idx) => {
             if (
-              idx.indpred ||
+              idx.indpred != null ||
               idx.indkey.length < referencedAttributes.length
             ) {
               return false;
