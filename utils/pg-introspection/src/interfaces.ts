@@ -498,6 +498,11 @@ export interface PgConstraint extends PgConstraintData {
   _type: "PgConstraint";
   getNamespace(): PgNamespace | undefined;
   getClass(): PgClass | undefined;
+  /**
+   * The supporting index, if any. For foreign keys this is on the referenced
+   * table. Requires the `indexes` collection.
+   */
+  getIndex(): PgIndex | undefined;
   getAttributes(): PgAttribute[] | undefined;
   getType(): PgType | undefined;
   getForeignClass(): PgClass | undefined;

@@ -90,6 +90,7 @@ export function createEntityMethods(
     constraintByNamespaceName,
     foreignConstraintsByRelid,
     enumsByTypid,
+    indexById,
     indexesByRelid,
     descriptionByDescriptionKey,
     procsByNamespaceName,
@@ -409,6 +410,11 @@ export function createEntityMethods(
     };
   }
 
+  function getConstraintIndex(this: PgConstraint): PgIndex | undefined {
+    assertExists(indexById, "indexes");
+    return indexById.get(this.conindid);
+  }
+
   function PgConstraintMethods(): Omit<PgConstraint, keyof PgConstraintData> {
     return {
       _type: "PgConstraint",
@@ -418,6 +424,7 @@ export function createEntityMethods(
       getClass: memo(function (this: PgConstraint) {
         return getClass(this.conrelid);
       }),
+      getIndex: getConstraintIndex,
       getAttributes: memo(function (this: PgConstraint) {
         assertExists(attributeByRelIdAndNum, "attributes");
         const klass = getClass(this.conrelid);

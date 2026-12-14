@@ -478,15 +478,7 @@ select * from a where id = 1;
               const identifier =
                 pgConstraint.contype === "p" ||
                 key.every((att) => att.attnotnull) ||
-                pgConstraint
-                  .getClass()!
-                  .getIndexes()
-                  .some(
-                    (idx) =>
-                      idx.indexrelid === pgConstraint.conindid &&
-                      idx.indnullsnotdistinct === true &&
-                      idx.indpred == null,
-                  );
+                pgConstraint.getIndex()?.indnullsnotdistinct === true;
               const unique: PgResourceUnique = {
                 attributes: key.map((att) => att.attname),
                 ...(pgConstraint.contype === "p" ? { isPrimary: true } : null),
