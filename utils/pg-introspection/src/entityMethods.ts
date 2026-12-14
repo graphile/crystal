@@ -72,47 +72,12 @@ export function attributeRelNumKey(relid: string, attnum: number) {
   return `${relid}|${attnum}`;
 }
 
-// Share these methods across the catalogue. Using memo() here would allocate
-// a closure per method on every entity, even if its names are never read.
-const attributeNames = new WeakMap<PgClass | PgConstraint, readonly string[]>();
-const foreignAttributeNames = new WeakMap<PgConstraint, readonly string[]>();
-const indexAttributeNames = new WeakMap<PgIndex, readonly (string | null)[]>();
-
-function getAttributeNames(this: PgClass): readonly string[];
-function getAttributeNames(this: PgConstraint): readonly string[] | undefined;
-function getAttributeNames(this: PgClass | PgConstraint) {
-  let names = attributeNames.get(this);
-  if (names === undefined) {
-    const attributes = this.getAttributes();
-    if (attributes === undefined) return;
-    names = attributes.map(attributeName);
-    attributeNames.set(this, names);
-  }
-  return names;
-}
-
-function getForeignAttributeNames(this: PgConstraint) {
-  let names = foreignAttributeNames.get(this);
-  if (names === undefined) {
-    const attributes = this.getForeignAttributes();
-    if (attributes === undefined) return;
-    names = attributes.map(attributeName);
-    foreignAttributeNames.set(this, names);
-  }
-  return names;
-}
-
-function getIndexAttributeNames(this: PgIndex) {
-  let names = indexAttributeNames.get(this);
-  if (names === undefined) {
-    names = this.getKeys().map((attribute) => attribute?.attname ?? null);
-    indexAttributeNames.set(this, names);
-  }
-  return names;
-}
-
 function attributeName(attribute: PgAttribute) {
   return attribute.attname;
+}
+
+function indexAttributeName(attribute: PgAttribute | null) {
+  return attribute?.attname ?? null;
 }
 
 export function createEntityMethods(
@@ -317,7 +282,9 @@ export function createEntityMethods(
       getAttributes: memo(function (this: PgClass) {
         return getAttributes(this._id);
       }),
-      getAttributeNames,
+      getAttributeNames: memo(function (this: PgClass) {
+        return this.getAttributes().map(attributeName);
+      }),
       getConstraints: memo(function (this: PgClass) {
         return getConstraints(this._id);
       }),
@@ -402,7 +369,9 @@ export function createEntityMethods(
           return attribute;
         });
       }),
-      getAttributeNames: getIndexAttributeNames,
+      getAttributeNames: memo(function (this: PgIndex) {
+        return this.getKeys().map(indexAttributeName);
+      }),
       getDescription: memo(function (this: PgIndex) {
         return this.getIndexClass()?.getDescription();
       }),
@@ -501,7 +470,9 @@ export function createEntityMethods(
           return attribute;
         });
       }),
-      getAttributeNames,
+      getAttributeNames: memo(function (this: PgConstraint) {
+        return this.getAttributes()?.map(attributeName);
+      }),
       getType: memo(function (this: PgConstraint) {
         return getType(this.contypid);
       }),
@@ -549,7 +520,9 @@ export function createEntityMethods(
           return attribute;
         });
       }),
-      getForeignAttributeNames,
+      getForeignAttributeNames: memo(function (this: PgConstraint) {
+        return this.getForeignAttributes()?.map(attributeName);
+      }),
       getDescription: memo(function (this: PgConstraint) {
         return getDescription(PG_CONSTRAINT, this._id);
       }),
