@@ -513,10 +513,7 @@ const personSecretCodec = recordCodec({
   executor: executor,
   description: "Tracks the person's secret"
 });
-const postUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
+const postUniques_0_attributes = ["id"];
 const post_resourceOptionsConfig = {
   executor: executor,
   name: "post",
@@ -534,14 +531,12 @@ const post_resourceOptionsConfig = {
     canUpdate: false,
     canDelete: false
   },
-  uniques: postUniques
+  uniques: [{
+    attributes: postUniques_0_attributes,
+    isPrimary: true
+  }]
 };
-const left_armUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}, {
-  attributes: ["person_id"]
-}];
+const left_armUniques_0_attributes = ["id"];
 const left_arm_resourceOptionsConfig = {
   executor: executor,
   name: "left_arm",
@@ -559,16 +554,15 @@ const left_arm_resourceOptionsConfig = {
     canUpdate: true,
     canDelete: true
   },
-  uniques: left_armUniques,
+  uniques: [{
+    attributes: left_armUniques_0_attributes,
+    isPrimary: true
+  }, {
+    attributes: ["person_id"]
+  }],
   description: "Tracks metadata about the left arms of various people"
 };
-const personUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}, {
-  attributes: ["email"],
-  isIdentifier: true
-}];
+const personUniques_0_attributes = ["id"];
 const person_resourceOptionsConfig = {
   executor: executor,
   name: "person",
@@ -586,13 +580,16 @@ const person_resourceOptionsConfig = {
     canUpdate: true,
     canDelete: true
   },
-  uniques: personUniques,
+  uniques: [{
+    attributes: personUniques_0_attributes,
+    isPrimary: true
+  }, {
+    attributes: ["email"],
+    isIdentifier: true
+  }],
   description: "Person test comment"
 };
-const person_secretUniques = [{
-  attributes: ["person_id"],
-  isPrimary: true
-}];
+const person_secretUniques_0_attributes = ["person_id"];
 const person_secret_resourceOptionsConfig = {
   executor: executor,
   name: "person_secret",
@@ -613,13 +610,13 @@ const person_secret_resourceOptionsConfig = {
     canUpdate: false,
     canDelete: true
   },
-  uniques: person_secretUniques,
+  uniques: [{
+    attributes: person_secretUniques_0_attributes,
+    isPrimary: true
+  }],
   description: "Tracks the person's secret"
 };
-const compound_keyUniques = [{
-  attributes: ["person_id_1", "person_id_2"],
-  isPrimary: true
-}];
+const compound_keyUniques_0_attributes = ["person_id_1", "person_id_2"];
 const compound_key_resourceOptionsConfig = {
   executor: executor,
   name: "compound_key",
@@ -637,7 +634,10 @@ const compound_key_resourceOptionsConfig = {
     canUpdate: false,
     canDelete: false
   },
-  uniques: compound_keyUniques
+  uniques: [{
+    attributes: compound_keyUniques_0_attributes,
+    isPrimary: true
+  }]
 };
 const post_with_suffixFunctionIdentifer = sql.identifier("a", "post_with_suffix");
 const current_user_idFunctionIdentifer = sql.identifier("c", "current_user_id");
@@ -944,7 +944,7 @@ const nodeIdHandler_Post = makeTableNodeIdHandler({
   identifier: "posts",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_postPgResource,
-  pk: postUniques[0].attributes
+  pk: postUniques_0_attributes
 });
 const specForHandlerCache = new Map();
 function specForHandler(handler) {
@@ -978,7 +978,7 @@ const nodeIdHandler_LeftArm = makeTableNodeIdHandler({
   identifier: "left_arms",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_left_armPgResource,
-  pk: left_armUniques[0].attributes
+  pk: left_armUniques_0_attributes
 });
 const nodeFetcher_LeftArm = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_LeftArm));
@@ -989,7 +989,7 @@ const nodeIdHandler_Person = makeTableNodeIdHandler({
   identifier: "people",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_personPgResource,
-  pk: personUniques[0].attributes
+  pk: personUniques_0_attributes
 });
 const nodeFetcher_Person = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Person));
@@ -1000,7 +1000,7 @@ const nodeIdHandler_PersonSecret = makeTableNodeIdHandler({
   identifier: "person_secrets",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_person_secretPgResource,
-  pk: person_secretUniques[0].attributes,
+  pk: person_secretUniques_0_attributes,
   deprecationReason: "This is deprecated (comment on table c.person_secret)."
 });
 const nodeFetcher_PersonSecret = (handler => {
@@ -1220,7 +1220,7 @@ const pgMutationPayloadEdge = (resource, pkAttributes, $mutation, fieldArgs) => 
   const $connection = connection($select);
   return new EdgeStep($connection, first($connection));
 };
-const LeftArmIdentityPayload_leftArmEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_left_armPgResource, left_armUniques[0].attributes, $mutation, fieldArgs);
+const LeftArmIdentityPayload_leftArmEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_left_armPgResource, left_armUniques_0_attributes, $mutation, fieldArgs);
 const LeftArmIdentityPayload_personByPersonIdPlan = $record => resource_personPgResource.get({
   id: $record.get("result").get("person_id")
 });
@@ -1245,7 +1245,7 @@ function applyCreateFields(qb, arg) {
     return qb.setBuilder();
   }
 }
-const CreatePersonPayload_personEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_personPgResource, personUniques[0].attributes, $mutation, fieldArgs);
+const CreatePersonPayload_personEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_personPgResource, personUniques_0_attributes, $mutation, fieldArgs);
 function PersonInput_nameApply(obj, val, info) {
   obj.set("person_full_name", bakedInputRuntime(info.schema, info.field.type, val));
 }
@@ -1261,7 +1261,7 @@ function PersonInput_emailApply(obj, val, info) {
 function PersonInput_siteApply(obj, val, info) {
   obj.set("site", bakedInputRuntime(info.schema, info.field.type, val));
 }
-const CreatePersonSecretPayload_personSecretEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_person_secretPgResource, person_secretUniques[0].attributes, $mutation, fieldArgs);
+const CreatePersonSecretPayload_personSecretEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_person_secretPgResource, person_secretUniques_0_attributes, $mutation, fieldArgs);
 function getClientMutationIdForUpdateOrDeletePlan($mutation) {
   const $result = $mutation.getStepForKey("result");
   return $result.getMeta("clientMutationId");
@@ -2949,7 +2949,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of compound_keyUniques[0].attributes) {
+      for (const pkCol of compound_keyUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_compound_keyPgResource.get(spec);
@@ -3043,7 +3043,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of left_armUniques[0].attributes) {
+      for (const pkCol of left_armUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_left_armPgResource.get(spec);
@@ -3134,7 +3134,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of personUniques[0].attributes) {
+      for (const pkCol of personUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_personPgResource.get(spec);
@@ -3155,7 +3155,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of person_secretUniques[0].attributes) {
+      for (const pkCol of person_secretUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_person_secretPgResource.get(spec);
@@ -3185,7 +3185,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of postUniques[0].attributes) {
+      for (const pkCol of postUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_postPgResource.get(spec);
@@ -3608,7 +3608,7 @@ export const enums = {
         });
       },
       PRIMARY_KEY_ASC(queryBuilder) {
-        left_armUniques[0].attributes.forEach(attributeName => {
+        left_armUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -3617,7 +3617,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        left_armUniques[0].attributes.forEach(attributeName => {
+        left_armUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -3718,7 +3718,7 @@ export const enums = {
         });
       },
       PRIMARY_KEY_ASC(queryBuilder) {
-        personUniques[0].attributes.forEach(attributeName => {
+        personUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -3727,7 +3727,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        personUniques[0].attributes.forEach(attributeName => {
+        personUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -3778,7 +3778,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_ASC(queryBuilder) {
-        person_secretUniques[0].attributes.forEach(attributeName => {
+        person_secretUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -3787,7 +3787,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        person_secretUniques[0].attributes.forEach(attributeName => {
+        person_secretUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -3850,7 +3850,7 @@ export const enums = {
       ID_ASC: PostsOrderBy_ID_ASCApply,
       ID_DESC: PostsOrderBy_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        postUniques[0].attributes.forEach(attributeName => {
+        postUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -3859,7 +3859,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        postUniques[0].attributes.forEach(attributeName => {
+        postUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"

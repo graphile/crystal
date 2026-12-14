@@ -304,22 +304,10 @@ const typesCodec = recordCodec({
   },
   executor: executor
 });
-const always_as_identityUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
-const by_default_as_identityUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
-const networkUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
-const typesUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
+const always_as_identityUniques_0_attributes = ["id"];
+const by_default_as_identityUniques_0_attributes = ["id"];
+const networkUniques_0_attributes = ["id"];
+const typesUniques_0_attributes = ["id"];
 const registry = makeRegistry({
   pgExecutors: {
     __proto__: null,
@@ -366,7 +354,10 @@ const registry = makeRegistry({
           name: "always_as_identity"
         }
       },
-      uniques: always_as_identityUniques
+      uniques: [{
+        attributes: always_as_identityUniques_0_attributes,
+        isPrimary: true
+      }]
     },
     by_default_as_identity: {
       executor: executor,
@@ -381,7 +372,10 @@ const registry = makeRegistry({
           name: "by_default_as_identity"
         }
       },
-      uniques: by_default_as_identityUniques
+      uniques: [{
+        attributes: by_default_as_identityUniques_0_attributes,
+        isPrimary: true
+      }]
     },
     network: {
       executor: executor,
@@ -396,7 +390,10 @@ const registry = makeRegistry({
           name: "network"
         }
       },
-      uniques: networkUniques
+      uniques: [{
+        attributes: networkUniques_0_attributes,
+        isPrimary: true
+      }]
     },
     types: {
       executor: executor,
@@ -411,7 +408,10 @@ const registry = makeRegistry({
           name: "types"
         }
       },
-      uniques: typesUniques
+      uniques: [{
+        attributes: typesUniques_0_attributes,
+        isPrimary: true
+      }]
     }
   },
   pgRelations: {
@@ -456,7 +456,7 @@ const nodeIdHandler_AlwaysAsIdentity = makeTableNodeIdHandler({
   identifier: "always_as_identities",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_always_as_identityPgResource,
-  pk: always_as_identityUniques[0].attributes
+  pk: always_as_identityUniques_0_attributes
 });
 const specForHandlerCache = new Map();
 function specForHandler(handler) {
@@ -490,7 +490,7 @@ const nodeIdHandler_ByDefaultAsIdentity = makeTableNodeIdHandler({
   identifier: "by_default_as_identities",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_by_default_as_identityPgResource,
-  pk: by_default_as_identityUniques[0].attributes
+  pk: by_default_as_identityUniques_0_attributes
 });
 const nodeFetcher_ByDefaultAsIdentity = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_ByDefaultAsIdentity));
@@ -501,7 +501,7 @@ const nodeIdHandler_Network = makeTableNodeIdHandler({
   identifier: "networks",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_networkPgResource,
-  pk: networkUniques[0].attributes
+  pk: networkUniques_0_attributes
 });
 const nodeFetcher_Network = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Network));
@@ -512,7 +512,7 @@ const nodeIdHandler_Type = makeTableNodeIdHandler({
   identifier: "types",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_typesPgResource,
-  pk: typesUniques[0].attributes
+  pk: typesUniques_0_attributes
 });
 const nodeFetcher_Type = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Type));
@@ -664,7 +664,7 @@ const pgMutationPayloadEdge = (resource, pkAttributes, $mutation, fieldArgs) => 
   const $connection = connection($select);
   return new EdgeStep($connection, first($connection));
 };
-const CreateAlwaysAsIdentityPayload_alwaysAsIdentityEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_always_as_identityPgResource, always_as_identityUniques[0].attributes, $mutation, fieldArgs);
+const CreateAlwaysAsIdentityPayload_alwaysAsIdentityEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_always_as_identityPgResource, always_as_identityUniques_0_attributes, $mutation, fieldArgs);
 function applyClientMutationIdForCreate(qb, val) {
   qb.setMeta("clientMutationId", val);
 }
@@ -676,11 +676,11 @@ function applyCreateFields(qb, arg) {
 function AlwaysAsIdentityInput_tApply(obj, val, info) {
   obj.set("t", bakedInputRuntime(info.schema, info.field.type, val));
 }
-const CreateByDefaultAsIdentityPayload_byDefaultAsIdentityEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_by_default_as_identityPgResource, by_default_as_identityUniques[0].attributes, $mutation, fieldArgs);
+const CreateByDefaultAsIdentityPayload_byDefaultAsIdentityEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_by_default_as_identityPgResource, by_default_as_identityUniques_0_attributes, $mutation, fieldArgs);
 function ByDefaultAsIdentityInput_idApply(obj, val, info) {
   obj.set("id", bakedInputRuntime(info.schema, info.field.type, val));
 }
-const CreateNetworkPayload_networkEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_networkPgResource, networkUniques[0].attributes, $mutation, fieldArgs);
+const CreateNetworkPayload_networkEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_networkPgResource, networkUniques_0_attributes, $mutation, fieldArgs);
 function NetworkInput_inetApply(obj, val, info) {
   obj.set("inet", bakedInputRuntime(info.schema, info.field.type, val));
 }
@@ -693,7 +693,7 @@ function NetworkInput_macaddrApply(obj, val, info) {
 function NetworkInput_macaddr8Apply(obj, val, info) {
   obj.set("macaddr8", bakedInputRuntime(info.schema, info.field.type, val));
 }
-const CreateTypePayload_typeEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_typesPgResource, typesUniques[0].attributes, $mutation, fieldArgs);
+const CreateTypePayload_typeEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_typesPgResource, typesUniques_0_attributes, $mutation, fieldArgs);
 function TypeInput_regroleApply(obj, val, info) {
   obj.set("regrole", bakedInputRuntime(info.schema, info.field.type, val));
 }
@@ -2491,7 +2491,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of always_as_identityUniques[0].attributes) {
+      for (const pkCol of always_as_identityUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_always_as_identityPgResource.get(spec);
@@ -2513,7 +2513,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of by_default_as_identityUniques[0].attributes) {
+      for (const pkCol of by_default_as_identityUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_by_default_as_identityPgResource.get(spec);
@@ -2632,7 +2632,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of networkUniques[0].attributes) {
+      for (const pkCol of networkUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_networkPgResource.get(spec);
@@ -2663,7 +2663,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of typesUniques[0].attributes) {
+      for (const pkCol of typesUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_typesPgResource.get(spec);
@@ -3086,7 +3086,7 @@ export const enums = {
       ID_ASC: AlwaysAsIdentitiesOrderBy_ID_ASCApply,
       ID_DESC: AlwaysAsIdentitiesOrderBy_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        always_as_identityUniques[0].attributes.forEach(attributeName => {
+        always_as_identityUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -3095,7 +3095,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        always_as_identityUniques[0].attributes.forEach(attributeName => {
+        always_as_identityUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -3112,7 +3112,7 @@ export const enums = {
       ID_ASC: AlwaysAsIdentitiesOrderBy_ID_ASCApply,
       ID_DESC: AlwaysAsIdentitiesOrderBy_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        by_default_as_identityUniques[0].attributes.forEach(attributeName => {
+        by_default_as_identityUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -3121,7 +3121,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        by_default_as_identityUniques[0].attributes.forEach(attributeName => {
+        by_default_as_identityUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -3219,7 +3219,7 @@ export const enums = {
         });
       },
       PRIMARY_KEY_ASC(queryBuilder) {
-        networkUniques[0].attributes.forEach(attributeName => {
+        networkUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -3228,7 +3228,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        networkUniques[0].attributes.forEach(attributeName => {
+        networkUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -3255,7 +3255,7 @@ export const enums = {
       ID_ASC: AlwaysAsIdentitiesOrderBy_ID_ASCApply,
       ID_DESC: AlwaysAsIdentitiesOrderBy_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        typesUniques[0].attributes.forEach(attributeName => {
+        typesUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -3264,7 +3264,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        typesUniques[0].attributes.forEach(attributeName => {
+        typesUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"

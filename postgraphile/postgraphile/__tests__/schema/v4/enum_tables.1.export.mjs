@@ -94,7 +94,7 @@ const emptyEnumCodec = recordCodec({
   executor: executor
 });
 const referencingTableIdentifier = sql.identifier("enum_tables", "referencing_table");
-const spec_referencingTable_attributes_enum_1_codec_EnumTheFirstEnum = enumCodec({
+const referencingTableAttributes_enum_1_codec_EnumTheFirstEnum = enumCodec({
   name: "EnumTheFirstEnum",
   identifier: TYPES.text.sqlType,
   values: [{
@@ -124,7 +124,7 @@ const spec_referencingTable_attributes_enum_1_codec_EnumTheFirstEnum = enumCodec
     }
   }
 });
-const spec_referencingTable_attributes_enum_2_codec_EnumTheSecondEnum = enumCodec({
+const referencingTableAttributes_enum_2_codec_EnumTheSecondEnum = enumCodec({
   name: "EnumTheSecondEnum",
   identifier: TYPES.varchar.sqlType,
   values: [{
@@ -154,7 +154,7 @@ const spec_referencingTable_attributes_enum_2_codec_EnumTheSecondEnum = enumCode
     }
   }
 });
-const spec_referencingTable_attributes_enum_3_codec_LotsOfEnumsEnum3Enum = enumCodec({
+const referencingTableAttributes_enum_3_codec_LotsOfEnumsEnum3Enum = enumCodec({
   name: "LotsOfEnumsEnum3Enum",
   identifier: TYPES.bpchar.sqlType,
   values: [{
@@ -184,7 +184,7 @@ const spec_referencingTable_attributes_enum_3_codec_LotsOfEnumsEnum3Enum = enumC
     }
   }
 });
-const spec_referencingTable_attributes_simple_enum_codec_SimpleEnumEnum = enumCodec({
+const referencingTableAttributes_simple_enum_codec_SimpleEnumEnum = enumCodec({
   name: "SimpleEnumEnum",
   identifier: TYPES.text.sqlType,
   values: [{
@@ -225,16 +225,16 @@ const referencingTableCodec = recordCodec({
       hasDefault: true
     },
     enum_1: {
-      codec: spec_referencingTable_attributes_enum_1_codec_EnumTheFirstEnum
+      codec: referencingTableAttributes_enum_1_codec_EnumTheFirstEnum
     },
     enum_2: {
-      codec: spec_referencingTable_attributes_enum_2_codec_EnumTheSecondEnum
+      codec: referencingTableAttributes_enum_2_codec_EnumTheSecondEnum
     },
     enum_3: {
-      codec: spec_referencingTable_attributes_enum_3_codec_LotsOfEnumsEnum3Enum
+      codec: referencingTableAttributes_enum_3_codec_LotsOfEnumsEnum3Enum
     },
     simple_enum: {
-      codec: spec_referencingTable_attributes_simple_enum_codec_SimpleEnumEnum
+      codec: referencingTableAttributes_simple_enum_codec_SimpleEnumEnum
     }
   },
   extensions: {
@@ -312,7 +312,7 @@ const abcdViewCodec = recordCodec({
   executor: executor
 });
 const letterDescriptionsIdentifier = sql.identifier("enum_tables", "letter_descriptions");
-const spec_letterDescriptions_attributes_letter_codec_LetterAToDEnum = enumCodec({
+const letterDescriptionsAttributes_letter_codec_LetterAToDEnum = enumCodec({
   name: "LetterAToDEnum",
   identifier: TYPES.text.sqlType,
   values: [{
@@ -342,7 +342,7 @@ const spec_letterDescriptions_attributes_letter_codec_LetterAToDEnum = enumCodec
     }
   }
 });
-const spec_letterDescriptions_attributes_letter_via_view_codec_LetterAToDViaViewEnum = enumCodec({
+const letterDescriptionsAttributes_letter_via_view_codec_LetterAToDViaViewEnum = enumCodec({
   name: "LetterAToDViaViewEnum",
   identifier: TYPES.text.sqlType,
   values: [{
@@ -383,11 +383,11 @@ const letterDescriptionsCodec = recordCodec({
       hasDefault: true
     },
     letter: {
-      codec: spec_letterDescriptions_attributes_letter_codec_LetterAToDEnum,
+      codec: letterDescriptionsAttributes_letter_codec_LetterAToDEnum,
       notNull: true
     },
     letter_via_view: {
-      codec: spec_letterDescriptions_attributes_letter_via_view_codec_LetterAToDViaViewEnum,
+      codec: letterDescriptionsAttributes_letter_via_view_codec_LetterAToDViaViewEnum,
       notNull: true
     },
     description: {
@@ -545,14 +545,7 @@ const empty_enum_resourceOptionsConfig = {
     isPrimary: true
   }]
 };
-const letter_descriptionsUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}, {
-  attributes: ["letter"]
-}, {
-  attributes: ["letter_via_view"]
-}];
+const letter_descriptionsUniques_0_attributes = ["id"];
 const letter_descriptions_resourceOptionsConfig = {
   executor: executor,
   name: "letter_descriptions",
@@ -569,7 +562,14 @@ const letter_descriptions_resourceOptionsConfig = {
       foreignKey: "(letter_via_view) references enum_tables.abcd_view"
     }
   },
-  uniques: letter_descriptionsUniques
+  uniques: [{
+    attributes: letter_descriptionsUniques_0_attributes,
+    isPrimary: true
+  }, {
+    attributes: ["letter"]
+  }, {
+    attributes: ["letter_via_view"]
+  }]
 };
 const lots_of_enums_resourceOptionsConfig = {
   executor: executor,
@@ -627,10 +627,7 @@ const lots_of_enums_resourceOptionsConfig = {
     }
   }]
 };
-const referencing_tableUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
+const referencing_tableUniques_0_attributes = ["id"];
 const referencing_table_resourceOptionsConfig = {
   executor: executor,
   name: "referencing_table",
@@ -644,7 +641,10 @@ const referencing_table_resourceOptionsConfig = {
       name: "referencing_table"
     }
   },
-  uniques: referencing_tableUniques
+  uniques: [{
+    attributes: referencing_tableUniques_0_attributes,
+    isPrimary: true
+  }]
 };
 const simple_enum_resourceOptionsConfig = {
   executor: executor,
@@ -682,15 +682,15 @@ const registry = makeRegistry({
     emptyEnum: emptyEnumCodec,
     int4: TYPES.int,
     referencingTable: referencingTableCodec,
-    EnumTheFirstEnum: spec_referencingTable_attributes_enum_1_codec_EnumTheFirstEnum,
-    EnumTheSecondEnum: spec_referencingTable_attributes_enum_2_codec_EnumTheSecondEnum,
-    LotsOfEnumsEnum3Enum: spec_referencingTable_attributes_enum_3_codec_LotsOfEnumsEnum3Enum,
-    SimpleEnumEnum: spec_referencingTable_attributes_simple_enum_codec_SimpleEnumEnum,
+    EnumTheFirstEnum: referencingTableAttributes_enum_1_codec_EnumTheFirstEnum,
+    EnumTheSecondEnum: referencingTableAttributes_enum_2_codec_EnumTheSecondEnum,
+    LotsOfEnumsEnum3Enum: referencingTableAttributes_enum_3_codec_LotsOfEnumsEnum3Enum,
+    SimpleEnumEnum: referencingTableAttributes_simple_enum_codec_SimpleEnumEnum,
     abcd: abcdCodec,
     abcdView: abcdViewCodec,
     letterDescriptions: letterDescriptionsCodec,
-    LetterAToDEnum: spec_letterDescriptions_attributes_letter_codec_LetterAToDEnum,
-    LetterAToDViaViewEnum: spec_letterDescriptions_attributes_letter_via_view_codec_LetterAToDViaViewEnum,
+    LetterAToDEnum: letterDescriptionsAttributes_letter_codec_LetterAToDEnum,
+    LetterAToDViaViewEnum: letterDescriptionsAttributes_letter_via_view_codec_LetterAToDViaViewEnum,
     lotsOfEnums: lotsOfEnumsCodec,
     simpleEnum: simpleEnumCodec,
     EmptyEnumEnum: enumCodec({
@@ -935,7 +935,7 @@ const nodeIdHandler_LetterDescription = makeTableNodeIdHandler({
   identifier: "letter_descriptions",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_letter_descriptionsPgResource,
-  pk: letter_descriptionsUniques[0].attributes
+  pk: letter_descriptionsUniques_0_attributes
 });
 const specForHandlerCache = new Map();
 function specForHandler(handler) {
@@ -969,7 +969,7 @@ const nodeIdHandler_ReferencingTable = makeTableNodeIdHandler({
   identifier: "referencing_tables",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_referencing_tablePgResource,
-  pk: referencing_tableUniques[0].attributes
+  pk: referencing_tableUniques_0_attributes
 });
 const nodeFetcher_ReferencingTable = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_ReferencingTable));
@@ -1143,7 +1143,7 @@ const pgMutationPayloadEdge = (resource, pkAttributes, $mutation, fieldArgs) => 
   const $connection = connection($select);
   return new EdgeStep($connection, first($connection));
 };
-const CreateLetterDescriptionPayload_letterDescriptionEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_letter_descriptionsPgResource, letter_descriptionsUniques[0].attributes, $mutation, fieldArgs);
+const CreateLetterDescriptionPayload_letterDescriptionEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_letter_descriptionsPgResource, letter_descriptionsUniques_0_attributes, $mutation, fieldArgs);
 function applyCreateFields(qb, arg) {
   if (arg != null) {
     return qb.setBuilder();
@@ -1158,7 +1158,7 @@ function LetterDescriptionInput_letterViaViewApply(obj, val, info) {
 function LetterDescriptionInput_descriptionApply(obj, val, info) {
   obj.set("description", bakedInputRuntime(info.schema, info.field.type, val));
 }
-const CreateReferencingTablePayload_referencingTableEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_referencing_tablePgResource, referencing_tableUniques[0].attributes, $mutation, fieldArgs);
+const CreateReferencingTablePayload_referencingTableEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_referencing_tablePgResource, referencing_tableUniques_0_attributes, $mutation, fieldArgs);
 function getClientMutationIdForUpdateOrDeletePlan($mutation) {
   const $result = $mutation.getStepForKey("result");
   return $result.getMeta("clientMutationId");
@@ -2391,7 +2391,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of letter_descriptionsUniques[0].attributes) {
+      for (const pkCol of letter_descriptionsUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_letter_descriptionsPgResource.get(spec);
@@ -2425,7 +2425,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of referencing_tableUniques[0].attributes) {
+      for (const pkCol of referencing_tableUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_referencing_tablePgResource.get(spec);
@@ -2538,10 +2538,10 @@ export const inputObjects = {
       },
       id: LetterDescriptionCondition_idApply,
       letter($condition, val) {
-        return applyAttributeCondition("letter", spec_letterDescriptions_attributes_letter_codec_LetterAToDEnum, $condition, val);
+        return applyAttributeCondition("letter", letterDescriptionsAttributes_letter_codec_LetterAToDEnum, $condition, val);
       },
       letterViaView($condition, val) {
-        return applyAttributeCondition("letter_via_view", spec_letterDescriptions_attributes_letter_via_view_codec_LetterAToDViaViewEnum, $condition, val);
+        return applyAttributeCondition("letter_via_view", letterDescriptionsAttributes_letter_via_view_codec_LetterAToDViaViewEnum, $condition, val);
       }
     }
   },
@@ -2566,17 +2566,17 @@ export const inputObjects = {
   ReferencingTableCondition: {
     plans: {
       enum1($condition, val) {
-        return applyAttributeCondition("enum_1", spec_referencingTable_attributes_enum_1_codec_EnumTheFirstEnum, $condition, val);
+        return applyAttributeCondition("enum_1", referencingTableAttributes_enum_1_codec_EnumTheFirstEnum, $condition, val);
       },
       enum2($condition, val) {
-        return applyAttributeCondition("enum_2", spec_referencingTable_attributes_enum_2_codec_EnumTheSecondEnum, $condition, val);
+        return applyAttributeCondition("enum_2", referencingTableAttributes_enum_2_codec_EnumTheSecondEnum, $condition, val);
       },
       enum3($condition, val) {
-        return applyAttributeCondition("enum_3", spec_referencingTable_attributes_enum_3_codec_LotsOfEnumsEnum3Enum, $condition, val);
+        return applyAttributeCondition("enum_3", referencingTableAttributes_enum_3_codec_LotsOfEnumsEnum3Enum, $condition, val);
       },
       id: LetterDescriptionCondition_idApply,
       simpleEnum($condition, val) {
-        return applyAttributeCondition("simple_enum", spec_referencingTable_attributes_simple_enum_codec_SimpleEnumEnum, $condition, val);
+        return applyAttributeCondition("simple_enum", referencingTableAttributes_simple_enum_codec_SimpleEnumEnum, $condition, val);
       }
     }
   },
@@ -2732,7 +2732,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_ASC(queryBuilder) {
-        letter_descriptionsUniques[0].attributes.forEach(attributeName => {
+        letter_descriptionsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -2741,7 +2741,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        letter_descriptionsUniques[0].attributes.forEach(attributeName => {
+        letter_descriptionsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -2808,7 +2808,7 @@ export const enums = {
       ID_ASC: LetterDescriptionsOrderBy_ID_ASCApply,
       ID_DESC: LetterDescriptionsOrderBy_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        referencing_tableUniques[0].attributes.forEach(attributeName => {
+        referencing_tableUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -2817,7 +2817,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        referencing_tableUniques[0].attributes.forEach(attributeName => {
+        referencing_tableUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"

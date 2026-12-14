@@ -372,20 +372,8 @@ const tvShowsCodec = recordCodec({
   },
   executor: executor
 });
-const filmsUniques = [{
-  attributes: ["code"],
-  isPrimary: true
-}];
-const personUniques = [{
-  attributes: ["id"],
-  isPrimary: true,
-  extensions: {
-    tags: {
-      __proto__: null,
-      fieldName: "findPersonById"
-    }
-  }
-}];
+const filmsUniques_0_attributes = ["code"];
+const personUniques_0_attributes = ["id"];
 const person_resourceOptionsConfig = {
   executor: executor,
   name: "person",
@@ -399,12 +387,18 @@ const person_resourceOptionsConfig = {
       name: "person"
     }
   },
-  uniques: personUniques
+  uniques: [{
+    attributes: personUniques_0_attributes,
+    isPrimary: true,
+    extensions: {
+      tags: {
+        __proto__: null,
+        fieldName: "findPersonById"
+      }
+    }
+  }]
 };
-const postUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
+const postUniques_0_attributes = ["id"];
 const post_resourceOptionsConfig = {
   executor: executor,
   name: "post",
@@ -418,12 +412,12 @@ const post_resourceOptionsConfig = {
       name: "post"
     }
   },
-  uniques: postUniques
+  uniques: [{
+    attributes: postUniques_0_attributes,
+    isPrimary: true
+  }]
 };
-const studiosUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
+const studiosUniques_0_attributes = ["id"];
 const studios_resourceOptionsConfig = {
   executor: executor,
   name: "studios",
@@ -437,12 +431,12 @@ const studios_resourceOptionsConfig = {
       name: "studios"
     }
   },
-  uniques: studiosUniques
+  uniques: [{
+    attributes: studiosUniques_0_attributes,
+    isPrimary: true
+  }]
 };
-const tv_episodesUniques = [{
-  attributes: ["code"],
-  isPrimary: true
-}];
+const tv_episodesUniques_0_attributes = ["code"];
 const tv_episodes_resourceOptionsConfig = {
   executor: executor,
   name: "tv_episodes",
@@ -456,12 +450,12 @@ const tv_episodes_resourceOptionsConfig = {
       name: "tv_episodes"
     }
   },
-  uniques: tv_episodesUniques
+  uniques: [{
+    attributes: tv_episodesUniques_0_attributes,
+    isPrimary: true
+  }]
 };
-const tv_showsUniques = [{
-  attributes: ["code"],
-  isPrimary: true
-}];
+const tv_showsUniques_0_attributes = ["code"];
 const tv_shows_resourceOptionsConfig = {
   executor: executor,
   name: "tv_shows",
@@ -475,7 +469,10 @@ const tv_shows_resourceOptionsConfig = {
       name: "tv_shows"
     }
   },
-  uniques: tv_showsUniques
+  uniques: [{
+    attributes: tv_showsUniques_0_attributes,
+    isPrimary: true
+  }]
 };
 const authenticateFunctionIdentifer = sql.identifier("d", "authenticate");
 const getflambleFunctionIdentifer = sql.identifier("d", "getflamble");
@@ -517,7 +514,10 @@ const registry = makeRegistry({
           name: "films"
         }
       },
-      uniques: filmsUniques
+      uniques: [{
+        attributes: filmsUniques_0_attributes,
+        isPrimary: true
+      }]
     },
     renamed_table: {
       executor: executor,
@@ -811,7 +811,7 @@ const nodeIdHandler_Person = makeTableNodeIdHandler({
   identifier: "people",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_personPgResource,
-  pk: personUniques[0].attributes
+  pk: personUniques_0_attributes
 });
 const specForHandlerCache = new Map();
 function specForHandler(handler) {
@@ -900,7 +900,7 @@ const nodeIdHandler_Film = makeTableNodeIdHandler({
   identifier: "films",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_filmsPgResource,
-  pk: filmsUniques[0].attributes
+  pk: filmsUniques_0_attributes
 });
 const nodeFetcher_Film = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Film));
@@ -915,7 +915,7 @@ const nodeIdHandler_Post = makeTableNodeIdHandler({
   identifier: "posts",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_postPgResource,
-  pk: postUniques[0].attributes
+  pk: postUniques_0_attributes
 });
 const nodeFetcher_Post = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Post));
@@ -926,7 +926,7 @@ const nodeIdHandler_Studio = makeTableNodeIdHandler({
   identifier: "studios",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_studiosPgResource,
-  pk: studiosUniques[0].attributes
+  pk: studiosUniques_0_attributes
 });
 const nodeFetcher_Studio = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Studio));
@@ -937,7 +937,7 @@ const nodeIdHandler_TvEpisode = makeTableNodeIdHandler({
   identifier: "tv_episodes",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_tv_episodesPgResource,
-  pk: tv_episodesUniques[0].attributes
+  pk: tv_episodesUniques_0_attributes
 });
 const nodeFetcher_TvEpisode = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_TvEpisode));
@@ -948,7 +948,7 @@ const nodeIdHandler_TvShow = makeTableNodeIdHandler({
   identifier: "tv_shows",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_tv_showsPgResource,
-  pk: tv_showsUniques[0].attributes
+  pk: tv_showsUniques_0_attributes
 });
 const nodeFetcher_TvShow = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_TvShow));
@@ -1192,7 +1192,7 @@ const pgMutationPayloadEdge = (resource, pkAttributes, $mutation, fieldArgs) => 
   const $connection = connection($select);
   return new EdgeStep($connection, first($connection));
 };
-const CreateFilmPayload_filmEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_filmsPgResource, filmsUniques[0].attributes, $mutation, fieldArgs);
+const CreateFilmPayload_filmEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_filmsPgResource, filmsUniques_0_attributes, $mutation, fieldArgs);
 function applyCreateFields(qb, arg) {
   if (arg != null) {
     return qb.setBuilder();
@@ -1204,7 +1204,7 @@ function FilmInput_codeApply(obj, val, info) {
 function FilmInput_titleApply(obj, val, info) {
   obj.set("title", bakedInputRuntime(info.schema, info.field.type, val));
 }
-const CreatePersonPayload_personEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_personPgResource, personUniques[0].attributes, $mutation, fieldArgs);
+const CreatePersonPayload_personEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_personPgResource, personUniques_0_attributes, $mutation, fieldArgs);
 function PersonInput_idApply(obj, val, info) {
   obj.set("id", bakedInputRuntime(info.schema, info.field.type, val));
 }
@@ -1220,7 +1220,7 @@ function PersonInput_colNoOrderApply(obj, val, info) {
 function PersonInput_colNoFilterApply(obj, val, info) {
   obj.set("col_no_filter", bakedInputRuntime(info.schema, info.field.type, val));
 }
-const CreatePostPayload_postEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_postPgResource, postUniques[0].attributes, $mutation, fieldArgs);
+const CreatePostPayload_postEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_postPgResource, postUniques_0_attributes, $mutation, fieldArgs);
 const CreatePostPayload_authorPlan = $record => resource_personPgResource.get({
   id: $record.get("result").get("author_id")
 });
@@ -1230,18 +1230,18 @@ function PostInput_bodyApply(obj, val, info) {
 function PostInput_authorIdApply(obj, val, info) {
   obj.set("author_id", bakedInputRuntime(info.schema, info.field.type, val));
 }
-const CreateStudioPayload_studioEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_studiosPgResource, studiosUniques[0].attributes, $mutation, fieldArgs);
+const CreateStudioPayload_studioEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_studiosPgResource, studiosUniques_0_attributes, $mutation, fieldArgs);
 function StudioInput_nameApply(obj, val, info) {
   obj.set("name", bakedInputRuntime(info.schema, info.field.type, val));
 }
-const CreateTvEpisodePayload_tvEpisodeEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_tv_episodesPgResource, tv_episodesUniques[0].attributes, $mutation, fieldArgs);
+const CreateTvEpisodePayload_tvEpisodeEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_tv_episodesPgResource, tv_episodesUniques_0_attributes, $mutation, fieldArgs);
 const CreateTvEpisodePayload_tvShowByShowIdPlan = $record => resource_tv_showsPgResource.get({
   code: $record.get("result").get("show_id")
 });
 function TvEpisodeInput_showIdApply(obj, val, info) {
   obj.set("show_id", bakedInputRuntime(info.schema, info.field.type, val));
 }
-const CreateTvShowPayload_tvShowEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_tv_showsPgResource, tv_showsUniques[0].attributes, $mutation, fieldArgs);
+const CreateTvShowPayload_tvShowEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_tv_showsPgResource, tv_showsUniques_0_attributes, $mutation, fieldArgs);
 const CreateTvShowPayload_studioByStudioIdPlan = $record => resource_studiosPgResource.get({
   id: $record.get("result").get("studio_id")
 });
@@ -4225,7 +4225,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of filmsUniques[0].attributes) {
+      for (const pkCol of filmsUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_filmsPgResource.get(spec);
@@ -4319,7 +4319,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of personUniques[0].attributes) {
+      for (const pkCol of personUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_personPgResource.get(spec);
@@ -4343,7 +4343,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of postUniques[0].attributes) {
+      for (const pkCol of postUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_postPgResource.get(spec);
@@ -4396,7 +4396,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of studiosUniques[0].attributes) {
+      for (const pkCol of studiosUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_studiosPgResource.get(spec);
@@ -4426,7 +4426,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of tv_episodesUniques[0].attributes) {
+      for (const pkCol of tv_episodesUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_tv_episodesPgResource.get(spec);
@@ -4473,7 +4473,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of tv_showsUniques[0].attributes) {
+      for (const pkCol of tv_showsUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_tv_showsPgResource.get(spec);
@@ -4949,7 +4949,7 @@ export const enums = {
       CODE_ASC: TvEpisodesOrderBy_CODE_ASCApply,
       CODE_DESC: TvEpisodesOrderBy_CODE_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        filmsUniques[0].attributes.forEach(attributeName => {
+        filmsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -4958,7 +4958,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        filmsUniques[0].attributes.forEach(attributeName => {
+        filmsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -5047,7 +5047,7 @@ export const enums = {
         });
       },
       PRIMARY_KEY_ASC(queryBuilder) {
-        personUniques[0].attributes.forEach(attributeName => {
+        personUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -5056,7 +5056,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        personUniques[0].attributes.forEach(attributeName => {
+        personUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -5095,7 +5095,7 @@ export const enums = {
       ID_ASC: PostsOrderBy_ID_ASCApply,
       ID_DESC: PostsOrderBy_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        postUniques[0].attributes.forEach(attributeName => {
+        postUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -5104,7 +5104,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        postUniques[0].attributes.forEach(attributeName => {
+        postUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -5147,7 +5147,7 @@ export const enums = {
         });
       },
       PRIMARY_KEY_ASC(queryBuilder) {
-        studiosUniques[0].attributes.forEach(attributeName => {
+        studiosUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -5156,7 +5156,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        studiosUniques[0].attributes.forEach(attributeName => {
+        studiosUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -5171,7 +5171,7 @@ export const enums = {
       CODE_ASC: TvEpisodesOrderBy_CODE_ASCApply,
       CODE_DESC: TvEpisodesOrderBy_CODE_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        tv_episodesUniques[0].attributes.forEach(attributeName => {
+        tv_episodesUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -5180,7 +5180,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        tv_episodesUniques[0].attributes.forEach(attributeName => {
+        tv_episodesUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -5209,7 +5209,7 @@ export const enums = {
       CODE_ASC: TvEpisodesOrderBy_CODE_ASCApply,
       CODE_DESC: TvEpisodesOrderBy_CODE_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        tv_showsUniques[0].attributes.forEach(attributeName => {
+        tv_showsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -5218,7 +5218,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        tv_showsUniques[0].attributes.forEach(attributeName => {
+        tv_showsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
