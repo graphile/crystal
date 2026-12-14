@@ -747,6 +747,9 @@ export function getChildBucketAndIndex(
           );
         }
         if (!(out.length > arrayIndex)) {
+          // A sibling list can be shorter and lead to the same combined
+          // layer. Its path doesn't have an item at this index.
+          if (paths.length > 1) continue toNextPath;
           throw new Error(
             `GrafastInternalError<1f596c22-368b-4d0d-94df-fb3df632b064>: Attempted to retrieve array index '${arrayIndex}' which is out of bounds of array with length '${out.length}'`,
           );
