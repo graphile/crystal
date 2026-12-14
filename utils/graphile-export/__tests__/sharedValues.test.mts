@@ -22,20 +22,20 @@ for (const optimizeLoops of [0, 2]) {
     assert.ok(Object.isFrozen(config.forward.names));
     assert.notEqual(config.forward.names, config.other);
   });
-}
 
-test("declares a shared value before a factory that uses it", async () => {
-  const names = ["id"];
-  const input = {
-    names,
-    nested: EXPORTABLE((keys) => ({ keys }), [names]),
-  };
-  const { code } = await exportValueAsString("config", input, {
-    optimizeLoops: 0,
+  test(`preserves a value shared with a factory (${optimizeLoops} optimization passes)`, async () => {
+    const names = ["id"];
+    const input = {
+      names,
+      nested: EXPORTABLE((keys) => ({ keys }), [names]),
+    };
+    const { code } = await exportValueAsString("config", input, {
+      optimizeLoops,
+    });
+    const { config } = await runModule<{ config: typeof input }>(
+      code,
+      "config.mjs",
+    );
+    assert.equal(config.names, config.nested.keys);
   });
-  const { config } = await runModule<{ config: typeof input }>(
-    code,
-    "config.mjs",
-  );
-  assert.equal(config.names, config.nested.keys);
-});
+}

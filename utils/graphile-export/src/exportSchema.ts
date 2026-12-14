@@ -117,42 +117,50 @@ function locationHintToIdentifierName(locationHint: string): string {
   return result;
 }
 
+const ignoredConstructorNames = ["Array", "Object", "Set", "Map"];
+
+// A nested value can have a "name" property containing arbitrary data.
+function stringName(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
 function getNameForThing(
   thing: any,
   locationHint: string,
   baseNameHint: string,
 ): string {
-  if (thing.$exporter$name) {
-    return thing.$exporter$name;
+  const exporterName = stringName(thing.$exporter$name);
+  if (exporterName !== null) {
+    return exporterName;
   } else if (typeof thing === "function") {
-    if (baseNameHint) {
+    if (baseNameHint.length > 0) {
       return baseNameHint;
     }
-    const thingName = (thing as any).name ?? (thing as any).displayName ?? null;
-    if (thingName) {
-      return (baseNameHint ? baseNameHint + "-" : "") + thingName;
-    }
-    return locationHintToIdentifierName(locationHint);
+    return (
+      stringName(thing.name) ??
+      stringName(thing.displayName) ??
+      locationHintToIdentifierName(locationHint)
+    );
   } else {
     const thingConstructor = thing.constructor;
     const thingConstructorNameRaw =
-      thingConstructor?.$exporter$name ??
-      thingConstructor?.name ??
-      thingConstructor?.displayName ??
-      null;
-    const thingConstructorName = ["Array", "Object", "Set", "Map"].includes(
-      thingConstructorNameRaw,
-    )
-      ? null
-      : thingConstructorNameRaw;
-    const thingName = (thing as any).name ?? (thing as any).displayName ?? null;
+      stringName(thingConstructor?.$exporter$name) ??
+      stringName(thingConstructor?.name) ??
+      stringName(thingConstructor?.displayName);
+    const thingConstructorName =
+      thingConstructorNameRaw === null ||
+      ignoredConstructorNames.includes(thingConstructorNameRaw)
+        ? null
+        : thingConstructorNameRaw;
+    const thingName = stringName(thing.name) ?? stringName(thing.displayName);
     const name =
-      thingConstructorName && thingName
+      thingConstructorName !== null && thingName !== null
         ? `${thingName}${thingConstructorName}`
-        : (thingName ?? thingConstructorName ?? null);
-    return baseNameHint || name
-      ? (baseNameHint ?? "") + (baseNameHint && name ? "-" : "") + (name ?? "")
-      : "value";
+        : (thingName ?? thingConstructorName);
+    if (baseNameHint.length === 0) {
+      return name ?? "value";
+    }
+    return name === null ? baseNameHint : `${baseNameHint}-${name}`;
   }
 }
 
@@ -249,14 +257,6 @@ for (const reservedWord of reservedWords) {
 }
 Object.freeze(RESERVED_VARIABLES);
 
-interface InlineValue {
-  reference: t.MemberExpression;
-  expression: t.Expression;
-  identifier: t.Identifier | undefined;
-  nameHint: string;
-  statementIndex: number;
-}
-
 class CodegenFile {
   _variables: {
     [name: string]: true;
@@ -290,8 +290,6 @@ class CodegenFile {
   _statements: t.Statement[] = [];
 
   _values: Map<any, t.Expression> = new Map();
-  _inlineValues: InlineValue[] = [];
-  _pendingValues = new Map<t.MemberExpression, InlineValue>();
 
   _funcToAstCache: Map<AnyFunction, FunctionExpressionIncludingAttributes> =
     new Map();
@@ -986,7 +984,6 @@ function _convertToAST(
   locationHint: string,
   nameHint: string,
   depth: number,
-  reference: t.Expression,
 ): t.Expression {
   const wk = importWellKnownOrFactory(file, thing, locationHint, nameHint);
   if (wk) return wk;
@@ -995,51 +992,14 @@ function _convertToAST(
       `The value at ${locationHint} is forbidden from being exported; please be more specific in your EXPORTABLE factories!`,
     );
   }
-  const handleSubvalue = (
-    value: any,
-    tKey: t.Expression,
-    key: string | number,
-  ) => {
-    const existingIdentifier = getExistingIdentifier(file, value);
-    if (existingIdentifier) {
-      return existingIdentifier;
-    } else if (isExportedFromFactory(value)) {
-      const val = convertToIdentifierViaAST(
-        file,
-        value,
-        nameHint + `.${key}`,
-        locationHint + `[${JSON.stringify(key)}]`,
-        depth + 1,
-      );
-      return val;
-    } else {
-      const newReference = t.memberExpression(
-        reference,
-        tKey,
-        !t.isIdentifier(tKey),
-      );
-      file._values.set(value, newReference);
-      const childName = nameHint + `.${key}`;
-      const val = _convertToAST(
-        file,
-        value,
-        locationHint + `[${JSON.stringify(key)}]`,
-        childName,
-        depth + 1,
-        newReference,
-      );
-      const inline = {
-        reference: newReference,
-        expression: val,
-        identifier: undefined,
-        nameHint: childName,
-        statementIndex: file._statements.length,
-      };
-      file._pendingValues.set(newReference, inline);
-      file._inlineValues.push(inline);
-      return val;
-    }
-  };
+  const handleSubvalue = (value: unknown, key: string | number) =>
+    convertToIdentifierViaAST(
+      file,
+      value,
+      nameHint + `.${key}`,
+      locationHint + `[${JSON.stringify(key)}]`,
+      depth + 1,
+    );
   const handleFreezeOrSeal = (expr: t.Expression) => {
     if (Object.isFrozen(thing)) {
       return t.callExpression(
@@ -1067,14 +1027,7 @@ function _convertToAST(
       }`,
     );
   } else if (Array.isArray(thing)) {
-    return handleFreezeOrSeal(
-      t.arrayExpression(
-        thing.map((entry, i) => {
-          const tKey = identifierOrLiteral(i);
-          return handleSubvalue(entry, tKey, i);
-        }),
-      ),
-    );
+    return handleFreezeOrSeal(t.arrayExpression(thing.map(handleSubvalue)));
   } else if (typeof thing === "function") {
     return func(file, thing as AnyFunction, locationHint, nameHint);
   } else if (isSchema(thing)) {
@@ -1104,7 +1057,7 @@ function _convertToAST(
     const hasUnsafeKeys = entries.some(([key]) => !canBeRegularObjectKey(key));
     entries.forEach(([key, value]) => {
       const tKey = hasUnsafeKeys ? literal(key) : identifierOrLiteral(key);
-      const subvalue = handleSubvalue(value, tKey, key);
+      const subvalue = handleSubvalue(value, key);
       propertyPairs.push([tKey, subvalue]);
     });
     if (prototype === null) {
@@ -1155,14 +1108,6 @@ function _convertToAST(
 const getExistingIdentifier = (file: CodegenFile, thing: unknown) => {
   const existingIdentifier = file._values.get(thing);
   if (existingIdentifier) {
-    if (t.isMemberExpression(existingIdentifier)) {
-      const pending = file._pendingValues.get(existingIdentifier);
-      if (pending !== undefined) {
-        // The enclosing constant isn't initialized yet. Give the shared
-        // value its own binding instead of reading through that constant.
-        return (pending.identifier ??= file.makeVariable(pending.nameHint));
-      }
-    }
     return existingIdentifier;
   }
   if (thing === null) {
@@ -1223,19 +1168,7 @@ function convertToIdentifierViaAST(
   const variableIdentifier = file.makeVariable(nameHint || "value");
   file._values.set(thing, variableIdentifier);
 
-  const firstInlineValue = file._inlineValues.length;
-  const ast = _convertToAST(
-    file,
-    thing,
-    locationHint,
-    nameHint,
-    depth,
-    variableIdentifier,
-  );
-
-  if (file._inlineValues.length > firstInlineValue) {
-    finishInlineValues(file, ast, firstInlineValue);
-  }
+  const ast = _convertToAST(file, thing, locationHint, nameHint, depth);
 
   const existingVariableIdentifier =
     file._convertToIdentifierViaASTCache.get(ast);
@@ -1258,53 +1191,6 @@ function convertToIdentifierViaAST(
     ]),
   );
   return variableIdentifier;
-}
-
-function finishInlineValues(
-  file: CodegenFile,
-  ast: t.Expression,
-  firstInlineValue: number,
-) {
-  // Children finish before their parents. Merge their declarations with
-  // any intervening factory calls in that order, moving each statement at
-  // most once even when the initializer contains many shared values.
-  let replacements: Map<t.Expression, t.Identifier> | undefined;
-  let statements: t.Statement[] | undefined;
-  while (file._inlineValues.length > firstInlineValue) {
-    const { reference, expression, identifier, statementIndex } =
-      file._inlineValues.pop()!;
-    file._pendingValues.delete(reference);
-    if (identifier !== undefined) {
-      (replacements ??= new Map()).set(expression, identifier);
-      statements ??= [];
-      while (file._statements.length > statementIndex) {
-        statements.push(file._statements.pop()!);
-      }
-      statements.push(
-        t.variableDeclaration("const", [
-          t.variableDeclarator(identifier, expression),
-        ]),
-      );
-    }
-  }
-  if (statements !== undefined && replacements !== undefined) {
-    while (statements.length > 0) {
-      file._statements.push(statements.pop()!);
-    }
-    // Replace the first, inline occurrence too. Visit children first in
-    // case both a container and a value inside it were shared.
-    traverse(ast, {
-      noScope: true,
-      Expression: {
-        exit(path) {
-          const identifier = replacements.get(path.node);
-          if (identifier !== undefined) {
-            path.replaceWith(identifier);
-          }
-        },
-      },
-    });
-  }
 }
 
 function configToAST(o: {
