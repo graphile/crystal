@@ -22,10 +22,10 @@ import type {
   PgResourceOptions,
   PgResourceUnique,
   PgSelectSingleStep,
-  PgUnionAllStepMember,
 } from "@dataplan/pg";
 import { getIdentifierUnique } from "@dataplan/pg";
 import type {
+  AbstractTypePlanner,
   DataFromObjectSteps,
   ExecutableStep,
   LambdaStep,
@@ -37,6 +37,7 @@ import type {
 import {
   access,
   arraysMatch,
+  get,
   lambda,
   list,
   makeDecodeNodeId,
@@ -1545,16 +1546,12 @@ return function (access, inhibitOnNull) {
                   () => {
                     const spec =
                       build.pgResourcesByPolymorphicTypeName[interfaceTypeName];
-                    const resourceByTypeName: Record<string, PgResource> =
+                    const detailsByTypeName: UnionDetailsByTypeName =
                       Object.create(null);
-                    const members: PgUnionAllStepMember<string>[] = [];
                     for (const resource of spec.resources) {
                       const typeName = inflection.tableType(resource.codec);
-                      resourceByTypeName[typeName] = resource;
-                      members.push({
-                        resource,
-                        typeName,
-                      });
+                      detailsByTypeName[typeName] =
+                        unionMemberDetails(resource);
                     }
                     return {
                       description: codec.description,
@@ -1569,35 +1566,7 @@ return function (access, inhibitOnNull) {
                           },
                         [PgUnionAllSingleStep],
                       ),
-                      planType: EXPORTABLE(
-                        (get, getIdentifierUnique, resourceByTypeName) =>
-                          function planType($specifier) {
-                            const $__typename = get($specifier, "__typename");
-                            return {
-                              $__typename,
-                              planForType(t) {
-                                const resource = resourceByTypeName[t.name];
-                                if (!resource) {
-                                  throw new Error(
-                                    `Type ${t.name} has no associated resource`,
-                                  );
-                                }
-                                const pk = getIdentifierUnique(resource, false);
-                                if (!pk) {
-                                  throw new Error(
-                                    `Resource ${resource.name} has no unique key for ${t.name}`,
-                                  );
-                                }
-                                const spec = Object.create(null);
-                                for (const attrName of pk.attributes) {
-                                  spec[attrName] = get($specifier, attrName);
-                                }
-                                return resource.get(spec);
-                              },
-                            };
-                          },
-                        [get, getIdentifierUnique, resourceByTypeName],
-                      ),
+                      planType: makeUnionPlanType(detailsByTypeName),
                     };
                   },
                   `PgPolymorphismPlugin union interface type for ${codec.name}`,
@@ -1644,13 +1613,14 @@ return function (access, inhibitOnNull) {
               unionName,
               { isPgUnionMemberUnion: true },
               () => {
-                const resourceByTypeName = Object.create(null) as Record<
-                  string,
-                  ReturnType<typeof build.pgTableResource>
-                >;
+                const detailsByTypeName: UnionDetailsByTypeName =
+                  Object.create(null);
                 for (const codec of codecs) {
-                  resourceByTypeName[build.inflection.tableType(codec)] =
-                    build.pgTableResource(codec as PgCodecWithAttributes);
+                  const resource = build.pgTableResource(
+                    codec as PgCodecWithAttributes,
+                  );
+                  detailsByTypeName[inflection.tableType(codec)] =
+                    unionMemberDetails(resource);
                 }
                 return {
                   types: () =>
@@ -1662,35 +1632,7 @@ return function (access, inhibitOnNull) {
                           ) as GraphQLObjectType | undefined,
                       )
                       .filter(isNotNullish),
-                  planType: EXPORTABLE(
-                    (get, getIdentifierUnique, resourceByTypeName) =>
-                      function planType($specifier) {
-                        const $__typename = get($specifier, "__typename");
-                        return {
-                          $__typename,
-                          planForType(t) {
-                            const resource = resourceByTypeName[t.name];
-                            if (!resource) {
-                              throw new Error(
-                                `Could not determine resource for ${t.name}`,
-                              );
-                            }
-                            const pk = getIdentifierUnique(resource, false);
-                            if (!pk) {
-                              throw new Error(
-                                `Resource ${resource.name} has no unique key for ${t.name}`,
-                              );
-                            }
-                            const spec = Object.create(null);
-                            for (const attrName of pk.attributes) {
-                              spec[attrName] = get($specifier, attrName);
-                            }
-                            return resource.get(spec);
-                          },
-                        };
-                      },
-                    [get, getIdentifierUnique, resourceByTypeName],
-                  ),
+                  planType: makeUnionPlanType(detailsByTypeName),
                 };
               },
               "PgPolymorphismPlugin @unionMember unions",
@@ -1788,6 +1730,46 @@ return function (access, inhibitOnNull) {
     },
   },
 };
+
+function unionMemberDetails(resource: PgResource | null) {
+  if (resource === null) return null;
+  const unique = getIdentifierUnique(resource, false);
+  return unique === undefined
+    ? null
+    : { resource, attributes: unique.attributes };
+}
+
+type UnionDetailsByTypeName = Record<
+  string,
+  ReturnType<typeof unionMemberDetails>
+>;
+
+function makeUnionPlanType(detailsByTypeName: UnionDetailsByTypeName) {
+  return EXPORTABLE(
+    (detailsByTypeName, get) =>
+      function planType($specifier: Step): AbstractTypePlanner {
+        const $__typename = get($specifier, "__typename");
+        return {
+          $__typename,
+          planForType(t) {
+            const details = detailsByTypeName[t.name];
+            if (details == null) {
+              throw new Error(
+                `Type ${t.name} is not suitable for polymorphic lookup`,
+              );
+            }
+            const { resource, attributes } = details;
+            const spec = Object.create(null);
+            for (const attrName of attributes) {
+              spec[attrName] = get($specifier, attrName);
+            }
+            return resource.get(spec);
+          },
+        };
+      },
+    [detailsByTypeName, get],
+  );
+}
 
 const getIdentifiersFromSpecifier = EXPORTABLE(
   () =>

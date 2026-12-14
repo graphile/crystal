@@ -1,4 +1,4 @@
-import { PgExecutor, PgResource, PgSelectSingleStep, PgUnionAllSingleStep, TYPES, assertPgClassSingleStep, enumCodec, getIdentifierUnique, makeRegistry, pgClassExpression, pgFromExpression, pgSelectSingleFromRecord, pgUnionAll, recordCodec, sqlFromArgDigests, sqlValueWithCodec } from "@dataplan/pg";
+import { PgExecutor, PgResource, PgSelectSingleStep, PgUnionAllSingleStep, TYPES, assertPgClassSingleStep, enumCodec, makeRegistry, pgClassExpression, pgFromExpression, pgSelectSingleFromRecord, pgUnionAll, recordCodec, sqlFromArgDigests, sqlValueWithCodec } from "@dataplan/pg";
 import { ConnectionStep, ConstantStep, bakedInput, connection, constant, context, get as get2, lambda, makeGrafastSchema, object, operationPlan, stepAMayDependOnStepB, trap } from "grafast";
 import { GraphQLError, Kind } from "graphql";
 import { sql } from "pg-sql2";
@@ -3978,10 +3978,16 @@ const LogEntriesOrderBy_ID_DESCApply = queryBuilder => {
   });
   queryBuilder.setOrderIsUnique();
 };
-const resourceByTypeName3 = {
+const detailsByTypeName = {
   __proto__: null,
-  Organization: otherSource_organizationsPgResource,
-  Person: otherSource_peoplePgResource
+  Organization: {
+    resource: otherSource_organizationsPgResource,
+    attributes: organizationsUniques[0].attributes
+  },
+  Person: {
+    resource: otherSource_peoplePgResource,
+    attributes: peopleUniques[0].attributes
+  }
 };
 const SingleTableItemCondition_typeApply = ($condition, val) => applyAttributeCondition("type", itemTypeCodec, $condition, val);
 const SingleTableItemCondition_parentIdApply = ($condition, val) => applyAttributeCondition("parent_id", TYPES.int, $condition, val);
@@ -4127,17 +4133,29 @@ function ApplicationToSpecifier($step) {
     return $step;
   }
 }
-const resourceByTypeName4 = {
+const detailsByTypeName2 = {
   __proto__: null,
-  AwsApplication: members_0_resource_aws_applicationsPgResource,
-  GcpApplication: members_1_resource_gcp_applicationsPgResource
+  AwsApplication: {
+    resource: members_0_resource_aws_applicationsPgResource,
+    attributes: aws_applicationsUniques[0].attributes
+  },
+  GcpApplication: {
+    resource: members_1_resource_gcp_applicationsPgResource,
+    attributes: gcp_applicationsUniques[0].attributes
+  }
 };
-const resourceByTypeName_FirstPartyVulnerability_first_party_vulnerabilitiesPgResource = registry.pgResources["first_party_vulnerabilities"];
-const resourceByTypeName_ThirdPartyVulnerability_third_party_vulnerabilitiesPgResource = registry.pgResources["third_party_vulnerabilities"];
-const resourceByTypeName5 = {
+const detailsByTypeName_FirstPartyVulnerability_resource_first_party_vulnerabilitiesPgResource = registry.pgResources["first_party_vulnerabilities"];
+const detailsByTypeName_ThirdPartyVulnerability_resource_third_party_vulnerabilitiesPgResource = registry.pgResources["third_party_vulnerabilities"];
+const detailsByTypeName3 = {
   __proto__: null,
-  FirstPartyVulnerability: resourceByTypeName_FirstPartyVulnerability_first_party_vulnerabilitiesPgResource,
-  ThirdPartyVulnerability: resourceByTypeName_ThirdPartyVulnerability_third_party_vulnerabilitiesPgResource
+  FirstPartyVulnerability: {
+    resource: detailsByTypeName_FirstPartyVulnerability_resource_first_party_vulnerabilitiesPgResource,
+    attributes: first_party_vulnerabilitiesUniques[0].attributes
+  },
+  ThirdPartyVulnerability: {
+    resource: detailsByTypeName_ThirdPartyVulnerability_resource_third_party_vulnerabilitiesPgResource,
+    attributes: third_party_vulnerabilitiesUniques[0].attributes
+  }
 };
 const ApplicationCondition_nameApply = ($condition, val) => applyAttributeCondition("name", TYPES.text, $condition, val);
 const ApplicationsOrderBy_ID_ASCApply = queryBuilder => {
@@ -4558,28 +4576,28 @@ const members3 = [{
   resource: members_1_resource_gcp_applicationsPgResource,
   typeName: "GcpApplication"
 }];
-const resourceByTypeName6 = {
+const resourceByTypeName3 = {
   __proto__: null,
   AwsApplication: members_0_resource_aws_applicationsPgResource,
   GcpApplication: members_1_resource_gcp_applicationsPgResource
 };
 const members4 = [{
-  resource: resourceByTypeName_FirstPartyVulnerability_first_party_vulnerabilitiesPgResource,
+  resource: detailsByTypeName_FirstPartyVulnerability_resource_first_party_vulnerabilitiesPgResource,
   typeName: "FirstPartyVulnerability"
 }, {
-  resource: resourceByTypeName_ThirdPartyVulnerability_third_party_vulnerabilitiesPgResource,
+  resource: detailsByTypeName_ThirdPartyVulnerability_resource_third_party_vulnerabilitiesPgResource,
   typeName: "ThirdPartyVulnerability"
 }];
-const resourceByTypeName7 = {
+const resourceByTypeName4 = {
   __proto__: null,
-  FirstPartyVulnerability: resourceByTypeName_FirstPartyVulnerability_first_party_vulnerabilitiesPgResource,
-  ThirdPartyVulnerability: resourceByTypeName_ThirdPartyVulnerability_third_party_vulnerabilitiesPgResource
+  FirstPartyVulnerability: detailsByTypeName_FirstPartyVulnerability_resource_first_party_vulnerabilitiesPgResource,
+  ThirdPartyVulnerability: detailsByTypeName_ThirdPartyVulnerability_resource_third_party_vulnerabilitiesPgResource
 };
 const members5 = [];
-const resourceByTypeName8 = {
+const resourceByTypeName5 = {
   __proto__: null
 };
-const resourceByTypeName9 = {
+const detailsByTypeName4 = {
   __proto__: null
 };
 const RelationalChecklistItemCondition_descriptionApply = ($condition, val) => applyAttributeCondition("description", TYPES.text, $condition, val);
@@ -4675,7 +4693,7 @@ const paths3 = [{
     isUnique: true
   }]
 }];
-const resourceByTypeName10 = {
+const resourceByTypeName6 = {
   __proto__: null,
   AwsApplication: members_0_resource_aws_applicationsPgResource,
   GcpApplication: members_1_resource_gcp_applicationsPgResource
@@ -4807,7 +4825,7 @@ const paths4 = [{
     isUnique: true
   }]
 }];
-const resourceByTypeName11 = {
+const resourceByTypeName7 = {
   __proto__: null,
   Person: otherSource_peoplePgResource,
   Organization: otherSource_organizationsPgResource
@@ -4830,7 +4848,7 @@ const members8 = [{
   }]
 }];
 const paths5 = [{
-  resource: resourceByTypeName_FirstPartyVulnerability_first_party_vulnerabilitiesPgResource,
+  resource: detailsByTypeName_FirstPartyVulnerability_resource_first_party_vulnerabilitiesPgResource,
   hasReferencee: true,
   isUnique: false,
   layers: [{
@@ -4843,11 +4861,11 @@ const paths5 = [{
     relationName: "firstPartyVulnerabilitiesByMyFirstPartyVulnerabilityId",
     localAttributes: registryConfig.pgRelations.gcpApplicationFirstPartyVulnerabilities.firstPartyVulnerabilitiesByMyFirstPartyVulnerabilityId.localAttributes,
     remoteAttributes: registryConfig.pgRelations.gcpApplicationFirstPartyVulnerabilities.firstPartyVulnerabilitiesByMyFirstPartyVulnerabilityId.remoteAttributes,
-    resource: resourceByTypeName_FirstPartyVulnerability_first_party_vulnerabilitiesPgResource,
+    resource: detailsByTypeName_FirstPartyVulnerability_resource_first_party_vulnerabilitiesPgResource,
     isUnique: true
   }]
 }, {
-  resource: resourceByTypeName_ThirdPartyVulnerability_third_party_vulnerabilitiesPgResource,
+  resource: detailsByTypeName_ThirdPartyVulnerability_resource_third_party_vulnerabilitiesPgResource,
   hasReferencee: true,
   isUnique: false,
   layers: [{
@@ -4860,14 +4878,14 @@ const paths5 = [{
     relationName: "thirdPartyVulnerabilitiesByMyThirdPartyVulnerabilityId",
     localAttributes: registryConfig.pgRelations.gcpApplicationThirdPartyVulnerabilities.thirdPartyVulnerabilitiesByMyThirdPartyVulnerabilityId.localAttributes,
     remoteAttributes: registryConfig.pgRelations.gcpApplicationThirdPartyVulnerabilities.thirdPartyVulnerabilitiesByMyThirdPartyVulnerabilityId.remoteAttributes,
-    resource: resourceByTypeName_ThirdPartyVulnerability_third_party_vulnerabilitiesPgResource,
+    resource: detailsByTypeName_ThirdPartyVulnerability_resource_third_party_vulnerabilitiesPgResource,
     isUnique: true
   }]
 }];
-const resourceByTypeName12 = {
+const resourceByTypeName8 = {
   __proto__: null,
-  FirstPartyVulnerability: resourceByTypeName_FirstPartyVulnerability_first_party_vulnerabilitiesPgResource,
-  ThirdPartyVulnerability: resourceByTypeName_ThirdPartyVulnerability_third_party_vulnerabilitiesPgResource
+  FirstPartyVulnerability: detailsByTypeName_FirstPartyVulnerability_resource_first_party_vulnerabilitiesPgResource,
+  ThirdPartyVulnerability: detailsByTypeName_ThirdPartyVulnerability_resource_third_party_vulnerabilitiesPgResource
 };
 const attributes3 = {};
 const members9 = [{
@@ -4902,7 +4920,7 @@ const paths6 = [{
     isUnique: true
   }]
 }];
-const resourceByTypeName13 = {
+const resourceByTypeName9 = {
   __proto__: null,
   Person: otherSource_peoplePgResource,
   Organization: otherSource_organizationsPgResource
@@ -4922,7 +4940,7 @@ const members10 = [{
   }]
 }];
 const paths7 = [{
-  resource: resourceByTypeName_FirstPartyVulnerability_first_party_vulnerabilitiesPgResource,
+  resource: detailsByTypeName_FirstPartyVulnerability_resource_first_party_vulnerabilitiesPgResource,
   hasReferencee: true,
   isUnique: false,
   layers: [{
@@ -4935,11 +4953,11 @@ const paths7 = [{
     relationName: "firstPartyVulnerabilitiesByMyFirstPartyVulnerabilityId",
     localAttributes: registryConfig.pgRelations.awsApplicationFirstPartyVulnerabilities.firstPartyVulnerabilitiesByMyFirstPartyVulnerabilityId.localAttributes,
     remoteAttributes: registryConfig.pgRelations.awsApplicationFirstPartyVulnerabilities.firstPartyVulnerabilitiesByMyFirstPartyVulnerabilityId.remoteAttributes,
-    resource: resourceByTypeName_FirstPartyVulnerability_first_party_vulnerabilitiesPgResource,
+    resource: detailsByTypeName_FirstPartyVulnerability_resource_first_party_vulnerabilitiesPgResource,
     isUnique: true
   }]
 }, {
-  resource: resourceByTypeName_ThirdPartyVulnerability_third_party_vulnerabilitiesPgResource,
+  resource: detailsByTypeName_ThirdPartyVulnerability_resource_third_party_vulnerabilitiesPgResource,
   hasReferencee: true,
   isUnique: false,
   layers: [{
@@ -4952,14 +4970,14 @@ const paths7 = [{
     relationName: "thirdPartyVulnerabilitiesByMyThirdPartyVulnerabilityId",
     localAttributes: registryConfig.pgRelations.awsApplicationThirdPartyVulnerabilities.thirdPartyVulnerabilitiesByMyThirdPartyVulnerabilityId.localAttributes,
     remoteAttributes: registryConfig.pgRelations.awsApplicationThirdPartyVulnerabilities.thirdPartyVulnerabilitiesByMyThirdPartyVulnerabilityId.remoteAttributes,
-    resource: resourceByTypeName_ThirdPartyVulnerability_third_party_vulnerabilitiesPgResource,
+    resource: detailsByTypeName_ThirdPartyVulnerability_resource_third_party_vulnerabilitiesPgResource,
     isUnique: true
   }]
 }];
-const resourceByTypeName14 = {
+const resourceByTypeName10 = {
   __proto__: null,
-  FirstPartyVulnerability: resourceByTypeName_FirstPartyVulnerability_first_party_vulnerabilitiesPgResource,
-  ThirdPartyVulnerability: resourceByTypeName_ThirdPartyVulnerability_third_party_vulnerabilitiesPgResource
+  FirstPartyVulnerability: detailsByTypeName_FirstPartyVulnerability_resource_first_party_vulnerabilitiesPgResource,
+  ThirdPartyVulnerability: detailsByTypeName_ThirdPartyVulnerability_resource_third_party_vulnerabilitiesPgResource
 };
 const attributes4 = {};
 const members11 = [{
@@ -4994,7 +5012,7 @@ const paths8 = [{
     isUnique: true
   }]
 }];
-const resourceByTypeName15 = {
+const resourceByTypeName11 = {
   __proto__: null,
   Person: otherSource_peoplePgResource,
   Organization: otherSource_organizationsPgResource
@@ -5048,7 +5066,7 @@ const paths9 = [{
     isUnique: true
   }]
 }];
-const resourceByTypeName16 = {
+const resourceByTypeName12 = {
   __proto__: null,
   AwsApplication: members_0_resource_aws_applicationsPgResource,
   GcpApplication: members_1_resource_gcp_applicationsPgResource
@@ -5180,7 +5198,7 @@ const paths10 = [{
     isUnique: true
   }]
 }];
-const resourceByTypeName17 = {
+const resourceByTypeName13 = {
   __proto__: null,
   Person: otherSource_peoplePgResource,
   Organization: otherSource_organizationsPgResource
@@ -10865,7 +10883,7 @@ export const objects = {
         plan() {
           const $list = pgUnionAll({
             attributes: spec_Application.attributes,
-            resourceByTypeName: resourceByTypeName6,
+            resourceByTypeName: resourceByTypeName3,
             members: members3,
             name: "Application"
           });
@@ -11134,7 +11152,7 @@ export const objects = {
         plan() {
           const $list = pgUnionAll({
             attributes: spec_Vulnerability.attributes,
-            resourceByTypeName: resourceByTypeName7,
+            resourceByTypeName: resourceByTypeName4,
             members: members4,
             name: "Vulnerability"
           });
@@ -11155,7 +11173,7 @@ export const objects = {
         plan() {
           const $list = pgUnionAll({
             attributes: spec_ZeroImplementation.attributes,
-            resourceByTypeName: resourceByTypeName8,
+            resourceByTypeName: resourceByTypeName5,
             members: members5,
             name: "ZeroImplementation"
           });
@@ -11345,7 +11363,7 @@ export const objects = {
         }
         const $list = pgUnionAll({
           attributes: attributes4,
-          resourceByTypeName: resourceByTypeName15,
+          resourceByTypeName: resourceByTypeName11,
           members: members11,
           name: "owner"
         });
@@ -11369,7 +11387,7 @@ export const objects = {
           }
           const $list = pgUnionAll({
             attributes: spec_Vulnerability.attributes,
-            resourceByTypeName: resourceByTypeName14,
+            resourceByTypeName: resourceByTypeName10,
             members: members10,
             name: "vulnerabilities"
           });
@@ -11420,7 +11438,7 @@ export const objects = {
           }
           const $list = pgUnionAll({
             attributes: spec_Application.attributes,
-            resourceByTypeName: resourceByTypeName10,
+            resourceByTypeName: resourceByTypeName6,
             members: members6,
             name: "applications"
           });
@@ -11456,7 +11474,7 @@ export const objects = {
         }
         const $list = pgUnionAll({
           attributes: attributes2,
-          resourceByTypeName: resourceByTypeName11,
+          resourceByTypeName: resourceByTypeName7,
           members: members7,
           name: "owners"
         });
@@ -11471,7 +11489,7 @@ export const objects = {
       for (const pkCol of first_party_vulnerabilitiesUniques[0].attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
-      return resourceByTypeName_FirstPartyVulnerability_first_party_vulnerabilitiesPgResource.get(spec);
+      return detailsByTypeName_FirstPartyVulnerability_resource_first_party_vulnerabilitiesPgResource.get(spec);
     }
   },
   GcpApplication: {
@@ -11498,7 +11516,7 @@ export const objects = {
         }
         const $list = pgUnionAll({
           attributes: attributes3,
-          resourceByTypeName: resourceByTypeName13,
+          resourceByTypeName: resourceByTypeName9,
           members: members9,
           name: "owner"
         });
@@ -11522,7 +11540,7 @@ export const objects = {
           }
           const $list = pgUnionAll({
             attributes: spec_Vulnerability.attributes,
-            resourceByTypeName: resourceByTypeName12,
+            resourceByTypeName: resourceByTypeName8,
             members: members8,
             name: "vulnerabilities"
           });
@@ -13269,7 +13287,7 @@ export const objects = {
           }
           const $list = pgUnionAll({
             attributes: spec_Application.attributes,
-            resourceByTypeName: resourceByTypeName16,
+            resourceByTypeName: resourceByTypeName12,
             members: members12,
             name: "applications"
           });
@@ -13305,7 +13323,7 @@ export const objects = {
         }
         const $list = pgUnionAll({
           attributes: attributes5,
-          resourceByTypeName: resourceByTypeName17,
+          resourceByTypeName: resourceByTypeName13,
           members: members13,
           name: "owners"
         });
@@ -13320,7 +13338,7 @@ export const objects = {
       for (const pkCol of third_party_vulnerabilitiesUniques[0].attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
-      return resourceByTypeName_ThirdPartyVulnerability_third_party_vulnerabilitiesPgResource.get(spec);
+      return detailsByTypeName_ThirdPartyVulnerability_resource_third_party_vulnerabilitiesPgResource.get(spec);
     }
   },
   VulnerabilitiesConnection: {
@@ -13344,16 +13362,16 @@ export const interfaces = {
       return {
         $__typename,
         planForType(t) {
-          const resource = resourceByTypeName4[t.name];
-          if (!resource) {
-            throw new Error(`Type ${t.name} has no associated resource`);
+          const details = detailsByTypeName2[t.name];
+          if (details == null) {
+            throw new Error(`Type ${t.name} is not suitable for polymorphic lookup`);
           }
-          const pk = getIdentifierUnique(resource, false);
-          if (!pk) {
-            throw new Error(`Resource ${resource.name} has no unique key for ${t.name}`);
-          }
+          const {
+            resource,
+            attributes
+          } = details;
           const spec = Object.create(null);
-          for (const attrName of pk.attributes) {
+          for (const attrName of attributes) {
             spec[attrName] = get2($specifier, attrName);
           }
           return resource.get(spec);
@@ -13466,16 +13484,16 @@ export const interfaces = {
       return {
         $__typename,
         planForType(t) {
-          const resource = resourceByTypeName5[t.name];
-          if (!resource) {
-            throw new Error(`Type ${t.name} has no associated resource`);
+          const details = detailsByTypeName3[t.name];
+          if (details == null) {
+            throw new Error(`Type ${t.name} is not suitable for polymorphic lookup`);
           }
-          const pk = getIdentifierUnique(resource, false);
-          if (!pk) {
-            throw new Error(`Resource ${resource.name} has no unique key for ${t.name}`);
-          }
+          const {
+            resource,
+            attributes
+          } = details;
           const spec = Object.create(null);
-          for (const attrName of pk.attributes) {
+          for (const attrName of attributes) {
             spec[attrName] = get2($specifier, attrName);
           }
           return resource.get(spec);
@@ -13490,16 +13508,16 @@ export const interfaces = {
       return {
         $__typename,
         planForType(t) {
-          const resource = resourceByTypeName9[t.name];
-          if (!resource) {
-            throw new Error(`Type ${t.name} has no associated resource`);
+          const details = detailsByTypeName4[t.name];
+          if (details == null) {
+            throw new Error(`Type ${t.name} is not suitable for polymorphic lookup`);
           }
-          const pk = getIdentifierUnique(resource, false);
-          if (!pk) {
-            throw new Error(`Resource ${resource.name} has no unique key for ${t.name}`);
-          }
+          const {
+            resource,
+            attributes
+          } = details;
           const spec = Object.create(null);
-          for (const attrName of pk.attributes) {
+          for (const attrName of attributes) {
             spec[attrName] = get2($specifier, attrName);
           }
           return resource.get(spec);
@@ -13515,16 +13533,16 @@ export const unions = {
       return {
         $__typename,
         planForType(t) {
-          const resource = resourceByTypeName3[t.name];
-          if (!resource) {
-            throw new Error(`Could not determine resource for ${t.name}`);
+          const details = detailsByTypeName[t.name];
+          if (details == null) {
+            throw new Error(`Type ${t.name} is not suitable for polymorphic lookup`);
           }
-          const pk = getIdentifierUnique(resource, false);
-          if (!pk) {
-            throw new Error(`Resource ${resource.name} has no unique key for ${t.name}`);
-          }
+          const {
+            resource,
+            attributes
+          } = details;
           const spec = Object.create(null);
-          for (const attrName of pk.attributes) {
+          for (const attrName of attributes) {
             spec[attrName] = get2($specifier, attrName);
           }
           return resource.get(spec);
