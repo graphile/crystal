@@ -11,7 +11,7 @@ import type {
   PgConstraint,
   PgSmartTagsDict,
 } from "pg-introspection";
-import { getAttributeNames, parseSmartComment } from "pg-introspection";
+import { parseSmartComment } from "pg-introspection";
 
 import { version } from "../version.ts";
 import { isEnumTag } from "./PgEnumTablesPlugin.ts";
@@ -417,6 +417,9 @@ async function processFk(
     foreignAttributes,
     () => `'@foreignKey' smart tag on ${identity()} remote attributes`,
   );
+  let foreignNames = foreignAttributes;
+  const getForeignAttributeNames = () =>
+    (foreignNames ??= foreignKeyAttibutes.map((attr) => attr.attname));
 
   // Check that this is unique
   const isUnique = foreignPgClass.getConstraints().some((foreignConstraint) => {
@@ -435,7 +438,7 @@ async function processFk(
   });
 
   if (!isUnique) {
-    const foreignAttributeNames = getAttributeNames(foreignKeyAttibutes);
+    const foreignAttributeNames = getForeignAttributeNames();
     if (
       info.resolvedPreset.gather?.pgFakeConstraintsAutofixForeignKeyUniqueness
     ) {
@@ -503,13 +506,13 @@ or use a '@unique ${foreignAttributeNames.join(
     getClass: () => pgClass,
     getIndex: () => undefined,
     getAttributes: () => keyAttibutes,
-    getAttributeNames: () => getAttributeNames(keyAttibutes),
+    getAttributeNames: () => attributes,
     getDescription: () => extraDescription,
     getTagsAndDescription: () => tagsAndDescription,
     getTags: () => tagsAndDescription.tags,
     getForeignClass: () => foreignPgClass,
     getForeignAttributes: () => foreignKeyAttibutes,
-    getForeignAttributeNames: () => getAttributeNames(foreignKeyAttibutes),
+    getForeignAttributeNames,
     getNamespace: () => pgClass.getNamespace(),
     getType: () => undefined,
   };

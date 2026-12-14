@@ -22,7 +22,6 @@ import { arraysMatch, connection } from "grafast";
 import type { GraphQLFieldConfigMap, GraphQLObjectType } from "grafast/graphql";
 import { EXPORTABLE, gatherConfig } from "graphile-build";
 import type { PgAttribute, PgClass, PgConstraint } from "pg-introspection";
-import { getAttributeNames } from "pg-introspection";
 import sql from "pg-sql2";
 import type { TE } from "tamedevil";
 import te, { Idents, isSafeObjectPropertyName } from "tamedevil";
@@ -200,12 +199,13 @@ export const PgRelationsPlugin: GraphileConfig.Plugin = {
           serviceName,
           pgClass: foreignClass,
         });
-        const attributes = !isReferencee
-          ? // We have a attribute referencing another table
-            localAttributes
-          : // The other table has a constraint that references us; this is the backwards relation.
-            foreignAttributes;
-        const attributeNames = getAttributeNames(attributes);
+        // Both directions use the referencing columns. Honour callers that
+        // supply a different list to the inflector.
+        const attributes = isReferencee ? foreignAttributes : localAttributes;
+        const attributeNames =
+          attributes === pgConstraint.getAttributes()
+            ? pgConstraint.getAttributeNames()!
+            : attributes.map((col) => col.attname);
         return this.camelCase(
           `${isUnique ? remoteName : this.pluralize(remoteName)}-by-${
             isReferencee ? "their" : "my"
@@ -376,7 +376,9 @@ export const PgRelationsPlugin: GraphileConfig.Plugin = {
         const registryBuilder =
           await info.helpers.pgRegistry.getRegistryBuilder();
         const { codec } = event.resourceOptions;
-        const localAttributeNames = getAttributeNames(localAttributes);
+        const localAttributeNames = isReferencee
+          ? pgConstraint.getForeignAttributeNames()!
+          : pgConstraint.getAttributeNames()!;
         let localCodecPolymorphicTypes: string[] | undefined = undefined;
         if (codec.polymorphism?.mode === "single") {
           const poly = codec.polymorphism;
@@ -434,7 +436,9 @@ export const PgRelationsPlugin: GraphileConfig.Plugin = {
         if (behavior.length) {
           tags.behavior = behavior;
         }
-        const remoteAttributeNames = getAttributeNames(foreignAttributes);
+        const remoteAttributeNames = isReferencee
+          ? pgConstraint.getAttributeNames()!
+          : pgConstraint.getForeignAttributeNames()!;
         const newRelation: PgCodecRelationConfig = {
           localCodec: localCodec as PgCodecWithAttributes,
           // Sharing these arrays between both directions makes graphile-export

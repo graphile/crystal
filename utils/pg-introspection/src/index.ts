@@ -36,7 +36,6 @@ import type {
   RunQuery,
   TaggedEntity,
 } from "./interfaces.ts";
-export { getAttributeNames } from "./entityMethods.ts";
 export { includePolicy } from "./includePolicy.ts";
 export { defineIntrospectionPolicy } from "./interfaces.ts";
 export { introspect, introspectRaw } from "./multipass.ts";

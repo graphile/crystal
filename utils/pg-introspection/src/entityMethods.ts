@@ -72,51 +72,47 @@ export function attributeRelNumKey(relid: string, attnum: number) {
   return `${relid}|${attnum}`;
 }
 
-// getAttributes(), getForeignAttributes() and getKeys() already return stable
-// arrays. Keying by these lets us share the methods across all entities.
-const namesByAttributes = new WeakMap<
-  readonly (PgAttribute | null)[],
-  readonly (string | null)[]
->();
+// Share these methods across the catalogue. Using memo() here would allocate
+// a closure per method on every entity, even if its names are never read.
+const attributeNames = new WeakMap<PgClass | PgConstraint, readonly string[]>();
+const foreignAttributeNames = new WeakMap<PgConstraint, readonly string[]>();
+const indexAttributeNames = new WeakMap<PgIndex, readonly (string | null)[]>();
 
-/** Memoized by array identity. Treat the attributes and their names as immutable. */
-export function getAttributeNames(
-  attributes: readonly PgAttribute[],
-): readonly string[];
-export function getAttributeNames(
-  attributes: readonly (PgAttribute | null)[],
-): readonly (string | null)[];
-export function getAttributeNames(
-  attributes: readonly (PgAttribute | null)[],
-): readonly (string | null)[] {
-  let names = namesByAttributes.get(attributes);
+function getAttributeNames(this: PgClass): readonly string[];
+function getAttributeNames(this: PgConstraint): readonly string[] | undefined;
+function getAttributeNames(this: PgClass | PgConstraint) {
+  let names = attributeNames.get(this);
   if (names === undefined) {
+    const attributes = this.getAttributes();
+    if (attributes === undefined) return;
     names = attributes.map(attributeName);
-    namesByAttributes.set(attributes, names);
+    attributeNames.set(this, names);
   }
   return names;
 }
 
-function attributeName(attribute: PgAttribute | null) {
-  return attribute?.attname ?? null;
-}
-
-function getClassAttributeNames(this: PgClass) {
-  return getAttributeNames(this.getAttributes());
+function getForeignAttributeNames(this: PgConstraint) {
+  let names = foreignAttributeNames.get(this);
+  if (names === undefined) {
+    const attributes = this.getForeignAttributes();
+    if (attributes === undefined) return;
+    names = attributes.map(attributeName);
+    foreignAttributeNames.set(this, names);
+  }
+  return names;
 }
 
 function getIndexAttributeNames(this: PgIndex) {
-  return getAttributeNames(this.getKeys());
+  let names = indexAttributeNames.get(this);
+  if (names === undefined) {
+    names = this.getKeys().map((attribute) => attribute?.attname ?? null);
+    indexAttributeNames.set(this, names);
+  }
+  return names;
 }
 
-function getConstraintAttributeNames(this: PgConstraint) {
-  const attributes = this.getAttributes();
-  return attributes === undefined ? undefined : getAttributeNames(attributes);
-}
-
-function getForeignAttributeNames(this: PgConstraint) {
-  const attributes = this.getForeignAttributes();
-  return attributes === undefined ? undefined : getAttributeNames(attributes);
+function attributeName(attribute: PgAttribute) {
+  return attribute.attname;
 }
 
 export function createEntityMethods(
@@ -321,7 +317,7 @@ export function createEntityMethods(
       getAttributes: memo(function (this: PgClass) {
         return getAttributes(this._id);
       }),
-      getAttributeNames: getClassAttributeNames,
+      getAttributeNames,
       getConstraints: memo(function (this: PgClass) {
         return getConstraints(this._id);
       }),
@@ -505,7 +501,7 @@ export function createEntityMethods(
           return attribute;
         });
       }),
-      getAttributeNames: getConstraintAttributeNames,
+      getAttributeNames,
       getType: memo(function (this: PgConstraint) {
         return getType(this.contypid);
       }),

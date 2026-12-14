@@ -27,7 +27,7 @@ function makeContext(
     getAttributes: () =>
       options.targetAttributes === false ? [] : [foreignAttribute],
     getConstraints: () => [
-      { contype: "p", getAttributes: () => [foreignAttribute] },
+      { contype: "p", conkey: [1], getAttributes: () => [foreignAttribute] },
     ],
     getForeignConstraints: () => foreignConstraints,
   };
@@ -107,20 +107,22 @@ test.each([undefined, false])(
   },
 );
 
-test("creates the constraint when the external target was discovered", async () => {
+test.each([
+  "(parent_id) references private.parent(id)",
+  "(parent_id) references private.parent",
+])("creates the constraint for a discovered target (%s)", async (tag) => {
   const { info, introspection } = makeContext({
     multipass: true,
     target: true,
+    tag,
   });
   await hook(info as never, { serviceName: "main", introspection } as never);
   expect(introspection.constraints).toHaveLength(1);
-  expect(introspection.constraints[0].confrelid).toBe("2");
-  expect(introspection.constraints[0].getAttributeNames()).toEqual([
-    "parent_id",
-  ]);
-  expect(introspection.constraints[0].getForeignAttributeNames()).toEqual([
-    "id",
-  ]);
+  const [fk] = introspection.constraints;
+  expect(fk.confrelid).toBe("2");
+  expect(fk.getAttributeNames()).toEqual(["parent_id"]);
+  expect(fk.getForeignAttributeNames()).toEqual(["id"]);
+  expect(fk.getForeignAttributeNames()).toBe(fk.getForeignAttributeNames());
 });
 
 test.each([{ schemas: ["app"] }, { schemas: ["app", "private"] }])(

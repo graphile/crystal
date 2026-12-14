@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 
-import { getAttributeNames, type IntrospectOptions } from "../dist/index.js";
+import type { IntrospectOptions } from "../dist/index.js";
 import { ENTITY_TYPES, type EntityType } from "../dist/introspection.js";
 import {
   catalogProjection,
@@ -588,10 +588,7 @@ it("reuses attribute names in table, foreign key and index order", async () => {
     assert.deepEqual(fk.getForeignAttributeNames(), ["id", "code"]);
     assert.deepEqual(index.getAttributeNames(), ["parent_id", null]);
     assert.equal(table.getAttributeNames(), table.getAttributeNames());
-    assert.equal(
-      fk.getAttributeNames(),
-      getAttributeNames(fk.getAttributes()!),
-    );
+    assert.equal(fk.getAttributeNames(), fk.getAttributeNames());
     assert.equal(fk.getForeignAttributeNames(), fk.getForeignAttributeNames());
     assert.equal(index.getAttributeNames(), index.getAttributeNames());
   });
