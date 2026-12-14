@@ -509,6 +509,15 @@ select * from a where id = 1;
               return unique;
             }),
           );
+          // Hooks can override isIdentifier. A stable sort keeps the primary key
+          // first and preserves constraint name order within each group.
+          if (uniques.length > 1) {
+            uniques.sort(
+              (a, z) =>
+                Number(isIdentifierUnique(codec, z)) -
+                Number(isIdentifierUnique(codec, a)),
+            );
+          }
 
           const executor =
             info.helpers.pgIntrospection.getExecutorForService(serviceName);
