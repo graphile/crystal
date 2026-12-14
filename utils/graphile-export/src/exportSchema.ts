@@ -129,38 +129,36 @@ function getNameForThing(
   locationHint: string,
   baseNameHint: string,
 ): string {
-  const exporterName = stringName(thing.$exporter$name);
-  if (exporterName !== null) {
-    return exporterName;
+  if (thing.$exporter$name) {
+    return thing.$exporter$name;
   } else if (typeof thing === "function") {
-    if (baseNameHint.length > 0) {
+    if (baseNameHint) {
       return baseNameHint;
     }
-    return (
-      stringName(thing.name) ??
-      stringName(thing.displayName) ??
-      locationHintToIdentifierName(locationHint)
-    );
+    const thingName = stringName(thing.name) ?? stringName(thing.displayName);
+    if (thingName !== null) {
+      return (baseNameHint ? baseNameHint + "-" : "") + thingName;
+    }
+    return locationHintToIdentifierName(locationHint);
   } else {
     const thingConstructor = thing.constructor;
     const thingConstructorNameRaw =
-      stringName(thingConstructor?.$exporter$name) ??
+      thingConstructor?.$exporter$name ??
       stringName(thingConstructor?.name) ??
       stringName(thingConstructor?.displayName);
-    const thingConstructorName =
-      thingConstructorNameRaw === null ||
-      ignoredConstructorNames.includes(thingConstructorNameRaw)
-        ? null
-        : thingConstructorNameRaw;
+    const thingConstructorName = ignoredConstructorNames.includes(
+      thingConstructorNameRaw,
+    )
+      ? null
+      : thingConstructorNameRaw;
     const thingName = stringName(thing.name) ?? stringName(thing.displayName);
     const name =
-      thingConstructorName !== null && thingName !== null
+      thingConstructorName && thingName
         ? `${thingName}${thingConstructorName}`
-        : (thingName ?? thingConstructorName);
-    if (baseNameHint.length === 0) {
-      return name ?? "value";
-    }
-    return name === null ? baseNameHint : `${baseNameHint}-${name}`;
+        : (thingName ?? thingConstructorName ?? null);
+    return baseNameHint || name
+      ? (baseNameHint ?? "") + (baseNameHint && name ? "-" : "") + (name ?? "")
+      : "value";
   }
 }
 
