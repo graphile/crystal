@@ -7,6 +7,7 @@ import type {
   PgSelectQueryBuilderCallback,
   PgUnionAllQueryBuilder,
 } from "@dataplan/pg";
+import { isIdentifierUnique } from "@dataplan/pg";
 import type { GraphQLEnumValueConfigMap } from "grafast/graphql";
 import { EXPORTABLE } from "graphile-build";
 
@@ -108,7 +109,8 @@ export const PgOrderAllAttributesPlugin: GraphileConfig.Plugin = {
               const isUnique = uniques.some(
                 (unique) =>
                   unique.attributes.length === 1 &&
-                  unique.attributes[0] === attributeName,
+                  unique.attributes[0] === attributeName &&
+                  isIdentifierUnique(pgCodec, unique),
               );
 
               const ascFieldName = inflection.orderByAttributeEnum({

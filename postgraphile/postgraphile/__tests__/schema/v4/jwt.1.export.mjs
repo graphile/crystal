@@ -6421,14 +6421,12 @@ export const enums = {
           attribute: "x",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       X_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "x",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       }
     }
   }

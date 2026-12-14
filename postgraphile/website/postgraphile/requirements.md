@@ -259,3 +259,17 @@ As far as we know it works on Windows, but since no-one in the core team uses
 Windows for development our Windows support is "best effort" rather than
 "officially supported" — please file an issue if you have problems, but we may
 be asking for your help to fix/test them!
+
+## Table inheritance
+
+When you use PostgreSQL table inheritance (`INHERITS`), PostGraphile assumes
+that primary keys and unique constraints hold across all rows a query can
+return. A query on a parent table includes rows from its descendants by
+default. PostgreSQL enforces these constraints per table, so a parent and
+child can each contain a row with the same primary key. A lookup by that key
+is then ambiguous, and cursor pagination can skip a row.
+
+As the application developer, you must ensure that these constraints hold
+across the hierarchy or exclude the affected tables or constraints from the
+PostGraphile schema. See the
+[PostgreSQL inheritance caveats](https://www.postgresql.org/docs/current/ddl-inherit.html#DDL-INHERIT-CAVEATS).

@@ -519,6 +519,41 @@ it("ignores inherited filters and exposes a null-prototype catalogue dictionary"
   });
 });
 
+it("finds the supporting index on the referenced table for a foreign key", async () => {
+  await withPgClientTransaction(async (client) => {
+    await client.query(`
+      create schema constraint_indexes;
+      create table constraint_indexes.parent (
+        id int primary key,
+        code int unique,
+        constraint positive check (code > 0)
+      );
+      create table constraint_indexes.child (
+        code int constraint parent_fk references constraint_indexes.parent (code)
+      );
+    `);
+    const result = await introspect({
+      runQuery: makeRunQuery(client),
+      onlyEntities: ["namespaces", "classes", "constraints", "indexes"],
+      filters: { namespaces: "nspname = 'constraint_indexes'" },
+    });
+    const namespace = result.getNamespace({ name: "constraint_indexes" })!;
+    const index = namespace
+      .getConstraint({ name: "parent_code_key" })!
+      .getIndex();
+    assert.ok(index);
+    assert.equal(index.getIndexClass()?.relname, "parent_code_key");
+    assert.equal(
+      namespace.getConstraint({ name: "parent_fk" })!.getIndex(),
+      index,
+    );
+    assert.equal(
+      namespace.getConstraint({ name: "positive" })!.getIndex(),
+      undefined,
+    );
+  });
+});
+
 it("supports catalogue names that match Object.prototype properties", async () => {
   await withPgClientTransaction(async (client) => {
     const runQuery = makeRunQuery(client);

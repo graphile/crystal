@@ -4107,20 +4107,38 @@ function ApplicationToSpecifier($step) {
     return $step;
   }
 }
-const resourceByTypeName5 = {
+const detailsByTypeName = {
   __proto__: null,
-  AwsApplication: otherSource_aws_applicationsPgResource,
-  GcpApplication: otherSource_gcp_applicationsPgResource
+  AwsApplication: {
+    resource: otherSource_aws_applicationsPgResource,
+    attributes: aws_applicationsUniques[0].attributes
+  },
+  GcpApplication: {
+    resource: otherSource_gcp_applicationsPgResource,
+    attributes: gcp_applicationsUniques[0].attributes
+  }
 };
-const resourceByTypeName6 = {
+const detailsByTypeName2 = {
   __proto__: null,
-  FirstPartyVulnerability: paths_0_resource_first_party_vulnerabilitiesPgResource,
-  ThirdPartyVulnerability: paths_1_resource_third_party_vulnerabilitiesPgResource
+  FirstPartyVulnerability: {
+    resource: paths_0_resource_first_party_vulnerabilitiesPgResource,
+    attributes: first_party_vulnerabilitiesUniques[0].attributes
+  },
+  ThirdPartyVulnerability: {
+    resource: paths_1_resource_third_party_vulnerabilitiesPgResource,
+    attributes: third_party_vulnerabilitiesUniques[0].attributes
+  }
 };
-const resourceByTypeName7 = {
+const detailsByTypeName3 = {
   __proto__: null,
-  Organization: otherSource_organizationsPgResource,
-  Person: otherSource_peoplePgResource
+  Organization: {
+    resource: otherSource_organizationsPgResource,
+    attributes: organizationsUniques[0].attributes
+  },
+  Person: {
+    resource: otherSource_peoplePgResource,
+    attributes: peopleUniques[0].attributes
+  }
 };
 const VulnerabilityCondition_nameApply = ($condition, val) => applyAttributeCondition("name", TYPES.text, $condition, val);
 const VulnerabilityCondition_cvssScoreApply = ($condition, val) => applyAttributeCondition("cvss_score", TYPES.float, $condition, val);
@@ -4223,7 +4241,7 @@ const paths5 = [{
     isUnique: true
   }]
 }];
-const resourceByTypeName8 = {
+const resourceByTypeName5 = {
   __proto__: null,
   FirstPartyVulnerability: paths_0_resource_first_party_vulnerabilitiesPgResource,
   ThirdPartyVulnerability: paths_1_resource_third_party_vulnerabilitiesPgResource
@@ -4261,7 +4279,7 @@ const paths6 = [{
     isUnique: true
   }]
 }];
-const resourceByTypeName9 = {
+const resourceByTypeName6 = {
   __proto__: null,
   Person: otherSource_peoplePgResource,
   Organization: otherSource_organizationsPgResource
@@ -4797,7 +4815,7 @@ const members7 = [{
   resource: otherSource_gcp_applicationsPgResource,
   typeName: "GcpApplication"
 }];
-const resourceByTypeName10 = {
+const resourceByTypeName7 = {
   __proto__: null,
   AwsApplication: otherSource_aws_applicationsPgResource,
   GcpApplication: otherSource_gcp_applicationsPgResource
@@ -4809,13 +4827,13 @@ const members8 = [{
   resource: paths_1_resource_third_party_vulnerabilitiesPgResource,
   typeName: "ThirdPartyVulnerability"
 }];
-const resourceByTypeName11 = {
+const resourceByTypeName8 = {
   __proto__: null,
   FirstPartyVulnerability: paths_0_resource_first_party_vulnerabilitiesPgResource,
   ThirdPartyVulnerability: paths_1_resource_third_party_vulnerabilitiesPgResource
 };
 const members9 = [];
-const resourceByTypeName12 = {
+const resourceByTypeName9 = {
   __proto__: null
 };
 const resource_first_party_vulnerabilities_cvss_score_intPgResource = registry.pgResources["first_party_vulnerabilities_cvss_score_int"];
@@ -4870,7 +4888,7 @@ const paths7 = [{
     isUnique: true
   }]
 }];
-const resourceByTypeName13 = {
+const resourceByTypeName10 = {
   __proto__: null,
   AwsApplication: otherSource_aws_applicationsPgResource,
   GcpApplication: otherSource_gcp_applicationsPgResource
@@ -5002,7 +5020,7 @@ const paths8 = [{
     isUnique: true
   }]
 }];
-const resourceByTypeName14 = {
+const resourceByTypeName11 = {
   __proto__: null,
   Person: otherSource_peoplePgResource,
   Organization: otherSource_organizationsPgResource
@@ -5056,7 +5074,7 @@ const paths9 = [{
     isUnique: true
   }]
 }];
-const resourceByTypeName15 = {
+const resourceByTypeName12 = {
   __proto__: null,
   AwsApplication: otherSource_aws_applicationsPgResource,
   GcpApplication: otherSource_gcp_applicationsPgResource
@@ -5188,12 +5206,12 @@ const paths10 = [{
     isUnique: true
   }]
 }];
-const resourceByTypeName16 = {
+const resourceByTypeName13 = {
   __proto__: null,
   Person: otherSource_peoplePgResource,
   Organization: otherSource_organizationsPgResource
 };
-const resourceByTypeName17 = {
+const detailsByTypeName4 = {
   __proto__: null
 };
 const RelationalChecklistItemCondition_descriptionApply = ($condition, val) => applyAttributeCondition("description", TYPES.text, $condition, val);
@@ -13594,7 +13612,7 @@ export const objects = {
         plan() {
           const $list = pgUnionAll({
             attributes: spec_Application.attributes,
-            resourceByTypeName: resourceByTypeName10,
+            resourceByTypeName: resourceByTypeName7,
             members: members7,
             name: "Application"
           });
@@ -13919,7 +13937,7 @@ export const objects = {
         plan() {
           const $list = pgUnionAll({
             attributes: spec_Vulnerability.attributes,
-            resourceByTypeName: resourceByTypeName11,
+            resourceByTypeName: resourceByTypeName8,
             members: members8,
             name: "Vulnerability"
           });
@@ -13940,7 +13958,7 @@ export const objects = {
         plan() {
           const $list = pgUnionAll({
             attributes: spec_ZeroImplementation.attributes,
-            resourceByTypeName: resourceByTypeName12,
+            resourceByTypeName: resourceByTypeName9,
             members: members9,
             name: "ZeroImplementation"
           });
@@ -15036,7 +15054,7 @@ export const objects = {
           }
           const $list = pgUnionAll({
             attributes: spec_Application.attributes,
-            resourceByTypeName: resourceByTypeName13,
+            resourceByTypeName: resourceByTypeName10,
             members: members10,
             name: "applications"
           });
@@ -15072,7 +15090,7 @@ export const objects = {
         }
         const $list = pgUnionAll({
           attributes: attributes4,
-          resourceByTypeName: resourceByTypeName14,
+          resourceByTypeName: resourceByTypeName11,
           members: members11,
           name: "owners"
         });
@@ -15114,7 +15132,7 @@ export const objects = {
         }
         const $list = pgUnionAll({
           attributes: attributes3,
-          resourceByTypeName: resourceByTypeName9,
+          resourceByTypeName: resourceByTypeName6,
           members: members6,
           name: "owner"
         });
@@ -15138,7 +15156,7 @@ export const objects = {
           }
           const $list = pgUnionAll({
             attributes: spec_Vulnerability.attributes,
-            resourceByTypeName: resourceByTypeName8,
+            resourceByTypeName: resourceByTypeName5,
             members: members5,
             name: "vulnerabilities"
           });
@@ -16965,7 +16983,7 @@ export const objects = {
           }
           const $list = pgUnionAll({
             attributes: spec_Application.attributes,
-            resourceByTypeName: resourceByTypeName15,
+            resourceByTypeName: resourceByTypeName12,
             members: members12,
             name: "applications"
           });
@@ -17001,7 +17019,7 @@ export const objects = {
         }
         const $list = pgUnionAll({
           attributes: attributes5,
-          resourceByTypeName: resourceByTypeName16,
+          resourceByTypeName: resourceByTypeName13,
           members: members13,
           name: "owners"
         });
@@ -17153,13 +17171,16 @@ export const interfaces = {
       return {
         $__typename,
         planForType(t) {
-          const resource = resourceByTypeName5[t.name];
-          if (!resource) {
-            throw new Error(`Type ${t.name} has no associated resource`);
+          const details = detailsByTypeName[t.name];
+          if (details == null) {
+            throw new Error(`Type ${t.name} is not suitable for polymorphic lookup`);
           }
-          const pk = resource.uniques.find(u => u.isPrimary) ?? resource.uniques[0];
+          const {
+            resource,
+            attributes
+          } = details;
           const spec = Object.create(null);
-          for (const attrName of pk.attributes) {
+          for (const attrName of attributes) {
             spec[attrName] = get2($specifier, attrName);
           }
           return resource.get(spec);
@@ -17272,13 +17293,16 @@ export const interfaces = {
       return {
         $__typename,
         planForType(t) {
-          const resource = resourceByTypeName6[t.name];
-          if (!resource) {
-            throw new Error(`Type ${t.name} has no associated resource`);
+          const details = detailsByTypeName2[t.name];
+          if (details == null) {
+            throw new Error(`Type ${t.name} is not suitable for polymorphic lookup`);
           }
-          const pk = resource.uniques.find(u => u.isPrimary) ?? resource.uniques[0];
+          const {
+            resource,
+            attributes
+          } = details;
           const spec = Object.create(null);
-          for (const attrName of pk.attributes) {
+          for (const attrName of attributes) {
             spec[attrName] = get2($specifier, attrName);
           }
           return resource.get(spec);
@@ -17293,13 +17317,16 @@ export const interfaces = {
       return {
         $__typename,
         planForType(t) {
-          const resource = resourceByTypeName17[t.name];
-          if (!resource) {
-            throw new Error(`Type ${t.name} has no associated resource`);
+          const details = detailsByTypeName4[t.name];
+          if (details == null) {
+            throw new Error(`Type ${t.name} is not suitable for polymorphic lookup`);
           }
-          const pk = resource.uniques.find(u => u.isPrimary) ?? resource.uniques[0];
+          const {
+            resource,
+            attributes
+          } = details;
           const spec = Object.create(null);
-          for (const attrName of pk.attributes) {
+          for (const attrName of attributes) {
             spec[attrName] = get2($specifier, attrName);
           }
           return resource.get(spec);
@@ -17315,13 +17342,16 @@ export const unions = {
       return {
         $__typename,
         planForType(t) {
-          const resource = resourceByTypeName7[t.name];
-          if (!resource) {
-            throw new Error(`Could not determine resource for ${t.name}`);
+          const details = detailsByTypeName3[t.name];
+          if (details == null) {
+            throw new Error(`Type ${t.name} is not suitable for polymorphic lookup`);
           }
-          const pk = resource.uniques.find(u => u.isPrimary) ?? resource.uniques[0];
+          const {
+            resource,
+            attributes
+          } = details;
           const spec = Object.create(null);
-          for (const attrName of pk.attributes) {
+          for (const attrName of attributes) {
             spec[attrName] = get2($specifier, attrName);
           }
           return resource.get(spec);

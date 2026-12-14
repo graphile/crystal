@@ -1576,9 +1576,10 @@ const personUniques = [{
   attributes: ["id"],
   isPrimary: true
 }, {
-  attributes: ["about"]
+  attributes: ["email"],
+  isIdentifier: true
 }, {
-  attributes: ["email"]
+  attributes: ["about"]
 }];
 const person_resourceOptionsConfig = {
   executor: executor,
@@ -4692,20 +4693,6 @@ function applyAttributeCondition(attributeName, attributeCodec, $condition, val)
   });
 }
 const PersonSecretCondition_personIdApply = ($condition, val) => applyAttributeCondition("person_id", TYPES.int, $condition, val);
-const PersonSecretsOrderBy_PERSON_ID_ASCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "person_id",
-    direction: "ASC"
-  });
-  queryBuilder.setOrderIsUnique();
-};
-const PersonSecretsOrderBy_PERSON_ID_DESCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "person_id",
-    direction: "DESC"
-  });
-  queryBuilder.setOrderIsUnique();
-};
 const FuncOutOutRecord_firstOutPlan = $record => {
   return $record.get("first_out");
 };
@@ -5123,10 +5110,10 @@ type Query implements Node {
   personById(id: Int!): Person
 
   """Get a single \`Person\`."""
-  personByAbout(about: String!): Person
+  personByEmail(email: Email!): Person
 
   """Get a single \`Person\`."""
-  personByEmail(email: Email!): Person
+  personByAbout(about: String!): Person
 
   """Get a single \`PersonSecret\`."""
   personSecretByPersonId(personId: Int!): PersonSecret @deprecated(reason: "This is deprecated (comment on table c.person_secret).")
@@ -7502,19 +7489,19 @@ type Mutation {
   ): UpdatePersonPayload
 
   """Updates a single \`Person\` using a unique key and a patch."""
-  updatePersonByAbout(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: UpdatePersonByAboutInput!
-  ): UpdatePersonPayload
-
-  """Updates a single \`Person\` using a unique key and a patch."""
   updatePersonByEmail(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
     """
     input: UpdatePersonByEmailInput!
+  ): UpdatePersonPayload
+
+  """Updates a single \`Person\` using a unique key and a patch."""
+  updatePersonByAbout(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdatePersonByAboutInput!
   ): UpdatePersonPayload
 
   """
@@ -7640,19 +7627,19 @@ type Mutation {
   ): DeletePersonPayload
 
   """Deletes a single \`Person\` using a unique key."""
-  deletePersonByAbout(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: DeletePersonByAboutInput!
-  ): DeletePersonPayload
-
-  """Deletes a single \`Person\` using a unique key."""
   deletePersonByEmail(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
     """
     input: DeletePersonByEmailInput!
+  ): DeletePersonPayload
+
+  """Deletes a single \`Person\` using a unique key."""
+  deletePersonByAbout(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeletePersonByAboutInput!
   ): DeletePersonPayload
 
   """Deletes a single \`PersonSecret\` using its globally unique id."""
@@ -9296,21 +9283,6 @@ input UpdatePersonByIdInput {
   personPatch: PersonPatch!
 }
 
-"""All input for the \`updatePersonByAbout\` mutation."""
-input UpdatePersonByAboutInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-  about: String!
-
-  """
-  An object where the defined keys will be set on the \`Person\` being updated.
-  """
-  personPatch: PersonPatch!
-}
-
 """All input for the \`updatePersonByEmail\` mutation."""
 input UpdatePersonByEmailInput {
   """
@@ -9319,6 +9291,21 @@ input UpdatePersonByEmailInput {
   """
   clientMutationId: String
   email: Email!
+
+  """
+  An object where the defined keys will be set on the \`Person\` being updated.
+  """
+  personPatch: PersonPatch!
+}
+
+"""All input for the \`updatePersonByAbout\` mutation."""
+input UpdatePersonByAboutInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  about: String!
 
   """
   An object where the defined keys will be set on the \`Person\` being updated.
@@ -9709,16 +9696,6 @@ input DeletePersonByIdInput {
   id: Int!
 }
 
-"""All input for the \`deletePersonByAbout\` mutation."""
-input DeletePersonByAboutInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-  about: String!
-}
-
 """All input for the \`deletePersonByEmail\` mutation."""
 input DeletePersonByEmailInput {
   """
@@ -9727,6 +9704,16 @@ input DeletePersonByEmailInput {
   """
   clientMutationId: String
   email: Email!
+}
+
+"""All input for the \`deletePersonByAbout\` mutation."""
+input DeletePersonByAboutInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  about: String!
 }
 
 """The output of our delete \`PersonSecret\` mutation."""
@@ -13604,8 +13591,18 @@ export const enums = {
           direction: "DESC"
         });
       },
-      PERSON_ID_ASC: PersonSecretsOrderBy_PERSON_ID_ASCApply,
-      PERSON_ID_DESC: PersonSecretsOrderBy_PERSON_ID_DESCApply,
+      PERSON_ID_ASC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "person_id",
+          direction: "ASC"
+        });
+      },
+      PERSON_ID_DESC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "person_id",
+          direction: "DESC"
+        });
+      },
       PRIMARY_KEY_ASC(queryBuilder) {
         left_armUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -13729,14 +13726,12 @@ export const enums = {
           attribute: "about",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       ABOUT_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "about",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       COMPUTED_OUT_ASC(queryBuilder) {
         applyOrderByCustomField(resource_person_computed_outPgResource, "asc", queryBuilder);
@@ -13872,8 +13867,20 @@ export const enums = {
   },
   PersonSecretsOrderBy: {
     values: {
-      PERSON_ID_ASC: PersonSecretsOrderBy_PERSON_ID_ASCApply,
-      PERSON_ID_DESC: PersonSecretsOrderBy_PERSON_ID_DESCApply,
+      PERSON_ID_ASC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "person_id",
+          direction: "ASC"
+        });
+        queryBuilder.setOrderIsUnique();
+      },
+      PERSON_ID_DESC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "person_id",
+          direction: "DESC"
+        });
+        queryBuilder.setOrderIsUnique();
+      },
       PRIMARY_KEY_ASC(queryBuilder) {
         person_secretUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({

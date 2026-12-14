@@ -5008,8 +5008,18 @@ export const enums = {
   },
   PostsOrderBy: {
     values: {
-      ID_ASC: PropertiesOrderBy_ID_ASCApply,
-      ID_DESC: PropertiesOrderBy_ID_DESCApply
+      ID_ASC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "id",
+          direction: "ASC"
+        });
+      },
+      ID_DESC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "id",
+          direction: "DESC"
+        });
+      }
     }
   },
   PropertiesOrderBy: {

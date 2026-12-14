@@ -2262,14 +2262,12 @@ export const enums = {
           attribute: "isbn",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       ISBN_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "isbn",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_ASC(queryBuilder) {
         booksUniques[0].attributes.forEach(attributeName => {
