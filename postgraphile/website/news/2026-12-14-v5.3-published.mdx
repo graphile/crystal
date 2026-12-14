@@ -14,7 +14,7 @@ import styles from "@site/src/css/common.module.css";
 
 We’re pleased to announce the release of PostGraphile V5.3 and Gra*fast* V1.3, bringing significant improvements to memory usage, schema building, operation execution and the developer experience.
 
-In our [V5.2 release announcement](./2026-10-28-v5.2-published/), we shared our plans to focus on reducing the memory requirements of PostGraphile and Gra*fast*. We’ve been seeking sponsorship from businesses using PostGraphile to collectively fund this work, and thanks to [Steelhead](https://www.gosteelhead.com/) and [Constructive](https://constructive.io/), we’ve been able to get started.
+In our [V5.2 release announcement](./2026-10-28-v5.2-published.mdx), we shared our plans to focus on reducing the memory requirements of PostGraphile and Gra*fast*. We’ve been seeking sponsorship from businesses using PostGraphile to collectively fund this work, and thanks to [Steelhead](https://www.gosteelhead.com/) and [Constructive](https://constructive.io/), we’ve been able to get started.
 
 This release marks the first milestone in that initiative, with some particularly promising results!
 
@@ -116,7 +116,10 @@ Thanks to the contributions we’ve received so far, we’ve been able to get th
 
 <div className="text--center">
   <Link className="button button--primary button--lg" to="/contact">
-    {"Get in contact to donate to the crowdfund"}
+    {"Get in contact"}
+    <span className={styles.contactButtonDetail}>
+      {" to donate to the crowdfund"}
+    </span>
   </Link>
 </div>
 
