@@ -11,7 +11,7 @@ import type {
   PgConstraint,
   PgSmartTagsDict,
 } from "pg-introspection";
-import { parseSmartComment } from "pg-introspection";
+import { getAttributeNames, parseSmartComment } from "pg-introspection";
 
 import { version } from "../version.ts";
 import { isEnumTag } from "./PgEnumTablesPlugin.ts";
@@ -162,9 +162,8 @@ function attributesByNames(
       const col = names[i];
       if (!attr) {
         throw new Error(
-          `${identity()} referenced non-existent attribute '${col}'; known attributes: ${allAttrs
-            .filter((a) => a.attnum >= 0)
-            .map((attr) => attr.attname)
+          `${identity()} referenced non-existent attribute '${col}'; known attributes: ${pgClass
+            .getAttributeNames()
             .join(", ")}`,
         );
       }
@@ -244,11 +243,13 @@ async function processUnique(
     getClass: () => pgClass,
     getIndex: () => undefined,
     getAttributes: () => attrs,
+    getAttributeNames: () => attributes,
     getDescription: () => extraDescription,
     getTagsAndDescription: () => tagsAndDescription,
     getTags: () => tagsAndDescription.tags,
     getForeignClass: () => undefined,
     getForeignAttributes: () => undefined,
+    getForeignAttributeNames: () => undefined,
     getNamespace: () => pgClass.getNamespace(),
     getType: () => undefined,
   };
@@ -434,6 +435,7 @@ async function processFk(
   });
 
   if (!isUnique) {
+    const foreignAttributeNames = getAttributeNames(foreignKeyAttibutes);
     if (
       info.resolvedPreset.gather?.pgFakeConstraintsAutofixForeignKeyUniqueness
     ) {
@@ -442,31 +444,23 @@ async function processFk(
         info,
         event,
         foreignPgClass,
-        `${foreignKeyAttibutes
-          .map((attr) => attr.attname)
-          .join(",")}|@behavior -single -update -delete`,
+        `${foreignAttributeNames.join(",")}|@behavior -single -update -delete`,
         false,
       );
     } else {
       throw new Error(
-        `Invalid @foreignKey on '${identity()}'; referenced non-unique combination of attributes '${foreignSchema}.${foreignTable}' (${foreignKeyAttibutes
-          .map((k) => k.attname)
-          .join(
-            ", ",
-          )}). If this list of attributes is truly unique you should add a unique constraint to the table:
+        `Invalid @foreignKey on '${identity()}'; referenced non-unique combination of attributes '${foreignSchema}.${foreignTable}' (${foreignAttributeNames.join(
+          ", ",
+        )}). If this list of attributes is truly unique you should add a unique constraint to the table:
 
 ALTER TABLE ${escapeSqlIdentifier(foreignSchema)}.${escapeSqlIdentifier(
           foreignTable,
         )}
-  ADD UNIQUE (${foreignKeyAttibutes
-    .map((k) => escapeSqlIdentifier(k.attname))
-    .join(", ")});
+  ADD UNIQUE (${foreignAttributeNames.map(escapeSqlIdentifier).join(", ")});
 
-or use a '@unique ${foreignKeyAttibutes
-          .map((k) => k.attname)
-          .join(
-            ",",
-          )}' smart tag to emulate this. (Original spec: ${JSON.stringify(
+or use a '@unique ${foreignAttributeNames.join(
+          ",",
+        )}' smart tag to emulate this. (Original spec: ${JSON.stringify(
           rawSpec,
         )}).\nTo temporarily fix this you can set 'preset.gather.pgFakeConstraintsAutofixForeignKeyUniqueness' to 'true', but we strongly recommend against using this long term.'`,
       );
@@ -509,11 +503,13 @@ or use a '@unique ${foreignKeyAttibutes
     getClass: () => pgClass,
     getIndex: () => undefined,
     getAttributes: () => keyAttibutes,
+    getAttributeNames: () => getAttributeNames(keyAttibutes),
     getDescription: () => extraDescription,
     getTagsAndDescription: () => tagsAndDescription,
     getTags: () => tagsAndDescription.tags,
     getForeignClass: () => foreignPgClass,
     getForeignAttributes: () => foreignKeyAttibutes,
+    getForeignAttributeNames: () => getAttributeNames(foreignKeyAttibutes),
     getNamespace: () => pgClass.getNamespace(),
     getType: () => undefined,
   };

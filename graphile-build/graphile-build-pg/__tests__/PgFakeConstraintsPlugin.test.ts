@@ -115,6 +115,12 @@ test("creates the constraint when the external target was discovered", async () 
   await hook(info as never, { serviceName: "main", introspection } as never);
   expect(introspection.constraints).toHaveLength(1);
   expect(introspection.constraints[0].confrelid).toBe("2");
+  expect(introspection.constraints[0].getAttributeNames()).toEqual([
+    "parent_id",
+  ]);
+  expect(introspection.constraints[0].getForeignAttributeNames()).toEqual([
+    "id",
+  ]);
 });
 
 test.each([{ schemas: ["app"] }, { schemas: ["app", "private"] }])(

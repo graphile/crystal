@@ -72,6 +72,53 @@ export function attributeRelNumKey(relid: string, attnum: number) {
   return `${relid}|${attnum}`;
 }
 
+// getAttributes(), getForeignAttributes() and getKeys() already return stable
+// arrays. Keying by these lets us share the methods across all entities.
+const namesByAttributes = new WeakMap<
+  readonly (PgAttribute | null)[],
+  readonly (string | null)[]
+>();
+
+/** Memoized by array identity. Treat the attributes and their names as immutable. */
+export function getAttributeNames(
+  attributes: readonly PgAttribute[],
+): readonly string[];
+export function getAttributeNames(
+  attributes: readonly (PgAttribute | null)[],
+): readonly (string | null)[];
+export function getAttributeNames(
+  attributes: readonly (PgAttribute | null)[],
+): readonly (string | null)[] {
+  let names = namesByAttributes.get(attributes);
+  if (names === undefined) {
+    names = attributes.map(attributeName);
+    namesByAttributes.set(attributes, names);
+  }
+  return names;
+}
+
+function attributeName(attribute: PgAttribute | null) {
+  return attribute?.attname ?? null;
+}
+
+function getClassAttributeNames(this: PgClass) {
+  return getAttributeNames(this.getAttributes());
+}
+
+function getIndexAttributeNames(this: PgIndex) {
+  return getAttributeNames(this.getKeys());
+}
+
+function getConstraintAttributeNames(this: PgConstraint) {
+  const attributes = this.getAttributes();
+  return attributes && getAttributeNames(attributes);
+}
+
+function getForeignAttributeNames(this: PgConstraint) {
+  const attributes = this.getForeignAttributes();
+  return attributes && getAttributeNames(attributes);
+}
+
 export function createEntityMethods(
   getIntrospection: () => Introspection<never>,
   lookups: IntrospectionLookups,
@@ -274,6 +321,7 @@ export function createEntityMethods(
       getAttributes: memo(function (this: PgClass) {
         return getAttributes(this._id);
       }),
+      getAttributeNames: getClassAttributeNames,
       getConstraints: memo(function (this: PgClass) {
         return getConstraints(this._id);
       }),
@@ -358,6 +406,7 @@ export function createEntityMethods(
           return attribute;
         });
       }),
+      getAttributeNames: getIndexAttributeNames,
       getDescription: memo(function (this: PgIndex) {
         return this.getIndexClass()?.getDescription();
       }),
@@ -456,6 +505,7 @@ export function createEntityMethods(
           return attribute;
         });
       }),
+      getAttributeNames: getConstraintAttributeNames,
       getType: memo(function (this: PgConstraint) {
         return getType(this.contypid);
       }),
@@ -503,6 +553,7 @@ export function createEntityMethods(
           return attribute;
         });
       }),
+      getForeignAttributeNames,
       getDescription: memo(function (this: PgConstraint) {
         return getDescription(PG_CONSTRAINT, this._id);
       }),
