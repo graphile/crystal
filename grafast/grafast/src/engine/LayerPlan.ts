@@ -1241,8 +1241,6 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
       );
     }
 
-    // Iterating each map's keys in insertion order visits exactly the
-    // selected entries, in the order we assigned their combined indexes.
     for (const stepId of batchStepIdsToCopy) {
       const newEv = batchExecutionValue(
         arrayOfLength(totalSize, null),
@@ -1254,6 +1252,8 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         const parentBucket = sharedState._retainedBuckets.get(plp.id);
         if (!parentBucket) continue;
 
+        // This map's keys are the selected parent indexes, in the order
+        // we assigned their combined indexes above.
         const map = mapByParentLayerPlanId[plp.id]!;
         const sourceEv = parentBucket.store.get(stepId);
         if (sourceEv != null) {
@@ -1322,6 +1322,8 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
               sourceStore.at(originalIndex),
               sourceFlags | FLAG_STOPPED,
             );
+          } else {
+            // If no matches, it retains `FLAG_NULL | FLAG_STOPPED` from above
           }
           newIndex++;
         }
