@@ -677,12 +677,13 @@ it("respects nullable boundaries before polymorphism", async () => {
   ]);
 });
 
-function deviceNotifications() {
+function deviceNotifications(
+  notification: InterfacePlan = notificationInterface(),
+) {
   const ready = { type: "ready", id: "1" };
   const logout = { type: "logout", id: "2" };
   const first = [ready];
   const second = [logout, null];
-  const seen: unknown[] = [];
   const watchBackups: unknown[] = [];
   const schema = makeGrafastSchema({
     typeDefs: /* GraphQL */ `
@@ -720,7 +721,7 @@ function deviceNotifications() {
         devices: [Device]
       }
     `,
-    interfaces: { Notification: notificationInterface({ seen }) },
+    interfaces: { Notification: notification },
     objects: {
       Query: {
         plans: {
@@ -763,11 +764,12 @@ function deviceNotifications() {
       },
     },
   });
-  return { schema, seen, watchBackups };
+  return { schema, watchBackups };
 }
 
 it("only processes list items for the parent types selecting them", async () => {
-  const { schema, seen } = deviceNotifications();
+  const seen: unknown[] = [];
+  const { schema } = deviceNotifications(notificationInterface({ seen }));
   const document = parse(/* GraphQL */ `
     {
       devices {
@@ -798,7 +800,7 @@ it("only processes list items for the parent types selecting them", async () => 
   }
 });
 
-it("uses the right list for each field when only Watch changes sources", async () => {
+it("selects the right list and unary value for each device type", async () => {
   const { schema, watchBackups } = deviceNotifications();
   const result = await grafast({
     schema,
@@ -811,18 +813,23 @@ it("uses the right list for each field when only Watch changes sources", async (
           backups {
             id
           }
+          latest {
+            id
+          }
         }
       }
     `,
   });
-  const ready = [{ id: "1" }];
-  const logout = [{ id: "2" }, null];
+  const ready = { id: "1" };
+  const logout = { id: "2" };
+  const first = [ready];
+  const second = [logout, null];
   expect(result).to.deep.equal({
     data: {
       devices: [
-        { alerts: ready, backups: ready },
-        { alerts: logout, backups: logout },
-        { alerts: ready, backups: logout },
+        { alerts: first, backups: first, latest: ready },
+        { alerts: second, backups: second, latest: logout },
+        { alerts: first, backups: second, latest: ready },
       ],
     },
   });
@@ -830,8 +837,8 @@ it("uses the right list for each field when only Watch changes sources", async (
   expect(watchBackups).to.deep.equal([{ type: "logout", id: "2" }]);
 });
 
-it("returns a shared list of interface values for both parent types", async () => {
-  const { schema } = deviceNotifications();
+it("applies toSpecifier to both parent types sharing a list", async () => {
+  const { schema } = deviceNotifications(notificationToSpecifierInterface());
   const result = await grafast({
     schema,
     source: /* GraphQL */ `
@@ -854,31 +861,6 @@ it("returns a shared list of interface values for both parent types", async () =
   const alerts = [{ id: "1" }];
   expect(result).to.deep.equal({
     data: { devices: [{ alerts }, {}, { alerts }] },
-  });
-});
-
-it("combines distinct unary values into a batch", async () => {
-  const { schema } = deviceNotifications();
-  const result = await grafast({
-    schema,
-    source: /* GraphQL */ `
-      {
-        devices {
-          latest {
-            id
-          }
-        }
-      }
-    `,
-  });
-  expect(result).to.deep.equal({
-    data: {
-      devices: [
-        { latest: { id: "1" } },
-        { latest: { id: "2" } },
-        { latest: { id: "1" } },
-      ],
-    },
   });
 });
 
