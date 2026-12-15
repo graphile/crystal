@@ -275,13 +275,12 @@ its `depIndex` as `const depEv = details.values[depIndex]`. Once you have an
 execution value, you can retrieve the value for a given index in the batch via
 `const value = depEv.at(batchIndex)`.
 
-Gra*fast* tracks which steps will always represent exactly one value (e.g. the
-GraphQL context, input values passed as field arguments, constants, etc), and
-which will represent a batch (e.g. values inside of a list). The former are
-stored in "unary execution values", and the latter in "batch execution values".
-For convenience, these both expose the `.at(batchIndex)` method so most of the
-time you do not need to know the difference and can just think of them all as
-simply "execution values".
+Unary steps (e.g. the GraphQL context, field arguments and constants) always
+yield a unary execution value. Other steps can supply either a batch or a unary
+execution value. For example, a folder path can vary across folders but be
+shared by every file in a batch streamed from the same folder. Use
+`depEv.at(batchIndex)` with either representation. If you need to distinguish
+them, check `depEv.isBatch`.
 
 Unary dependencies are useful for request-global concerns such as pagination
 arguments, authentication credentials, database clients and the like. Should you

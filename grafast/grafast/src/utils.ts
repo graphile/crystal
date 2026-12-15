@@ -367,6 +367,9 @@ export function maybeArraysMatch<T>(
 /**
  * Returns true if map1 and map2 have the same keys, and every matching entry
  * value within them pass the `comparator` check (which defaults to `===`).
+ *
+ * Set `valueCannotBeUndefined` to true if neither map can contain `undefined`
+ * values. This lets us detect missing keys with `get`.
  */
 export function mapsMatch<TKey, TVal>(
   map1: ReadonlyMap<TKey, TVal>,
@@ -376,27 +379,30 @@ export function mapsMatch<TKey, TVal>(
     val1: TVal | undefined,
     val2: TVal | undefined,
   ) => boolean,
+  valueCannotBeUndefined = false,
 ): boolean {
   if (map1 === map2) return true;
-  const l = map1.size;
-  if (l !== map2.size) {
-    return false;
-  }
-  const allKeys = new Set([...map1.keys(), ...map2.keys()]);
-  if (allKeys.size !== l) {
+  if (map1.size !== map2.size) {
     return false;
   }
   if (comparator !== undefined) {
-    for (const k of allKeys) {
-      const a = map1.get(k);
+    for (const [k, a] of map1) {
       const b = map2.get(k);
+      if (b === undefined) {
+        if (valueCannotBeUndefined === true) return false;
+        if (!map2.has(k)) return false;
+      }
       if (a !== b && !comparator(k, a, b)) {
         return false;
       }
     }
+  } else if (valueCannotBeUndefined) {
+    for (const [k, a] of map1) {
+      if (a !== map2.get(k)) return false;
+    }
   } else {
-    for (const k of allKeys) {
-      if (map1.get(k) !== map2.get(k)) {
+    for (const [k, a] of map1) {
+      if (a !== map2.get(k) || (a === undefined && !map2.has(k))) {
         return false;
       }
     }

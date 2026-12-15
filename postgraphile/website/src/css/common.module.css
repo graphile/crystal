@@ -165,6 +165,12 @@ tt {
   color: var(--ifm-color-primary-lighter);
 }
 
+@media (max-width: 575px) {
+  .contactButtonDetail {
+    display: none;
+  }
+}
+
 .intro li,
 code {
   font-style: normal;
