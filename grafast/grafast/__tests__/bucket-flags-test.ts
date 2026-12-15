@@ -5,13 +5,14 @@ import { it } from "mocha";
 
 import {
   constant,
+  each,
   flagError,
   grafast,
   lambda,
   makeGrafastSchema,
   type Step,
 } from "../dist/index.js";
-import { streamToArray } from "./incrementalUtils.ts";
+import { resolveStreamDefer, streamToArray } from "./incrementalUtils.ts";
 
 for (const withError of [false, true]) {
   it(`skips nulls in combined lists ${withError ? "with" : "without"} an item error`, async () => {
@@ -135,4 +136,64 @@ it("preserves errors from unary dependencies of deferred fields", async () => {
     message: "Lookup failed",
     path: ["value"],
   });
+});
+
+it("preserves per-parent errors in deferred and streamed fields", async () => {
+  // Share the lookup across all 3 selections. Only the second parent fails.
+  const lookup = (id: number) =>
+    id === 2 ? flagError(new Error("Lookup failed")) : id;
+  const value = ($parent: Step<number>) => lambda($parent, lookup, true);
+  const schema = makeGrafastSchema({
+    typeDefs: /* GraphQL */ `
+      type Query {
+        parents: [Parent!]!
+      }
+      type Parent {
+        value: Int
+        copies: [Int]!
+      }
+    `,
+    enableDeferStream: true,
+    objects: {
+      Query: { plans: { parents: () => constant([1, 2]) } },
+      Parent: {
+        plans: {
+          value,
+          copies($parent: Step<number>) {
+            const $items = lambda($parent, () => [0]);
+            return each($items, () => value($parent));
+          },
+        },
+      },
+    },
+  });
+  const result = await grafast({
+    schema,
+    source: /* GraphQL */ `
+      {
+        parents {
+          value
+          copies @stream
+          ... @defer {
+            copy: value
+          }
+        }
+      }
+    `,
+  });
+  const payloads = (await streamToArray(result)) as AsyncExecutionResult[];
+  const { data, errors } = resolveStreamDefer(payloads);
+  expect(data).to.deep.equal({
+    parents: [
+      { value: 1, copy: 1, copies: [1] },
+      { value: null, copy: null, copies: [null] },
+    ],
+  });
+  expect(
+    errors?.map(({ message, path }) => ({ message, path })),
+  ).to.have.deep.members([
+    { message: "Lookup failed", path: ["parents", 1, "value"] },
+    { message: "Lookup failed", path: ["parents", 1, "copy"] },
+    { message: "Lookup failed", path: ["parents", 1, "copies", 0] },
+  ]);
 });
