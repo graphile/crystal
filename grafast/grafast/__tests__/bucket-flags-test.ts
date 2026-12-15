@@ -160,7 +160,7 @@ it("preserves per-parent errors in deferred and streamed fields", async () => {
         plans: {
           value,
           copies($parent: Step<number>) {
-            const $items = lambda($parent, () => [0]);
+            const $items = lambda($parent, () => [0, 1, 2]);
             return each($items, () => value($parent));
           },
         },
@@ -173,7 +173,7 @@ it("preserves per-parent errors in deferred and streamed fields", async () => {
       {
         parents {
           value
-          copies @stream
+          copies @stream(initialCount: 1)
           ... @defer {
             copy: value
           }
@@ -185,8 +185,8 @@ it("preserves per-parent errors in deferred and streamed fields", async () => {
   const { data, errors } = resolveStreamDefer(payloads);
   expect(data).to.deep.equal({
     parents: [
-      { value: 1, copy: 1, copies: [1] },
-      { value: null, copy: null, copies: [null] },
+      { value: 1, copy: 1, copies: [1, 1, 1] },
+      { value: null, copy: null, copies: [null, null, null] },
     ],
   });
   expect(
@@ -195,5 +195,7 @@ it("preserves per-parent errors in deferred and streamed fields", async () => {
     { message: "Lookup failed", path: ["parents", 1, "value"] },
     { message: "Lookup failed", path: ["parents", 1, "copy"] },
     { message: "Lookup failed", path: ["parents", 1, "copies", 0] },
+    { message: "Lookup failed", path: ["parents", 1, "copies", 1] },
+    { message: "Lookup failed", path: ["parents", 1, "copies", 2] },
   ]);
 });
