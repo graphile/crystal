@@ -773,17 +773,21 @@ it("only processes list items for the parent types selecting them", async () => 
   const document = parse(/* GraphQL */ `
     {
       devices {
+        __typename
         alerts {
+          __typename
           id
         }
       }
     }
   `);
+  const ready = { __typename: "NotificationReady", id: "1" };
+  const logout = { __typename: "NotificationLogout", id: "2" };
   const data = {
     devices: [
-      { alerts: [{ id: "1" }] },
-      { alerts: [{ id: "2" }, null] },
-      { alerts: [{ id: "1" }] },
+      { __typename: "Phone", alerts: [ready] },
+      { __typename: "Tablet", alerts: [logout, null] },
+      { __typename: "Watch", alerts: [ready] },
     ],
   };
   for (const outputDataAsString of [false, true]) {
@@ -807,29 +811,38 @@ it("selects the right list and unary value for each device type", async () => {
     source: /* GraphQL */ `
       {
         devices {
+          __typename
           alerts {
+            __typename
             id
           }
           backups {
+            __typename
             id
           }
           latest {
+            __typename
             id
           }
         }
       }
     `,
   });
-  const ready = { id: "1" };
-  const logout = { id: "2" };
+  const ready = { __typename: "NotificationReady", id: "1" };
+  const logout = { __typename: "NotificationLogout", id: "2" };
   const first = [ready];
   const second = [logout, null];
   expect(result).to.deep.equal({
     data: {
       devices: [
-        { alerts: first, backups: first, latest: ready },
-        { alerts: second, backups: second, latest: logout },
-        { alerts: first, backups: second, latest: ready },
+        { __typename: "Phone", alerts: first, backups: first, latest: ready },
+        {
+          __typename: "Tablet",
+          alerts: second,
+          backups: second,
+          latest: logout,
+        },
+        { __typename: "Watch", alerts: first, backups: second, latest: ready },
       ],
     },
   });
@@ -844,13 +857,16 @@ it("applies toSpecifier to both parent types sharing a list", async () => {
     source: /* GraphQL */ `
       {
         devices {
+          __typename
           ... on Phone {
             alerts {
+              __typename
               id
             }
           }
           ... on Watch {
             alerts {
+              __typename
               id
             }
           }
@@ -858,9 +874,15 @@ it("applies toSpecifier to both parent types sharing a list", async () => {
       }
     `,
   });
-  const alerts = [{ id: "1" }];
+  const alerts = [{ __typename: "NotificationReady", id: "1" }];
   expect(result).to.deep.equal({
-    data: { devices: [{ alerts }, {}, { alerts }] },
+    data: {
+      devices: [
+        { __typename: "Phone", alerts },
+        { __typename: "Tablet" },
+        { __typename: "Watch", alerts },
+      ],
+    },
   });
 });
 
