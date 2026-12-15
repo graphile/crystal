@@ -47,8 +47,10 @@ const IDENTITY_INDEX_MAP = {
   },
 };
 
-// Nullable boundaries visit parent indexes in order. Only store the indexes
-// that survive, including when almost every value is null.
+// Nullable boundaries visit parent indexes in order and only store those
+// that survive. The keys are always numeric, so we can use a sparse array.
+// In our benchmarks it was generally faster than an object and used the
+// least memory when almost every value was null.
 class FilteredIndexMap {
   private readonly indexes: (number | undefined)[] = [];
 
