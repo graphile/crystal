@@ -386,17 +386,13 @@ export function mapsMatch<TKey, TVal>(
     return false;
   }
   if (comparator !== undefined) {
-    if (!valueCannotBeUndefined) {
-      // Check all keys before calling the comparator.
-      for (const k of map1.keys()) {
-        if (!map2.has(k)) return false;
-      }
-    }
     for (const [k, a] of map1) {
       const b = map2.get(k);
-      if (valueCannotBeUndefined === true && b === undefined) {
-        return false;
-      } else if (a !== b && !comparator(k, a, b)) {
+      if (b === undefined) {
+        if (valueCannotBeUndefined === true) return false;
+        if (!map2.has(k)) return false;
+      }
+      if (a !== b && !comparator(k, a, b)) {
         return false;
       }
     }
