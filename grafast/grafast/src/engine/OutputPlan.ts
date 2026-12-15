@@ -666,35 +666,19 @@ export function nonNullError(
 }
 
 /**
- * We're currently running OutputPlan `outputPlan` in bucket `bucket` at index
- * `bucketIndex`. If this is an array OutputPlan then we're looping over the
- * entries in our list and we're currently at index `inArrayIndex` (otherwise
- * this is null).
- *
- * Now we want to run `childOutputPlan`, but to do so we need to find the
- * related `childBucket` and `childBucketIndex`.
+ * Find the corresponding entry in a descendant bucket. List output handles
+ * the expansion from a parent index to its item indexes separately.
  *
  * @internal
  */
 export function getChildBucketAndIndex(
   layerPlan: LayerPlan,
-  outputPlan: OutputPlan | null,
   bucket: Bucket,
   bucketIndex: number,
-  arrayIndex: number | null = null,
 ): [Bucket, number] | null {
   if (bucket.layerPlan === layerPlan) {
     return [bucket, bucketIndex];
   }
-  if (
-    (arrayIndex == null) ===
-    (outputPlan != null && outputPlan.type.mode === "array")
-  ) {
-    throw new Error(
-      "GrafastInternalError<83d0e3cc-7eec-4185-85b4-846540288162>: arrayIndex must be supplied iff outputPlan is an array",
-    );
-  }
-
   const paths = pathsFromAncestorToTargetLayerPlan(bucket.layerPlan, layerPlan);
   if (paths.length === 0) {
     return null;
@@ -716,46 +700,13 @@ export function getChildBucketAndIndex(
         continue toNextPath;
       }
 
-      /*
-       * TEST: I think this  '|| i !== l - 1' check is saying that an array can
-       * only occur at the furthest ancestor and everything since then must be
-       * non-array. Presumably in the case of nested arrays there would be an
-       * intermediary bucket, hence why this check is allowed, but that should be
-       * tested. Also, are there any confounding factors when it comes to steps
-       * themselves using arrays for object values - for example pgSelectSingle is
-       * represented by an array (tuple), but that doesn't make it a list so it should
-       * be fine. Use tests to validate this is all fine.
-       */
-      if (arrayIndex == null || i !== 0) {
-        if (Array.isArray(out)) {
-          throw new Error(
-            "GrafastInternalError<db189d32-bf8f-4e58-b55f-5c5ac3bb2381>: Was expecting an arrayIndex, but none was provided",
-          );
-        }
-        currentBucket = child.bucket;
-        currentIndex = out;
-      } else {
-        if (!Array.isArray(out)) {
-          throw new Error(
-            `GrafastInternalError<8190d09f-dc75-46ec-8162-b20ad516de41>: Cannot access array index in non-array ${inspect(
-              out,
-            )}`,
-          );
-        }
-        if (!(out.length > arrayIndex)) {
-          // A sibling list can be shorter and lead to the same combined
-          // layer. Its path doesn't have an item at this index.
-          if (paths.length > 1) continue toNextPath;
-          throw new Error(
-            `GrafastInternalError<1f596c22-368b-4d0d-94df-fb3df632b064>: Attempted to retrieve array index '${arrayIndex}' which is out of bounds of array with length '${out.length}'`,
-          );
-        }
-        currentBucket = child.bucket;
-        currentIndex = out[arrayIndex];
+      if (Array.isArray(out)) {
+        throw new Error(
+          "GrafastInternalError<db189d32-bf8f-4e58-b55f-5c5ac3bb2381>: Unexpected list item layer in output path",
+        );
       }
-    }
-    if (currentIndex == null) {
-      continue toNextPath;
+      currentBucket = child.bucket;
+      currentIndex = out;
     }
     return [currentBucket, currentIndex];
   }
@@ -845,7 +796,6 @@ function makeExecutor<
     if (this.sideEffectStep !== null) {
       const sideEffectBucketDetails = getChildBucketAndIndex(
         this.sideEffectStep.layerPlan,
-        null,
         bucket,
         bucketIndex,
       );
@@ -930,7 +880,6 @@ function executeChildPlan(
       // Check if there's an error
       const sideEffectBucketDetails = getChildBucketAndIndex(
         $sideEffect.layerPlan,
-        null,
         bucket,
         bucketIndex,
       );
@@ -1129,7 +1078,6 @@ function makePolymorphicExecutor<TAsString extends boolean>(
       } else {
         const c = getChildBucketAndIndex(
           childOutputPlan.layerPlan,
-          this,
           bucket,
           bucketIndex,
         );
@@ -1220,23 +1168,32 @@ function makeArrayExecutor<TAsString extends boolean>(
         let childBucket: Bucket | null,
           childBucketIndex: number | null,
           lookup: number[] | undefined;
+        let child: Bucket["children"][number] | undefined;
         if (directChild !== undefined) {
           childBucket = directChild.bucket;
           lookup = directChild.map.get(bucketIndex) as number[];
+        } else {
+          // A combined layer can be reached through several sibling lists.
+          // Follow the list selected for this field, just as for @stream.
+          const items =
+            bucket.children[getListItemLayerPlan(childOutputPlan).id];
+          lookup = items?.map.get(bucketIndex) as number[] | undefined;
+          if (lookup !== undefined && lookup.length < l) {
+            throw new Error(
+              `GrafastInternalError<1f596c22-368b-4d0d-94df-fb3df632b064>: Expected ${l} list items, found ${lookup.length}`,
+            );
+          }
+          child = items?.bucket.children[childOutputPlan.layerPlan.id];
         }
         for (let i = 0; i < l; i++) {
           if (directChild !== undefined) {
             childBucketIndex = lookup![i];
           } else {
-            const c = getChildBucketAndIndex(
-              childOutputPlan.layerPlan,
-              this,
-              bucket,
-              bucketIndex,
-              i,
-            );
-            if (c !== null) {
-              [childBucket, childBucketIndex] = c;
+            const index =
+              lookup === undefined ? undefined : child?.map.get(lookup[i]);
+            if (index !== undefined) {
+              childBucket = child!.bucket;
+              childBucketIndex = index as number;
             } else {
               childBucket = childBucketIndex = null;
             }
@@ -1565,7 +1522,6 @@ function makeObjectExecutor<TAsString extends boolean>(
             } else {
               const c = getChildBucketAndIndex(
                 spec.outputPlan.layerPlan,
-                this,
                 bucket,
                 bucketIndex,
               );

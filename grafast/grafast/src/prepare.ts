@@ -276,10 +276,8 @@ function outputBucket(
   } else {
     const c = getChildBucketAndIndex(
       outputPlan.layerPlan,
-      null,
       rootBucket,
       rootBucketIndex,
-      null,
     );
     if (!c) {
       throw new Error(
