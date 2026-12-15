@@ -691,12 +691,12 @@ interface ExecutionValueBase<TData = any> {
   _getStateUnion(): ExecutionEntryFlags;
   /** @internal */
   _setResult(i: number, value: TData, flags: ExecutionEntryFlags): void;
-  /** @internal */
+  /** @internal Copies the entry and returns its flags. */
   _copyResult(
     targetIndex: number,
     source: ExecutionValue,
     sourceIndex: number,
-  ): void;
+  ): ExecutionEntryFlags;
 }
 export interface BatchExecutionValue<TData = any>
   extends ExecutionValueBase<TData> {

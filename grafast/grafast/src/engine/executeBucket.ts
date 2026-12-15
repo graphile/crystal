@@ -1661,24 +1661,20 @@ function batchCopyResult(
   targetIndex: number,
   source: ExecutionValue,
   sourceIndex: number,
-): void {
-  this._setResult(
-    targetIndex,
-    source.at(sourceIndex),
-    source._flagsAt(sourceIndex),
-  );
+): ExecutionEntryFlags {
+  const flags = source._flagsAt(sourceIndex);
+  this._setResult(targetIndex, source.at(sourceIndex), flags);
+  return flags;
 }
 function unaryCopyResult(
   this: UnaryExecutionValue,
   targetIndex: number,
   source: ExecutionValue,
   sourceIndex: number,
-): void {
-  this._setResult(
-    targetIndex,
-    source.at(sourceIndex),
-    source._flagsAt(sourceIndex),
-  );
+): ExecutionEntryFlags {
+  const flags = source._flagsAt(sourceIndex);
+  this._setResult(targetIndex, source.at(sourceIndex), flags);
+  return flags;
 }
 
 function unaryThisDotValue(this: UnaryExecutionValue) {

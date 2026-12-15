@@ -65,12 +65,21 @@ class FilteredIndexMap {
 interface BucketRemap {
   map: Map<number, number | number[]> | FilteredIndexMap;
   size: number;
+  flagUnion: Bucket["flagUnion"];
   polymorphicPathList: (string | null)[];
+  polymorphicType: string[] | null;
   iterators: Bucket["iterators"];
 }
 
 function newBucketRemap(map: BucketRemap["map"]): BucketRemap {
-  return { map, size: 0, polymorphicPathList: [], iterators: [] };
+  return {
+    map,
+    size: 0,
+    flagUnion: NO_FLAGS,
+    polymorphicPathList: [],
+    polymorphicType: null,
+    iterators: [],
+  };
 }
 
 /*
@@ -699,8 +708,6 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
      * `null` skips the bucket because we already know it would be empty.
      */
     let remap: BucketRemap | false | null;
-    let polymorphicType: string[] | null = null;
-    let flagUnion = parentBucket.flagUnion;
     switch (this.reason.type) {
       case "nullableBoundary": {
         if (this.rootStep === null) {
@@ -720,7 +727,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
 
         const forbiddenFlags = FORBIDDEN_BY_NULLABLE_BOUNDARY_FLAGS;
         const hasForbiddenFlags =
-          (flagUnion & forbiddenFlags) !== 0 &&
+          (parentBucket.flagUnion & forbiddenFlags) !== 0 &&
           (nullableStepStore._getStateUnion() & forbiddenFlags) !== 0;
         if (hasForbiddenFlags === true && nullableStepStore.isBatch === false) {
           // The flags reject the unary value at every index, so skip
@@ -738,7 +745,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         if (
           hasForbiddenFlags === false &&
           (parentSideEffectValue === null ||
-            (flagUnion & FLAG_ERROR) === 0 ||
+            (parentBucket.flagUnion & FLAG_ERROR) === 0 ||
             (parentSideEffectValue._getStateUnion() & FLAG_ERROR) === 0)
         ) {
           remap = false;
@@ -757,6 +764,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
               store.set(stepId, ev);
               batchCopy.push({ orig, ev });
             } else {
+              remap.flagUnion |= orig._entryFlags;
               store.set(stepId, orig);
             }
           }
@@ -779,7 +787,11 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
                 parentBucket.polymorphicPathList[originalIndex];
               iterators[newIndex] = parentBucket.iterators[originalIndex];
               for (const { orig, ev } of batchCopy) {
-                ev._copyResult(newIndex, orig, originalIndex);
+                remap.flagUnion |= ev._copyResult(
+                  newIndex,
+                  orig,
+                  originalIndex,
+                );
               }
             } else {
               skipIndex?.(originalIndex);
@@ -831,6 +843,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
             store.set(stepId, ev);
             batchCopy.push({ orig, ev });
           } else {
+            remap.flagUnion |= orig._entryFlags;
             store.set(stepId, orig);
           }
         }
@@ -869,14 +882,18 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
                   flags = flags | FLAG_NULL;
                 }
               }
-              flagUnion |= flags;
+              remap.flagUnion |= flags;
               ev._setResult(newIndex, val, flags);
 
               polymorphicPathList[newIndex] =
                 parentBucket.polymorphicPathList[originalIndex];
               iterators[newIndex] = parentBucket.iterators[originalIndex];
               for (const { orig, ev } of batchCopy) {
-                ev._copyResult(newIndex, orig, originalIndex);
+                remap.flagUnion |= ev._copyResult(
+                  newIndex,
+                  orig,
+                  originalIndex,
+                );
               }
             }
           } else {
@@ -894,7 +911,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         const map = new Map<number, number>();
         remap = newBucketRemap(map);
         const { polymorphicPathList, iterators } = remap;
-        polymorphicType = [];
+        remap.polymorphicType = [];
         const parentStepId = this.reason.parentStep.id;
         const typenameEV = parentBucket.store.get(parentStepId);
         if (!typenameEV) {
@@ -922,6 +939,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
             store.set(stepId, ev);
             batchCopy.push({ orig, ev });
           } else {
+            remap.flagUnion |= orig._entryFlags;
             store.set(stepId, orig);
           }
         }
@@ -958,10 +976,10 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
           map.set(originalIndex, newIndex);
           polymorphicPathList[newIndex] =
             (polymorphicPath ?? "") + ">" + typeName;
-          polymorphicType[newIndex] = typeName;
+          remap.polymorphicType[newIndex] = typeName;
           iterators[newIndex] = parentBucket.iterators[originalIndex];
           for (const { orig, ev } of batchCopy) {
-            ev._copyResult(newIndex, orig, originalIndex);
+            remap.flagUnion |= ev._copyResult(newIndex, orig, originalIndex);
           }
         }
 
@@ -989,6 +1007,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
             store.set(stepId, ev);
             batchCopy.push({ orig, ev });
           } else {
+            remap.flagUnion |= orig._entryFlags;
             store.set(stepId, orig);
           }
         }
@@ -1016,7 +1035,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
             parentBucket.polymorphicPathList.at(originalIndex)!;
           iterators[newIndex] = parentBucket.iterators[originalIndex];
           for (const { orig, ev } of batchCopy) {
-            ev._copyResult(newIndex, orig, originalIndex);
+            remap.flagUnion |= ev._copyResult(newIndex, orig, originalIndex);
           }
         }
 
@@ -1051,7 +1070,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
     }
 
     if (remap === false || (remap !== null && remap.size > 0)) {
-      const { size, polymorphicPathList, iterators } =
+      const { size, flagUnion, polymorphicPathList, iterators } =
         remap === false ? parentBucket : remap;
       if (remap === false) {
         // Every entry survives in order. Reuse the completed execution values.
@@ -1095,10 +1114,9 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         layerPlan: this,
         size,
         store,
-        // PERF: not necessarily, if we don't copy the errors, we don't have the errors.
         flagUnion,
         polymorphicPathList,
-        polymorphicType,
+        polymorphicType: remap === false ? null : remap.polymorphicType,
         iterators,
       });
       parentBucket.children[this.id] = {
