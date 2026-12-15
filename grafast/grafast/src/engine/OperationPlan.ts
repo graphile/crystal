@@ -1083,7 +1083,12 @@ export class OperationPlan {
       if (
         lp?.reason.type === "combined" &&
         arraysMatch(parentLayerPlans, lp.reason.parentLayerPlans) &&
-        mapsMatch(parentByPolymorphicPath, lp.reason.parentByPolymorphicPath)
+        mapsMatch(
+          parentByPolymorphicPath,
+          lp.reason.parentByPolymorphicPath,
+          undefined,
+          true, // valueCannotBeUndefined
+        )
       ) {
         return lp;
       }
