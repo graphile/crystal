@@ -2618,7 +2618,17 @@ export class OperationPlan {
         polymorphicPaths: newPolymorphicPaths,
         parentStep: $item,
         positionType: nullableFieldType.ofType,
-        layerPlan: $item.layerPlan,
+        // If listItem() returns an ancestor's step, rather than one dependent
+        // on `$__item`, read the value copied into the item bucket to ensure
+        // each list item gets its own output. In other words: use the deeper of
+        // `$__item.layerPlan` and `$item.layerPlan`.
+        layerPlan:
+          // If `$item.layerPlan` exists in
+          // `$__item.layerPlan`'s ancestry, then `$__item.layerPlan` is
+          // deeper, so use that.
+          $__item.layerPlan.ancestry[$item.layerPlan.depth] === $item.layerPlan
+            ? $__item.layerPlan
+            : $item.layerPlan,
         selections,
         parentObjectType: null,
         responseKey: null,
