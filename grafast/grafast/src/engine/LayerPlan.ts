@@ -50,8 +50,7 @@ const IDENTITY_INDEX_MAP = {
 // Nullable boundaries visit parent indexes in order. Only store the indexes
 // that survive, including when almost every value is null.
 class FilteredIndexMap {
-  private readonly indexes: Record<number, number | undefined> =
-    Object.create(null);
+  private readonly indexes: (number | undefined)[] = [];
 
   set(index: number, childIndex: number) {
     this.indexes[index] = childIndex;
