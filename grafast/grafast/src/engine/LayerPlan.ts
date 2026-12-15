@@ -725,10 +725,10 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
 
         // Check the same flags as the filtering loop below. Item errors
         // must reach the output plan so it can report them at the right path.
-        // PERF: During the OutputPlan overhaul, consider storing errors in the
-        // index map so we can omit failed entries from the child bucket and
-        // exclude their flags from its flagUnion. Output must still report
-        // errors when no entries survive and no child bucket is created.
+        // PERF: If OutputPlan checked the root step for errors in the parent
+        // bucket before descending, we could omit failed entries from the
+        // child bucket and their flags from its flagUnion. See the TODO on
+        // FORBIDDEN_BY_NULLABLE_BOUNDARY_FLAGS in constants.ts.
         if (
           (flags & FLAG_NULL) === 0 &&
           (parentSideEffectValue === null ||
