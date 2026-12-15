@@ -61,6 +61,58 @@ figure figcaption {
   margin-bottom: 1rem;
 }
 
+.blog-wrapper .markdown blockquote {
+  color: var(--ifm-color-primary-darkest);
+  font-size: 1.7em;
+  font-style: italic;
+  line-height: 1.35;
+  border-left: 4px solid var(--ifm-color-primary);
+  margin: 2rem 0;
+  padding: 0 0 0 1.5rem;
+}
+
+.blog-wrapper .markdown blockquote > p {
+  display: inline;
+  margin: 0;
+}
+
+.blog-wrapper .markdown blockquote > p:first-of-type::before,
+.blog-wrapper .markdown blockquote > p:last-of-type::after {
+  display: inline;
+  font-size: 1.5em;
+  line-height: 0;
+  vertical-align: -0.15em;
+}
+
+.blog-wrapper .markdown blockquote > p:first-of-type::before {
+  content: "“";
+  display: inline-block;
+  width: 0.6em;
+  margin-left: -0.6em;
+}
+
+.blog-wrapper .markdown blockquote > p:last-of-type::after {
+  content: "”";
+  margin-left: -0.1em;
+}
+
+.blog-wrapper .markdown blockquote > footer {
+  font-size: 1rem;
+  font-style: normal;
+  margin-top: 1rem;
+  text-align: right;
+}
+
+@media (min-width: 1200px) {
+  .blog-wrapper .markdown blockquote {
+    margin-inline: -2rem;
+  }
+}
+
+[data-theme="dark"].blog-wrapper .markdown blockquote {
+  color: var(--ifm-color-primary-light);
+}
+
 .featureSummary details {
   border: none;
   box-shadow: none;
