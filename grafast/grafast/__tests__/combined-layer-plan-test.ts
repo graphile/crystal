@@ -4,10 +4,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { expect } from "chai";
 import { resolvePreset } from "graphile-config";
 import type { ExecutionResult } from "graphql";
+import { parse } from "graphql";
 import { it } from "mocha";
 
 import {
   constant,
+  each,
+  execute,
   flagError,
   grafast,
   InterfacePlan,
@@ -673,6 +676,215 @@ it("respects nullable boundaries before polymorphism", async () => {
   expect(result.errors?.map((error) => error.message)).to.deep.equal([
     "Cannot return null for non-nullable field Query.first.",
   ]);
+});
+
+function deviceNotifications(
+  notification: InterfacePlan = notificationInterface(),
+) {
+  const ready = { type: "ready", id: "1" };
+  const logout = { type: "logout", id: "2" };
+  const first = [ready];
+  const second = [logout, null];
+  const watchBackups: unknown[] = [];
+  const schema = makeGrafastSchema({
+    typeDefs: /* GraphQL */ `
+      interface Notification {
+        id: ID!
+      }
+      type NotificationReady implements Notification {
+        id: ID!
+      }
+      type NotificationLogout implements Notification {
+        id: ID!
+      }
+
+      interface Device {
+        alerts: [Notification]
+        backups: [Notification]
+        latest: Notification
+      }
+      type Phone implements Device {
+        alerts: [Notification]
+        backups: [Notification]
+        latest: Notification
+      }
+      type Tablet implements Device {
+        alerts: [Notification]
+        backups: [Notification]
+        latest: Notification
+      }
+      type Watch implements Device {
+        alerts: [Notification]
+        backups: [Notification]
+        latest: Notification
+      }
+      type Query {
+        devices: [Device]
+      }
+    `,
+    interfaces: { Notification: notification },
+    objects: {
+      Query: {
+        plans: {
+          devices: () =>
+            constant([
+              { __typename: "Phone" },
+              { __typename: "Tablet" },
+              { __typename: "Watch" },
+            ]),
+        },
+      },
+      Phone: {
+        plans: {
+          alerts: () => constant(first),
+          backups: () => constant(first),
+          latest: () => constant(ready),
+        },
+      },
+      Tablet: {
+        plans: {
+          alerts: () => constant(second),
+          backups: () => constant(second),
+          latest: () => constant(logout),
+        },
+      },
+      Watch: {
+        plans: {
+          alerts: () => constant(first),
+          backups: () =>
+            each(constant(second), ($notification) =>
+              lambda($notification, (notification) => {
+                if (notification != null) {
+                  watchBackups.push(notification);
+                }
+                return notification;
+              }),
+            ),
+          latest: () => constant(ready),
+        },
+      },
+    },
+  });
+  return { schema, watchBackups };
+}
+
+it("only processes list items for the parent types selecting them", async () => {
+  const seen: unknown[] = [];
+  const { schema } = deviceNotifications(notificationInterface({ seen }));
+  const document = parse(/* GraphQL */ `
+    {
+      devices {
+        __typename
+        alerts {
+          __typename
+          id
+        }
+      }
+    }
+  `);
+  const ready = { __typename: "NotificationReady", id: "1" };
+  const logout = { __typename: "NotificationLogout", id: "2" };
+  const data = {
+    devices: [
+      { __typename: "Phone", alerts: [ready] },
+      { __typename: "Tablet", alerts: [logout, null] },
+      { __typename: "Watch", alerts: [ready] },
+    ],
+  };
+  for (const outputDataAsString of [false, true]) {
+    seen.length = 0;
+    const result = await execute({ schema, document, outputDataAsString });
+    expect(result).to.deep.equal({
+      data: outputDataAsString ? JSON.stringify(data) : data,
+    });
+    expect(seen).to.have.deep.members([
+      { type: "ready", id: "1" },
+      { type: "ready", id: "1" },
+      { type: "logout", id: "2" },
+    ]);
+  }
+});
+
+it("selects the right list and unary value for each device type", async () => {
+  const { schema, watchBackups } = deviceNotifications();
+  const result = await grafast({
+    schema,
+    source: /* GraphQL */ `
+      {
+        devices {
+          __typename
+          alerts {
+            __typename
+            id
+          }
+          backups {
+            __typename
+            id
+          }
+          latest {
+            __typename
+            id
+          }
+        }
+      }
+    `,
+  });
+  const ready = { __typename: "NotificationReady", id: "1" };
+  const logout = { __typename: "NotificationLogout", id: "2" };
+  const first = [ready];
+  const second = [logout, null];
+  expect(result).to.deep.equal({
+    data: {
+      devices: [
+        { __typename: "Phone", alerts: first, backups: first, latest: ready },
+        {
+          __typename: "Tablet",
+          alerts: second,
+          backups: second,
+          latest: logout,
+        },
+        { __typename: "Watch", alerts: first, backups: second, latest: ready },
+      ],
+    },
+  });
+  // Tablet uses the same list, but only Watch applies the transformation.
+  expect(watchBackups).to.deep.equal([{ type: "logout", id: "2" }]);
+});
+
+it("applies toSpecifier to both parent types sharing a list", async () => {
+  const { schema } = deviceNotifications(notificationToSpecifierInterface());
+  const result = await grafast({
+    schema,
+    source: /* GraphQL */ `
+      {
+        devices {
+          __typename
+          ... on Phone {
+            alerts {
+              __typename
+              id
+            }
+          }
+          ... on Watch {
+            alerts {
+              __typename
+              id
+            }
+          }
+        }
+      }
+    `,
+  });
+  const alerts = [{ __typename: "NotificationReady", id: "1" }];
+  expect(result).to.deep.equal({
+    data: {
+      devices: [
+        { __typename: "Phone", alerts },
+        { __typename: "Tablet" },
+        { __typename: "Watch", alerts },
+      ],
+    },
+  });
 });
 
 it("handles doubly nested polymorphic positions", async () => {

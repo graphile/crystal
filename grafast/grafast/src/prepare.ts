@@ -32,11 +32,7 @@ import { executeOutputPlan } from "./engine/executeOutputPlan.ts";
 import type { OperationPlan } from "./engine/OperationPlan.ts";
 import { POLYMORPHIC_ROOT_PATH } from "./engine/OperationPlan.ts";
 import type { OutputPlan } from "./engine/OutputPlan.ts";
-import {
-  coerceError,
-  getChildBucketAndIndex,
-  getDirectLayerPlanChild,
-} from "./engine/OutputPlan.ts";
+import { coerceError, getChildBucketAndIndex } from "./engine/OutputPlan.ts";
 import type {
   ErrorBehavior,
   GrafastInternalExecutionArgs,
@@ -276,10 +272,8 @@ function outputBucket(
   } else {
     const c = getChildBucketAndIndex(
       outputPlan.layerPlan,
-      null,
       rootBucket,
       rootBucketIndex,
-      null,
     );
     if (!c) {
       throw new Error(
@@ -768,10 +762,7 @@ async function processStream(
     const polymorphicPathList: (string | null)[] = [];
     const iterators: Array<Set<AsyncIterator<any> | Iterator<any>>> = [];
 
-    const directLayerPlanChild = getDirectLayerPlanChild(
-      spec.bucket.layerPlan,
-      spec.outputPlan.layerPlan,
-    );
+    const directLayerPlanChild = spec.arrayOutputPlan.type.listItemLayerPlan!;
     const { id: listItemStepId, _isUnary: isUnary } =
       directLayerPlanChild.rootStep!;
 
@@ -779,7 +770,7 @@ async function processStream(
       const executionValue = spec.bucket.store.get(copyStepId)!;
       if (!executionValue) {
         throw new Error(
-          `GrafastInternalError<2db7b749-399f-486b-bd12-7ca337b937e4>: ${spec.bucket.layerPlan} doesn't seem to include ${copyStepId} (required by ${directLayerPlanChild} via ${spec.outputPlan})`,
+          `GrafastInternalError<2db7b749-399f-486b-bd12-7ca337b937e4>: ${spec.bucket.layerPlan} doesn't seem to include ${copyStepId} (required by ${directLayerPlanChild} via ${spec.arrayOutputPlan})`,
         );
       }
       if (executionValue.isBatch) {
@@ -827,7 +818,7 @@ async function processStream(
         const actualIndex = entries[bucketIndex][1];
         // NOTE: this is a stream, so rootBucket.reason.type === 'listItem'
         const [ctx, result] = outputBucket(
-          spec.outputPlan,
+          spec.arrayOutputPlan.child!,
           rootBucket,
           bucketIndex,
           requestContext,

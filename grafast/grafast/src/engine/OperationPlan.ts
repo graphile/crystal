@@ -104,6 +104,7 @@ import {
   isPhaseTransitionLayerPlan,
   isTypePlanned,
   layerPlanHeirarchyContains,
+  mapsMatch,
   pathsFromAncestorToTargetLayerPlan,
   recordsMatch,
   setsMatch,
@@ -112,6 +113,7 @@ import {
   writeableArray,
 } from "../utils.ts";
 import type {
+  CombinationSource,
   LayerPlanPhase,
   LayerPlanReasonCombined,
   LayerPlanReasonDefer,
@@ -229,7 +231,6 @@ export interface MetaByMetaKey {
 
 const REASON_ROOT = Object.freeze({ type: "root" });
 const OUTPUT_PLAN_TYPE_NULL = Object.freeze({ mode: "null" });
-const OUTPUT_PLAN_TYPE_ARRAY = Object.freeze({ mode: "array" });
 const newValueStepCallback = (isImmutable: boolean) =>
   new __ValueStep(isImmutable);
 
@@ -1048,15 +1049,45 @@ export class OperationPlan {
   }
 
   private getCombinedLayerPlanForLayerPlans(
-    setOfParentLayerPlans: ReadonlySet<LayerPlan>,
+    details: readonly PolymorphicResolveTypeDetails[],
+    // Equivalent to `new Set(parentByPolymorphicPath.keys())`.
+    // Reuse the caller's set to avoid another allocation and traversal.
+    polymorphicPaths: ReadonlySet<string>,
   ) {
+    // The same list can supply Cat.owners and Dog.backups. Which parent
+    // supplies a given type depends on the field we're combining.
+    const parentByPolymorphicPath = new Map<string, LayerPlan>();
+    const setOfParentLayerPlans = new Set<LayerPlan>();
+    for (const detail of details) {
+      setOfParentLayerPlans.add(detail.layerPlan);
+      for (const polymorphicPath of detail.polymorphicPaths!) {
+        if (isDev) {
+          const previousParent = parentByPolymorphicPath.get(polymorphicPath);
+          if (
+            previousParent !== undefined &&
+            previousParent !== detail.layerPlan
+          ) {
+            throw new Error(
+              `GrafastInternalError<50fc25f2-dcfb-41a2-af28-accd34c361c3>: Conflicting parent layer plans ${previousParent} and ${detail.layerPlan} for polymorphic path ${polymorphicPath}`,
+            );
+          }
+        }
+        parentByPolymorphicPath.set(polymorphicPath, detail.layerPlan);
+      }
+    }
     const parentLayerPlans = [...setOfParentLayerPlans];
 
-    // See if one already exists with the same layer plans in the same order
+    // Reuse the layer only if each polymorphic path has the same parent.
     for (const lp of this.stepTracker.layerPlans) {
       if (
         lp?.reason.type === "combined" &&
-        arraysMatch(parentLayerPlans, lp.reason.parentLayerPlans)
+        arraysMatch(parentLayerPlans, lp.reason.parentLayerPlans) &&
+        mapsMatch(
+          parentByPolymorphicPath,
+          lp.reason.parentByPolymorphicPath,
+          undefined,
+          true, // valueCannotBeUndefined
+        )
       ) {
         return lp;
       }
@@ -1064,7 +1095,9 @@ export class OperationPlan {
 
     return new LayerPlan(this, {
       type: "combined",
+      parentByPolymorphicPath,
       parentLayerPlans,
+      polymorphicPaths,
     });
   }
 
@@ -1075,6 +1108,7 @@ export class OperationPlan {
   private itemStepForListStep<TData>(
     parentLayerPlan: LayerPlan,
     planningPath: string,
+    polymorphicPaths: ReadonlySet<string> | null,
     listStep: Step<TData> | Step<TData[]>,
     depth: number,
     stream: LayerPlanReasonListItemStream | undefined,
@@ -1087,14 +1121,8 @@ export class OperationPlan {
       const itemStep = this.stepTracker.getStepById(
         itemStepId,
       ) as __ItemStep<TData>;
-      if (
-        listStep.polymorphicPaths !== null &&
-        itemStep.polymorphicPaths !== null
-      ) {
-        for (const p of intersectPolyPaths(
-          listStep.polymorphicPaths,
-          polymorphicPathsForLayer(parentLayerPlan),
-        )!) {
+      if (polymorphicPaths !== null && itemStep.polymorphicPaths !== null) {
+        for (const p of polymorphicPaths) {
           (itemStep.polymorphicPaths as Set<string>).add(p);
         }
       }
@@ -1109,10 +1137,9 @@ export class OperationPlan {
     });
     const itemStep = withGlobalLayerPlan(
       layerPlan,
-      intersectPolyPaths(
-        listStep.polymorphicPaths,
-        polymorphicPathsForLayer(layerPlan),
-      ),
+      // Track where the list is used, even if its source is a constant
+      // available on every path. Other fields can add paths above.
+      polymorphicPaths === null ? null : new Set(polymorphicPaths),
       planningPath,
       null,
       () => new __ItemStep(listStep, depth),
@@ -1525,7 +1552,8 @@ export class OperationPlan {
           this.queueNextLayer(this.processGroupedFieldSet, {
             outputPlan: deferredOutputPlan,
             path,
-            planningPath: planningPath + "#",
+            // Independently scheduled defers cannot share a combined polymorphic bucket.
+            planningPath: planningPath + "#" + deferredLayerPlan.id + ".",
             polymorphicPaths,
             parentStep,
             positionType: objectType,
@@ -1855,33 +1883,42 @@ export class OperationPlan {
         const polymorphicPaths = firstDetailsRecord.polymorphicPaths;
 
         const combinedPolymorphicPaths = polymorphicPaths
-          ? new Set<string>(/* Populated below */)
+          ? new Set(polymorphicPaths)
           : null;
 
-        let commonLayerPlan: LayerPlan;
-        let $original: Step | null;
+        // Even if there's a single source step, its specifier and null check
+        // must cover every path where it's used.
+        let $original: Step | null = firstDetailsRecord.parentStep;
+        let commonLayerPlan: LayerPlan | null = firstDetailsRecord.layerPlan;
+        for (let i = 1; i < detailsRecordList.length; i++) {
+          const details = detailsRecordList[i];
+          if (details.parentStep !== $original) {
+            $original = null;
+          }
+          if (details.layerPlan !== commonLayerPlan) {
+            commonLayerPlan = null;
+          }
+          if (combinedPolymorphicPaths !== null) {
+            for (const path of details.polymorphicPaths!) {
+              combinedPolymorphicPaths.add(path);
+            }
+          }
+        }
+
+        if ($original === null || commonLayerPlan === null) {
+          commonLayerPlan = this.getCombinedLayerPlanForLayerPlans(
+            detailsRecordList,
+            combinedPolymorphicPaths!,
+          );
+        }
+
         let commonStep: Step;
-        const steps = new Set(detailsRecordList.map((t) => t.parentStep));
-        if (steps.size > 1) {
-          $original = null;
-          // Make combined
-          const layerPlans = new Set(detailsRecordList.map((t) => t.layerPlan));
-          const combinedLayerPlan =
-            this.getCombinedLayerPlanForLayerPlans(layerPlans);
-          const toCombine: { step: Step; layerPlan: LayerPlan }[] = [];
-          let isUnary = true;
+        if ($original === null) {
+          const toCombine: CombinationSource[] = [];
           for (const detailsRecord of detailsRecordList) {
             const parentStep = detailsRecord.parentStep;
             const polymorphicPaths = detailsRecord.polymorphicPaths;
             const layerPlan = detailsRecord.layerPlan;
-            if (!parentStep._isUnary) {
-              isUnary = false;
-            }
-            if (polymorphicPaths) {
-              for (const path of polymorphicPaths) {
-                combinedPolymorphicPaths!.add(path);
-              }
-            }
             const $data = graphqlType.extensions?.grafast?.toSpecifier
               ? withGlobalLayerPlan(
                   layerPlan,
@@ -1911,12 +1948,16 @@ export class OperationPlan {
                       parentStep,
                     )
                   : parentStep;
-            toCombine.push({ step: $data, layerPlan });
+            toCombine.push({
+              step: $data,
+              layerPlan,
+              polymorphicPaths: polymorphicPaths!,
+            });
           }
           // Create a __ValueStep in the new combined layer plan that
           // represents all of these values
           const $combined = withGlobalLayerPlan(
-            combinedLayerPlan,
+            commonLayerPlan,
             combinedPolymorphicPaths,
             planningPath,
             null,
@@ -1924,32 +1965,18 @@ export class OperationPlan {
             null,
             false,
           );
-          if (!isUnary) {
-            this.stepTracker.setNonUnary($combined, []);
-          }
+          // Even if every source is unary, different parent types can
+          // select different sources.
+          this.stepTracker.setNonUnary($combined, []);
           // Tell it to populate the __ValuePlan $combined with the combination
           // of all the values from toCombine.
-          combinedLayerPlan.addCombo(toCombine, $combined);
-
-          commonLayerPlan = combinedLayerPlan;
+          commonLayerPlan.addCombo(toCombine, $combined);
           commonStep = $combined;
         } else {
-          $original = [...steps][0];
-          const layerPlans = new Set<LayerPlan>();
-          for (const tuple of detailsRecordList) {
-            layerPlans.add(tuple.layerPlan);
-          }
-          if (layerPlans.size === 1) {
-            commonLayerPlan = [...layerPlans][0];
-          } else {
-            commonLayerPlan =
-              this.getCombinedLayerPlanForLayerPlans(layerPlans);
-          }
-
           commonStep = graphqlType.extensions?.grafast?.toSpecifier
             ? withGlobalLayerPlan(
                 commonLayerPlan,
-                polymorphicPaths,
+                combinedPolymorphicPaths,
                 planningPath,
                 null,
                 graphqlType.extensions.grafast.toSpecifier,
@@ -1959,7 +1986,7 @@ export class OperationPlan {
             : stepHasToSpecifier($original)
               ? withGlobalLayerPlan(
                   commonLayerPlan,
-                  polymorphicPaths,
+                  combinedPolymorphicPaths,
                   planningPath,
                   null,
                   $original.toSpecifier,
@@ -1968,7 +1995,7 @@ export class OperationPlan {
               : stepHasToRecord($original)
                 ? withGlobalLayerPlan(
                     commonLayerPlan,
-                    polymorphicPaths,
+                    combinedPolymorphicPaths,
                     planningPath,
                     null,
                     $original.toRecord,
@@ -1980,23 +2007,13 @@ export class OperationPlan {
           // we need to explicitly inhibit nulls
           commonStep = withGlobalLayerPlan(
             commonLayerPlan,
-            polymorphicPaths,
+            combinedPolymorphicPaths,
             planningPath,
             null,
             inhibitOnNull,
             null,
             commonStep,
           );
-
-          for (const detailsRecord of detailsRecordList) {
-            detailsRecord.layerPlan = commonLayerPlan;
-            const polymorphicPaths = detailsRecord.polymorphicPaths;
-            if (polymorphicPaths) {
-              for (const path of polymorphicPaths) {
-                combinedPolymorphicPaths!.add(path);
-              }
-            }
-          }
         }
 
         // Call planTypes and plan each of the types?
@@ -2273,7 +2290,7 @@ export class OperationPlan {
       const listOutputPlan = new OutputPlan(
         parentLayerPlan,
         $list,
-        OUTPUT_PLAN_TYPE_ARRAY,
+        { mode: "array", listItemLayerPlan: null, childIsNonNull: false },
         locationDetails,
       );
       parentOutputPlan.addChild(parentObjectType, responseKey, {
@@ -2564,17 +2581,22 @@ export class OperationPlan {
     const $__item = this.itemStepForListStep(
       parentLayerPlan,
       listItemPlanningPath,
+      polymorphicPaths,
       $listForItem,
       listDepth,
       stream,
     );
+    listOutputPlan.type.listItemLayerPlan =
+      $__item.layerPlan as LayerPlan<LayerPlanReasonListItem>;
     const $sideEffect = $__item.layerPlan.latestSideEffectStep;
     try {
       let $item: Step;
       if (isListCapableStep($list)) {
+        // The item layer may be shared, but this field's listItem
+        // transformation only applies to the paths selecting this field.
         $item = withGlobalLayerPlan(
           $__item.layerPlan,
-          $__item.polymorphicPaths,
+          polymorphicPaths,
           listItemPlanningPath,
           null,
           $list.listItem,
@@ -4732,11 +4754,7 @@ But ${p} is not in ${winner.layerPlan}'s expected polymorphic paths:
         layerPlan.reason.type === "root"
           ? EMPTY_SET
           : layerPlan.reason.type === "combined"
-            ? new Set(
-                layerPlan.reason.parentLayerPlans.flatMap((p) => [
-                  ...processPolymorphicPathsInLayerPlan(p),
-                ]),
-              )
+            ? layerPlan.reason.polymorphicPaths
             : processPolymorphicPathsInLayerPlan(
                 layerPlan.reason.parentLayerPlan,
               );
@@ -4769,6 +4787,9 @@ But ${p} is not in ${winner.layerPlan}'s expected polymorphic paths:
                   otherSource.layerPlanId === layerPlanId &&
                   otherSource.stepId === stepId
                 ) {
+                  for (const path of source.polymorphicPaths) {
+                    otherSource.polymorphicPaths.push(path);
+                  }
                   if (!newSources) newSources = [...sources];
                   // Duplicate! Remove it!
                   newSources.splice(i, 1);
@@ -4781,48 +4802,23 @@ But ${p} is not in ${winner.layerPlan}'s expected polymorphic paths:
             }
           }
 
-          // Populate our final polyPaths
-          const newPolyPaths = new Set<string>();
-          for (const lp of reason.parentLayerPlans) {
-            const paths = processPolymorphicPathsInLayerPlan(lp);
-            for (const p of paths) {
-              newPolyPaths.add(p);
-            }
-          }
-          polyPaths = newPolyPaths;
+          polyPaths = parentPolyPaths;
 
-          // Check that everything is sensible
+          // Check that each source is valid for its polymorphic paths.
           if (isDev) {
-            // Let's check we're being sensible - each poly path should only be
-            // sourceable from one step, and these steps should only have poly
-            // paths that we understand
             for (const { sources } of layerPlan.combinations) {
-              const overlapCheck = new Map<string, (typeof sources)[number]>();
               for (const source of sources) {
                 const { layerPlanId, stepId } = source;
                 const step = this.stepTracker.getStepById(stepId);
-                const paths = step.polymorphicPaths;
-                if (paths === null) {
-                  throw new Error(
-                    `GrafastInternalError<170ac297-e7b2-4d15-bf3b-1c0c50a0da40>: Step ${step} shouldn't be used in a combo because it's valid in all polymorphic paths`,
-                  );
-                }
-                for (const p of paths) {
-                  if (overlapCheck.has(p)) {
-                    const sourceLp = this.stepTracker.layerPlans[layerPlanId];
-                    const dup = overlapCheck.get(p)!;
-                    const dupStep = this.stepTracker.getStepById(dup.stepId);
-                    const dupLp = this.stepTracker.layerPlans[dup.layerPlanId];
-                    throw new Error(
-                      `GrafastInternalError<f2d906fe-7f52-4234-a172-42691613f733>: Overlapping path ${p} in ${layerPlan} found; sourced from both ${step} in ${sourceLp} and ${dupStep} in ${dupLp}`,
-                    );
-                  }
-                  if (!newPolyPaths.has(p)) {
+                for (const p of source.polymorphicPaths) {
+                  if (
+                    reason.parentByPolymorphicPath.get(p)?.id !== layerPlanId ||
+                    !stepIsValidInPolyPath(step, p)
+                  ) {
                     throw new Error(
                       `GrafastInternalError<c697df8f-e194-42f0-9f73-c510bc2e9b74>: path ${p} in ${layerPlan} not expected; sourced from ${step}`,
                     );
                   }
-                  overlapCheck.set(p, source);
                 }
               }
             }
@@ -5749,17 +5745,9 @@ function polymorphicPathsForLayer(
 ): ReadonlySet<string> | null {
   switch (layer.reason.type) {
     case "polymorphic":
+    case "combined":
     case "polymorphicPartition": {
       return layer.reason.polymorphicPaths;
-    }
-    case "combined": {
-      const set = new Set<string>();
-      for (const lp of layer.reason.parentLayerPlans) {
-        for (const p of polymorphicPathsForLayer(lp)!) {
-          set.add(p);
-        }
-      }
-      return set;
     }
     case "root": {
       return null;
