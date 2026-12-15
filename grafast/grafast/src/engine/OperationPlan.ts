@@ -2618,7 +2618,12 @@ export class OperationPlan {
         polymorphicPaths: newPolymorphicPaths,
         parentStep: $item,
         positionType: nullableFieldType.ofType,
-        layerPlan: $item.layerPlan,
+        // If listItem() returns an ancestor's step, read the value copied
+        // into the item bucket so each list item gets its own output.
+        layerPlan:
+          $__item.layerPlan.ancestry[$item.layerPlan.depth] === $item.layerPlan
+            ? $__item.layerPlan
+            : $item.layerPlan,
         selections,
         parentObjectType: null,
         responseKey: null,
