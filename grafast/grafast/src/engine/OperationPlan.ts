@@ -1062,6 +1062,17 @@ export class OperationPlan {
     for (const detail of details) {
       setOfParentLayerPlans.add(detail.layerPlan);
       for (const polymorphicPath of detail.polymorphicPaths!) {
+        if (isDev) {
+          const previousParent = parentByPolymorphicPath.get(polymorphicPath);
+          if (
+            previousParent !== undefined &&
+            previousParent !== detail.layerPlan
+          ) {
+            throw new Error(
+              `GrafastInternalError<50fc25f2-dcfb-41a2-af28-accd34c361c3>: Conflicting parent layer plans ${previousParent} and ${detail.layerPlan} for polymorphic path ${polymorphicPath}`,
+            );
+          }
+        }
         parentByPolymorphicPath.set(polymorphicPath, detail.layerPlan);
       }
     }
