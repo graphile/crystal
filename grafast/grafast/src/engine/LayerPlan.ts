@@ -64,12 +64,13 @@ class FilteredIndexMap {
 
 interface BucketRemap {
   map: Map<number, number | number[]> | FilteredIndexMap;
+  size: number;
   polymorphicPathList: (string | null)[];
   iterators: Bucket["iterators"];
 }
 
 function newBucketRemap(map: BucketRemap["map"]): BucketRemap {
-  return { map, polymorphicPathList: [], iterators: [] };
+  return { map, size: 0, polymorphicPathList: [], iterators: [] };
 }
 
 /*
@@ -693,9 +694,11 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         ? null
         : skippedIndicies.push.bind(skippedIndicies);
 
-    let size = 0;
-    /** Null means the child reuses the parent's indexes, paths and iterators. */
-    let remap: BucketRemap | null = null;
+    /**
+     * `false` reuses the parent's indexes, paths, iterators and execution values.
+     * `null` skips the bucket because we already know it would be empty.
+     */
+    let remap: BucketRemap | false | null;
     let polymorphicType: string[] | null = null;
     let flagUnion = parentBucket.flagUnion;
     switch (this.reason.type) {
@@ -722,6 +725,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         if (hasForbiddenFlags === true && nullableStepStore.isBatch === false) {
           // The flags reject the unary value at every index, so skip
           // creating the bucket.
+          remap = null;
           break;
         }
 
@@ -737,7 +741,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
             (flagUnion & FLAG_ERROR) === 0 ||
             (parentSideEffectValue._getStateUnion() & FLAG_ERROR) === 0)
         ) {
-          size = parentBucket.size;
+          remap = false;
         } else {
           const map = new FilteredIndexMap();
           remap = newBucketRemap(map);
@@ -768,7 +772,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
                   0) &&
               (nullableStepStore._flagsAt(originalIndex) & forbiddenFlags) === 0
             ) {
-              const newIndex = size++;
+              const newIndex = remap.size++;
               map.set(originalIndex, newIndex);
 
               polymorphicPathList[newIndex] =
@@ -852,7 +856,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
             const newIndexes: number[] = [];
             map.set(originalIndex, newIndexes);
             for (let j = 0, l = list.length; j < l; j++) {
-              const newIndex = size++;
+              const newIndex = remap.size++;
               newIndexes.push(newIndex);
               let val = list[j];
               let flags = NO_FLAGS;
@@ -883,7 +887,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         break;
       }
       case "mutationField": {
-        size = parentBucket.size;
+        remap = false;
         break;
       }
       case "polymorphic": {
@@ -950,7 +954,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
             // Skip
             continue;
           }
-          const newIndex = size++;
+          const newIndex = remap.size++;
           map.set(originalIndex, newIndex);
           polymorphicPathList[newIndex] =
             (polymorphicPath ?? "") + ">" + typeName;
@@ -1006,7 +1010,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
             skipIndex?.(originalIndex);
             continue;
           }
-          const newIndex = size++;
+          const newIndex = remap.size++;
           map.set(originalIndex, newIndex);
           polymorphicPathList[newIndex] =
             parentBucket.polymorphicPathList.at(originalIndex)!;
@@ -1046,8 +1050,10 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
       }
     }
 
-    if (size > 0) {
-      if (remap === null) {
+    if (remap === false || (remap !== null && remap.size > 0)) {
+      const { size, polymorphicPathList, iterators } =
+        remap === false ? parentBucket : remap;
+      if (remap === false) {
         // Every entry survives in order. Reuse the completed execution values.
         for (const stepId of copyStepIds) {
           store.set(stepId, parentBucket.store.get(stepId)!);
@@ -1085,7 +1091,6 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         }
       }
 
-      const { polymorphicPathList, iterators } = remap ?? parentBucket;
       const childBucket = newBucket(parentBucket, {
         layerPlan: this,
         size,
@@ -1098,7 +1103,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
       });
       parentBucket.children[this.id] = {
         bucket: childBucket,
-        map: remap?.map ?? IDENTITY_INDEX_MAP,
+        map: remap === false ? IDENTITY_INDEX_MAP : remap.map,
       };
 
       return childBucket;
