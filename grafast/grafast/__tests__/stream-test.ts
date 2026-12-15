@@ -16,6 +16,7 @@ import {
   makeGrafastSchema,
   Step,
 } from "../dist/index.js";
+import { streamToArray } from "./incrementalUtils.ts";
 
 const resolvedPreset = resolvePreset({});
 const requestContext = {};
@@ -188,5 +189,82 @@ it("streams with non-streamable step", async () => {
   });
   expect(payloads[3]).to.deep.equal({
     hasNext: false,
+  });
+});
+
+it("outputs a constant returned by listItem for each initial and streamed item", async () => {
+  class ConstantItemsStep extends SyncListCallbackStep<number, number[]> {
+    listItem() {
+      return constant(42);
+    }
+  }
+
+  const schema = makeGrafastSchema({
+    typeDefs: "type Query { items: [Int] }",
+    objects: {
+      Query: {
+        plans: {
+          items: () => new ConstantItemsStep(constant(1), () => [1, 2]),
+        },
+      },
+    },
+    enableDeferStream: true,
+  });
+  const result = await grafast({ schema, source: "{ items }" });
+  expect(result).to.deep.equal({ data: { items: [42, 42] } });
+
+  const payloads = await streamToArray(
+    await grafast({ schema, source: "{ items @stream(initialCount: 1) }" }),
+  );
+  expect(payloads).to.deep.equal([
+    { data: { items: [42] }, hasNext: true },
+    { path: ["items", 1], data: 42, hasNext: true },
+    { hasNext: false },
+  ]);
+});
+
+it("copies the right parent for each item returned by listItem", async () => {
+  class ParentItemsStep extends SyncListCallbackStep<number, number[]> {
+    listItem() {
+      return this.getDep(0);
+    }
+  }
+
+  const schema = makeGrafastSchema({
+    typeDefs: /* GraphQL */ `
+      type Query {
+        groups: [Group!]!
+      }
+      type Group {
+        copies: [Group]
+        id: Int!
+      }
+    `,
+    objects: {
+      Query: { plans: { groups: () => constant([2, 0, 1]) } },
+      Group: {
+        plans: {
+          id: ($group: Step<number>) => $group,
+          copies: ($group: Step<number>) =>
+            new ParentItemsStep($group, (n) =>
+              Array.from({ length: n }, (_, i) => i),
+            ),
+        },
+      },
+    },
+  });
+
+  const result = await grafast({
+    schema,
+    source: "{ groups { copies { id } } }",
+  });
+  expect(result).to.deep.equal({
+    data: {
+      groups: [
+        { copies: [{ id: 2 }, { id: 2 }] },
+        { copies: [] },
+        { copies: [{ id: 1 }] },
+      ],
+    },
   });
 });
