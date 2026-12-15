@@ -31,6 +31,7 @@ export default function Sponsor({
   contributor,
   business,
   plain,
+  crowdfund,
 }) {
   const level = useContext(SponsorContext);
   const showAvatar = level === "featured" || level === "leaders";
@@ -51,6 +52,18 @@ export default function Sponsor({
       ) : null}
 
       <LinkTo href={href} name={name} />
+      {crowdfund ? (
+        <div className={styles.crowdfund}>
+          <img
+            src="/img/speedometer.svg"
+            width="24"
+            height="24"
+            alt=""
+            style={{ verticalAlign: "middle" }}
+          />{" "}
+          Crowdfund sponsor
+        </div>
+      ) : null}
     </div>
   );
 }
