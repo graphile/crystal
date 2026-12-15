@@ -1176,7 +1176,7 @@ function makeArrayExecutor<TAsString extends boolean>(
           // can feed the same combined layer.
           const items = bucket.children[this.type.listItemLayerPlan!.id];
           lookup = items?.map.get(bucketIndex) as number[] | undefined;
-          if (lookup !== undefined && lookup.length < l) {
+          if (lookup !== undefined && lookup.length !== l) {
             throw new Error(
               `GrafastInternalError<1f596c22-368b-4d0d-94df-fb3df632b064>: Expected ${l} list items, found ${lookup.length}`,
             );
