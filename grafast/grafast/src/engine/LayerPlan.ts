@@ -1260,7 +1260,9 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
           for (const i of map.keys()) {
             newEv._copyResult(newIndex++, sourceEv, i);
           }
-        } else {
+        } else if (map.size > 0) {
+          // These entries keep the initial flags from newEv.
+          flagUnion |= FLAG_NULL | FLAG_STOPPED;
           newIndex += map.size;
         }
       }
@@ -1317,13 +1319,12 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
             FLAG_ERROR
           ) {
             // Preserve the error but prevent dependent steps running for it.
-            ev._setResult(
-              newIndex,
-              sourceStore.at(originalIndex),
-              sourceFlags | FLAG_STOPPED,
-            );
+            const flags = sourceFlags | FLAG_STOPPED;
+            flagUnion |= flags;
+            ev._setResult(newIndex, sourceStore.at(originalIndex), flags);
           } else {
-            // If no matches, it retains `FLAG_NULL | FLAG_STOPPED` from above
+            // This entry keeps the initial flags from ev.
+            flagUnion |= FLAG_NULL | FLAG_STOPPED;
           }
           newIndex++;
         }
