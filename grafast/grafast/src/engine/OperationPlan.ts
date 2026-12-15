@@ -1553,7 +1553,8 @@ export class OperationPlan {
           this.queueNextLayer(this.processGroupedFieldSet, {
             outputPlan: deferredOutputPlan,
             path,
-            planningPath: planningPath + "#",
+            // Independently scheduled defers cannot share a combined polymorphic bucket.
+            planningPath: planningPath + "#" + deferredLayerPlan.id + ".",
             polymorphicPaths,
             parentStep,
             positionType: objectType,
