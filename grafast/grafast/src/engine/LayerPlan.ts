@@ -720,6 +720,8 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
           (flagUnion & forbiddenFlags) !== 0 &&
           (nullableStepStore._getStateUnion() & forbiddenFlags) !== 0;
         if (hasForbiddenFlags === true && nullableStepStore.isBatch === false) {
+          // The flags reject the unary value at every index, so skip
+          // creating the bucket.
           break;
         }
 
