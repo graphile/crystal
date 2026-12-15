@@ -231,7 +231,6 @@ export interface MetaByMetaKey {
 
 const REASON_ROOT = Object.freeze({ type: "root" });
 const OUTPUT_PLAN_TYPE_NULL = Object.freeze({ mode: "null" });
-const OUTPUT_PLAN_TYPE_ARRAY = Object.freeze({ mode: "array" });
 const newValueStepCallback = (isImmutable: boolean) =>
   new __ValueStep(isImmutable);
 
@@ -2131,7 +2130,6 @@ export class OperationPlan {
         // Now replace references to layer plan and step
         for (const detailsRecord of detailsRecordList) {
           detailsRecord.parentStep = commonStep;
-          const sourceLayerPlan = detailsRecord.layerPlan;
           detailsRecord.layerPlan = polymorphicLayerPlan;
 
           // TODO: do we want to set the polymorphic paths here or not?
@@ -2149,7 +2147,6 @@ export class OperationPlan {
             polymorphicTypePlanner.$__typename,
             {
               mode: "polymorphic",
-              sourceLayerPlan,
               deferLabel: undefined,
               typeNames: allPossibleObjectTypes.map((t) => t.name),
             },
@@ -2293,7 +2290,7 @@ export class OperationPlan {
       const listOutputPlan = new OutputPlan(
         parentLayerPlan,
         $list,
-        OUTPUT_PLAN_TYPE_ARRAY,
+        { mode: "array", listItemLayerPlan: null, childIsNonNull: false },
         locationDetails,
       );
       parentOutputPlan.addChild(parentObjectType, responseKey, {
@@ -2589,6 +2586,8 @@ export class OperationPlan {
       listDepth,
       stream,
     );
+    listOutputPlan.type.listItemLayerPlan =
+      $__item.layerPlan as LayerPlan<LayerPlanReasonListItem>;
     const $sideEffect = $__item.layerPlan.latestSideEffectStep;
     try {
       let $item: Step;

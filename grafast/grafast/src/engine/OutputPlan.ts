@@ -93,8 +93,6 @@ export type OutputPlanTypePolymorphicObject = {
    * Return `{}` if non-null
    */
   mode: "polymorphic";
-  /** The layer supplying this field before combining it with other types. */
-  sourceLayerPlan: LayerPlan;
   deferLabel: string | undefined;
   typeNames: string[];
 };
@@ -103,6 +101,8 @@ export type OutputPlanTypeArray = {
    * Return a list of the same length if an array
    */
   mode: "array";
+  listItemLayerPlan: LayerPlan<LayerPlanReasonListItem> | null;
+  childIsNonNull: boolean;
 };
 export type OutputPlanTypeLeaf = {
   /**
@@ -209,7 +209,6 @@ export class OutputPlan<TType extends OutputPlanType = OutputPlanType> {
    * For list output plans, the output plan that describes the list children.
    */
   public child: OutputPlan | null = null;
-  public childIsNonNull = false;
 
   /**
    * For polymorphic output plans, the Object output plan for each specific type.
@@ -289,7 +288,7 @@ export class OutputPlan<TType extends OutputPlanType = OutputPlanType> {
       }
       case "array": {
         return `${this.toString()}\n  ${
-          this.childIsNonNull ? "!" : "?"
+          type.childIsNonNull ? "!" : "?"
         }${this.child!.print().replace(/\n/g, "\n  ")}`;
       }
       default: {
@@ -385,7 +384,7 @@ export class OutputPlan<TType extends OutputPlanType = OutputPlanType> {
       }
       if (child.type === "outputPlan") {
         this.child = child.outputPlan;
-        this.childIsNonNull = child.isNonNull;
+        this.type.childIsNonNull = child.isNonNull;
       } else {
         throw new Error(
           `GrafastInternalError<7525c854-9145-4c6d-8d60-79c14f040519>: Array child must be an outputPlan`,
@@ -547,14 +546,13 @@ export class OutputPlan<TType extends OutputPlanType = OutputPlanType> {
         break;
       }
       case "array": {
-        if (!this.child) {
+        if (!this.child || this.type.listItemLayerPlan === null) {
           throw new Error(
             "GrafastInternalError<48fabdc8-ce84-45ec-ac20-35a2af9098e0>: No child output plan for list bucket?",
           );
         }
-        const childIsNonNull = this.childIsNonNull;
-        const canStream =
-          getListItemLayerPlan(this.child).reason.stream != null;
+        const childIsNonNull = this.type.childIsNonNull;
+        const canStream = this.type.listItemLayerPlan.reason.stream != null;
 
         if (childIsNonNull) {
           if (canStream) {
@@ -1119,7 +1117,7 @@ function makeArrayExecutor<TAsString extends boolean>(
   canStream: boolean,
   asString: TAsString,
 ) {
-  return makeExecutor({
+  return makeExecutor<TAsString, OutputPlanTypeArray>({
     inner(
       bucketRootValue,
       root,
@@ -1173,10 +1171,10 @@ function makeArrayExecutor<TAsString extends boolean>(
           childBucket = directChild.bucket;
           lookup = directChild.map.get(bucketIndex) as number[];
         } else {
-          // A combined layer can be reached through several sibling lists.
-          // Follow the list selected for this field, just as for @stream.
-          const items =
-            bucket.children[getListItemLayerPlan(childOutputPlan).id];
+          // A nullable boundary or combined layer adds a second hop.
+          // Follow this field's listItem layer since several sibling lists
+          // can feed the same combined layer.
+          const items = bucket.children[this.type.listItemLayerPlan!.id];
           lookup = items?.map.get(bucketIndex) as number[] | undefined;
           if (lookup !== undefined && lookup.length < l) {
             throw new Error(
@@ -1239,13 +1237,13 @@ function makeArrayExecutor<TAsString extends boolean>(
           | undefined;
         if (stream !== undefined) {
           const labelStepId =
-            getListItemLayerPlan(childOutputPlan).reason.stream?.labelStepId;
+            this.type.listItemLayerPlan!.reason.stream?.labelStepId;
           root.streams.push({
             root,
             path: mutablePath.slice(1),
             bucket,
             bucketIndex,
-            outputPlan: childOutputPlan,
+            arrayOutputPlan: this,
             label:
               labelStepId != null
                 ? bucket.store.get(labelStepId)?.unaryValue()
@@ -1582,24 +1580,4 @@ function makeObjectExecutor<TAsString extends boolean>(
     asString,
     skipNullHandling: isRoot,
   });
-}
-
-/** @internal */
-export function getListItemLayerPlan(
-  child: OutputPlan,
-): LayerPlan<LayerPlanReasonListItem> {
-  const layerPlan =
-    child.type.mode === "polymorphic"
-      ? child.type.sourceLayerPlan
-      : child.layerPlan;
-  const item =
-    layerPlan.reason.type === "nullableBoundary"
-      ? layerPlan.reason.parentLayerPlan
-      : layerPlan;
-  if (item.reason.type !== "listItem") {
-    throw new Error(
-      `GrafastInternalError<d43e06d8-c533-4e7b-b3e7-af399f19c83f>: Expected a list item layer for ${child}`,
-    );
-  }
-  return item as LayerPlan<LayerPlanReasonListItem>;
 }
