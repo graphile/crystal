@@ -4786,26 +4786,13 @@ But ${p} is not in ${winner.layerPlan}'s expected polymorphic paths:
 
           polyPaths = parentPolyPaths;
 
-          // Check that everything is sensible
+          // Check that each source is valid for its polymorphic paths.
           if (isDev) {
-            // Let's check we're being sensible - each poly path should only be
-            // sourceable from one step, and these steps should only have poly
-            // paths that we understand
             for (const { sources } of layerPlan.combinations) {
-              const overlapCheck = new Map<string, (typeof sources)[number]>();
               for (const source of sources) {
                 const { layerPlanId, stepId } = source;
                 const step = this.stepTracker.getStepById(stepId);
                 for (const p of source.polymorphicPaths) {
-                  if (overlapCheck.has(p)) {
-                    const sourceLp = this.stepTracker.layerPlans[layerPlanId];
-                    const dup = overlapCheck.get(p)!;
-                    const dupStep = this.stepTracker.getStepById(dup.stepId);
-                    const dupLp = this.stepTracker.layerPlans[dup.layerPlanId];
-                    throw new Error(
-                      `GrafastInternalError<f2d906fe-7f52-4234-a172-42691613f733>: Overlapping path ${p} in ${layerPlan} found; sourced from both ${step} in ${sourceLp} and ${dupStep} in ${dupLp}`,
-                    );
-                  }
                   if (
                     reason.parentByPolymorphicPath.get(p)?.id !== layerPlanId ||
                     !stepIsValidInPolyPath(step, p)
@@ -4814,7 +4801,6 @@ But ${p} is not in ${winner.layerPlan}'s expected polymorphic paths:
                       `GrafastInternalError<c697df8f-e194-42f0-9f73-c510bc2e9b74>: path ${p} in ${layerPlan} not expected; sourced from ${step}`,
                     );
                   }
-                  overlapCheck.set(p, source);
                 }
               }
             }

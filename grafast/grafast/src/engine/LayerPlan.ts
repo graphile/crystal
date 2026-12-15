@@ -629,6 +629,15 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
       const sourceStepIdByPolymorphicPath = new Map<string, number>();
       for (const { stepId, polymorphicPaths } of sources) {
         for (const polymorphicPath of polymorphicPaths) {
+          if (isDev) {
+            const previousStepId =
+              sourceStepIdByPolymorphicPath.get(polymorphicPath);
+            if (previousStepId !== undefined && previousStepId !== stepId) {
+              throw new Error(
+                `GrafastInternalError<9784effc-e493-4489-a5f3-c3c160054181>: Conflicting source steps ${previousStepId} and ${stepId} for polymorphic path ${polymorphicPath} of target step ${targetStepId} in ${this}`,
+              );
+            }
+          }
           sourceStepIdByPolymorphicPath.set(polymorphicPath, stepId);
         }
       }
