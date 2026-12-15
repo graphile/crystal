@@ -186,8 +186,17 @@ export interface LayerPlanReasonSubroutine {
  */
 export interface LayerPlanReasonCombined {
   type: "combined";
-  parentLayerPlans: ReadonlyArray<LayerPlan>;
+  /** Source of truth for which parent supplies each polymorphic path. */
   parentByPolymorphicPath: ReadonlyMap<string, LayerPlan>;
+  /**
+   * Equivalent to `[...new Set(parentByPolymorphicPath.values())]`.
+   * Kept as an array to avoid deduplicating parents on each pass.
+   */
+  parentLayerPlans: ReadonlyArray<LayerPlan>;
+  /**
+   * Equivalent to `new Set(parentByPolymorphicPath.keys())`.
+   * Reuses the set already built during planning.
+   */
   polymorphicPaths: ReadonlySet<string>;
 }
 

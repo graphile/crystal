@@ -1053,10 +1053,10 @@ export class OperationPlan {
     details: readonly PolymorphicResolveTypeDetails[],
     polymorphicPaths: ReadonlySet<string>,
   ) {
-    const setOfParentLayerPlans = new Set<LayerPlan>();
     // The same list can supply Cat.owners and Dog.backups. Which parent
     // supplies a given type depends on the field we're combining.
     const parentByPolymorphicPath = new Map<string, LayerPlan>();
+    const setOfParentLayerPlans = new Set<LayerPlan>();
     for (const detail of details) {
       setOfParentLayerPlans.add(detail.layerPlan);
       for (const polymorphicPath of detail.polymorphicPaths!) {
@@ -1078,8 +1078,8 @@ export class OperationPlan {
 
     return new LayerPlan(this, {
       type: "combined",
-      parentLayerPlans,
       parentByPolymorphicPath,
+      parentLayerPlans,
       polymorphicPaths,
     });
   }
