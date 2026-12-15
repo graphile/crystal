@@ -188,6 +188,13 @@ export interface LayerPlanReasonCombined {
   type: "combined";
   parentLayerPlans: ReadonlyArray<LayerPlan>;
   parentByPath: ReadonlyMap<string, LayerPlan>;
+  polymorphicPaths: ReadonlySet<string>;
+}
+
+export interface CombinationSource {
+  step: Step;
+  layerPlan: LayerPlan;
+  polymorphicPaths: ReadonlySet<string>;
 }
 
 export function hasParentLayerPlan(
@@ -1225,10 +1232,11 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
       store.set(stepId, newEv);
       let newIndex = 0;
       for (const plp of this.reason.parentLayerPlans) {
+        const parentBucket = sharedState._retainedBuckets.get(plp.id);
+        if (!parentBucket) continue;
+
         const map = mapByParentLayerPlanId[plp.id]!;
-        const sourceEv = sharedState._retainedBuckets
-          .get(plp.id)
-          ?.store.get(stepId);
+        const sourceEv = parentBucket.store.get(stepId);
         if (sourceEv != null) {
           for (const i of map.keys()) {
             newEv._copyResult(newIndex++, sourceEv, i);
@@ -1345,11 +1353,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
     targetStepId: number;
   }> = [];
   public addCombo(
-    sources: ReadonlyArray<{
-      layerPlan: LayerPlan;
-      step: Step;
-      polymorphicPaths: ReadonlySet<string>;
-    }>,
+    sources: readonly CombinationSource[],
     $target: __ValueStep<any>,
   ): void {
     if (this.reason.type !== "combined") {
