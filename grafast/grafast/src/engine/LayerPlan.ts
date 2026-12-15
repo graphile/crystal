@@ -673,17 +673,11 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
     const polymorphicType =
       this.reason.type === "polymorphic" ? ([] as string[]) : null;
     const iterators: Array<Set<AsyncIterator<any> | Iterator<any>>> = [];
-    // A null map means that parent and child indexes are identical.
-    let map: Map<number, number | number[]> | FilteredIndexMap | null = null;
-    let flagUnion = parentBucket.flagUnion;
 
     const $parentSideEffect = this.parentSideEffectStep;
-    let parentSideEffectValue: ExecutionValue | null;
-    if ($parentSideEffect) {
-      parentSideEffectValue = parentBucket.store.get($parentSideEffect.id)!;
-    } else {
-      parentSideEffectValue = null;
-    }
+    const parentSideEffectValue = $parentSideEffect
+      ? parentBucket.store.get($parentSideEffect.id)!
+      : null;
 
     const skippedIndicies =
       this.distributorDependencies === null ? null : ([] as number[]);
@@ -693,6 +687,9 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         : skippedIndicies.push.bind(skippedIndicies);
 
     let size = 0;
+    /** A null map means that parent and child indexes are identical. */
+    let map: Map<number, number | number[]> | FilteredIndexMap | null = null;
+    let flagUnion = parentBucket.flagUnion;
     switch (this.reason.type) {
       case "nullableBoundary": {
         if (this.rootStep == null) {
