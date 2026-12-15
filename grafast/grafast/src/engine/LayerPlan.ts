@@ -47,6 +47,21 @@ const IDENTITY_INDEX_MAP = {
   },
 };
 
+// Nullable boundaries visit parent indexes in order. Only store the indexes
+// that survive, including when almost every value is null.
+class FilteredIndexMap {
+  private readonly indexes: Record<number, number | undefined> =
+    Object.create(null);
+
+  set(index: number, childIndex: number) {
+    this.indexes[index] = childIndex;
+  }
+
+  get(index: number) {
+    return this.indexes[index];
+  }
+}
+
 /*
  * Branching: e.g. polymorphic, conditional, etc - means that different
  * directions can be chosen - the plan "branches" at that point based on a
@@ -654,12 +669,12 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
     }
     const { copyStepIds } = this;
     const store: Bucket["store"] = new Map();
-    let sameIndexes = false;
     const polymorphicPathList: (string | null)[] = [];
     const polymorphicType =
       this.reason.type === "polymorphic" ? ([] as string[]) : null;
     const iterators: Array<Set<AsyncIterator<any> | Iterator<any>>> = [];
-    const map: Map<number, number | number[]> = new Map();
+    // A null map means that parent and child indexes are identical.
+    let map: Map<number, number | number[]> | FilteredIndexMap | null = null;
     let flagUnion = parentBucket.flagUnion;
 
     const $parentSideEffect = this.parentSideEffectStep;
@@ -710,8 +725,9 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
           (parentSideEffectValue === null ||
             (parentSideEffectValue._getStateUnion() & FLAG_ERROR) === 0)
         ) {
-          sameIndexes = true;
+          size = parentBucket.size;
         } else {
+          map = new FilteredIndexMap();
           // finalizeLayerPlans includes the root step in copyStepIds.
           const batchCopy: BatchCopy = [];
 
@@ -757,6 +773,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         break;
       }
       case "listItem": {
+        map = new Map();
         const listStepId = this.reason.parentStep.id;
         const listStepStore = parentBucket.store.get(listStepId);
         if (!listStepStore) {
@@ -851,10 +868,11 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         break;
       }
       case "mutationField": {
-        sameIndexes = true;
+        size = parentBucket.size;
         break;
       }
       case "polymorphic": {
+        map = new Map();
         const parentStepId = this.reason.parentStep.id;
         const typenameEV = parentBucket.store.get(parentStepId);
         if (!typenameEV) {
@@ -928,6 +946,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         break;
       }
       case "polymorphicPartition": {
+        map = new Map();
         // Similar to polymorphic
         const batchCopy: BatchCopy = [];
         for (const stepId of copyStepIds) {
@@ -1007,15 +1026,13 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
       }
     }
 
-    if (sameIndexes) {
-      // Every entry survives in order. Reuse the completed execution values.
-      size = parentBucket.size;
-      for (const stepId of copyStepIds) {
-        store.set(stepId, parentBucket.store.get(stepId)!);
-      }
-    }
-
     if (size > 0) {
+      if (map === null) {
+        // Every entry survives in order. Reuse the completed execution values.
+        for (const stepId of copyStepIds) {
+          store.set(stepId, parentBucket.store.get(stepId)!);
+        }
+      }
       if (this.distributorDependencies !== null) {
         if (isDev) {
           if (this.reason.type === "listItem") {
@@ -1055,15 +1072,14 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         store,
         // PERF: not necessarily, if we don't copy the errors, we don't have the errors.
         flagUnion,
-        polymorphicPathList: sameIndexes
-          ? parentBucket.polymorphicPathList
-          : polymorphicPathList,
+        polymorphicPathList:
+          map === null ? parentBucket.polymorphicPathList : polymorphicPathList,
         polymorphicType,
-        iterators: sameIndexes ? parentBucket.iterators : iterators,
+        iterators: map === null ? parentBucket.iterators : iterators,
       });
       parentBucket.children[this.id] = {
         bucket: childBucket,
-        map: sameIndexes ? IDENTITY_INDEX_MAP : map,
+        map: map ?? IDENTITY_INDEX_MAP,
       };
 
       return childBucket;
