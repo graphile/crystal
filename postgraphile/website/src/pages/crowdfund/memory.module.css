@@ -1,7 +1,8 @@
 .page {
+  --campaign-section-gap: 4rem;
   --campaign-surface: var(--ifm-color-primary-lightest);
   --campaign-heading: var(--ifm-color-primary-darkest);
-  --campaign-success: #19733a;
+  --campaign-success: var(--grafast-color-green);
 }
 
 [data-theme="dark"] .page {
@@ -11,37 +12,37 @@
 }
 
 .container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--campaign-section-gap);
+  padding-block: var(--campaign-section-gap);
+  /* The following callout supplies the remaining 2rem with its top margin. */
+  padding-bottom: calc(var(--campaign-section-gap) - 2rem);
   width: min(100% - 3rem, 64rem);
   margin-inline: auto;
 }
 
-.actions {
-  composes: buttons from "@site/src/components/Banners/ReleaseBanner/styles.module.css";
-  margin-block: 1.75rem 1rem;
-}
-
-.fundingNote,
 .note {
   font-size: 0.95rem;
 }
 
 .note {
+  font-size: 0.95rem;
   max-width: 47rem;
   color: var(--ifm-color-emphasis-700);
 }
 
-.closing > div {
-  max-width: none;
-  margin-block: 0;
-}
-
-.fundingNote {
-  margin-bottom: 0;
-}
-
 .section {
-  padding-block: 3.5rem;
-  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+  display: flow-root;
+  margin: 0;
+}
+
+.section > :first-child {
+  margin-top: 0;
+}
+
+.section > :last-child {
+  margin-bottom: 0;
 }
 
 .section h2 {
@@ -58,15 +59,15 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.5rem;
   margin-block: 2rem 1.25rem;
+  text-align: center;
 }
 
 .metrics > div {
   padding-block: 1rem;
-  border-top: 3px solid var(--ifm-color-primary);
 }
 
 .metrics dt {
-  color: var(--campaign-success);
+  color: var(--ifm-color-primary);
   font-size: 3rem;
   font-weight: 700;
   line-height: 1.2;
@@ -80,17 +81,23 @@
 .testimonial {
   margin: 2rem 0 0;
   padding: 1.5rem 2rem;
-  border-left: 4px solid var(--ifm-color-primary);
-  background: var(--campaign-surface);
+  background: var(--ifm-color-primary-lightest);
+  color: var(--campaign-heading);
+}
+
+[data-theme="dark"] .testimonial {
+  background: var(--ifm-color-primary-darkest);
 }
 
 .testimonial blockquote {
   border: 0;
   padding: 0;
   margin: 0 0 1rem;
-  font-size: 1.2rem;
-  font-style: italic;
-  color: var(--ifm-font-color-base);
+  color: inherit;
+}
+
+.testimonial blockquote p {
+  text-align: left;
 }
 
 .testimonial figcaption {
@@ -98,73 +105,76 @@
   font-style: normal;
 }
 
-.testimonial figcaption span {
-  display: block;
-  color: var(--ifm-color-emphasis-700);
+.testimonialAvatar {
+  object-fit: contain;
+  background-color: white;
 }
 
 .roadmap {
-  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
   padding: 0;
   margin: 2rem 0;
 }
 
-.roadmap li {
+.roadmap > div {
+  flex: 1 1 18rem;
+  min-width: 0;
+  padding: 1.5rem;
+  border: 2px solid var(--ifm-color-primary-dark);
+  border-radius: 12px;
+}
+
+[data-theme="dark"] .roadmap > div {
+  border-color: var(--ifm-color-primary-light);
+}
+
+.roadmap > .delivered,
+.roadmap > .funded,
+.roadmap > .exploring {
+  flex-basis: 100%;
+}
+
+.delivered {
+  background: var(--campaign-surface);
+}
+
+.seeking,
+.exploring {
   display: flex;
+  align-items: flex-start;
   gap: 1.25rem;
-  position: relative;
-  padding-bottom: 2rem;
 }
 
-.roadmap li:not(:last-child)::before {
-  content: "";
-  position: absolute;
-  top: 1.75rem;
-  bottom: 0;
-  left: 0.8125rem;
-  border-left: 2px solid var(--ifm-color-emphasis-300);
+.roadmapIcon {
+  composes: featureSvg from "@site/src/components/HomepageFeatures/styles.module.css";
+  flex: 0 0 auto;
+  width: clamp(3rem, 6vw, 6rem);
+  height: auto;
 }
 
-.roadmap li:last-child {
-  padding-bottom: 0;
+.roadmapIcon:not([fill="none"]) path {
+  fill: var(--ifm-color-primary) !important;
 }
 
-.marker {
-  flex: 0 0 1.75rem;
-  height: 1.75rem;
-  border: 2px solid var(--ifm-color-emphasis-600);
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 1rem;
-  font-weight: bold;
+.roadmapIcon[stroke] {
+  stroke: var(--ifm-color-primary);
 }
 
-.delivered .marker {
-  border-color: var(--campaign-success);
-  background: var(--campaign-success);
-  color: white;
+.roadmapDetails {
+  flex: 1;
+  min-width: 0;
 }
 
-[data-theme="dark"] .delivered .marker {
-  color: #152338;
-}
-
-.funded .marker {
-  border: 6px double var(--ifm-color-primary);
-}
-
-.seeking .marker {
-  background: var(--ifm-background-color);
-}
-
-.exploring .marker {
-  border-style: dashed;
+.roadmap > .funded {
+  padding: 2rem;
+  border-color: var(--ifm-color-primary);
 }
 
 .status {
   display: inline-block;
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.75rem;
   color: var(--ifm-color-emphasis-700);
   font-weight: 600;
   font-size: 0.9rem;
@@ -178,13 +188,81 @@
   color: var(--ifm-color-primary);
 }
 
-.roadmap h3 {
+.roadmap .fundingHeading {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.roadmap h3,
+.roadmap h4 {
   margin-bottom: 0.5rem;
+}
+
+.roadmap h4 {
+  font-size: 1.2rem;
+  color: var(--campaign-heading);
 }
 
 .roadmap p {
   max-width: 46rem;
   margin-bottom: 0;
+}
+
+.roadmap .funded p {
+  margin-bottom: var(--ifm-paragraph-margin-bottom);
+}
+
+.runloop {
+  margin: 1.75rem 0 0;
+}
+
+.runloopLabel {
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+
+.runloopBlocks {
+  display: grid;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 1.5rem;
+}
+
+.runloopBlocks > span {
+  height: 2rem;
+  border-radius: 4px;
+  background: var(--ifm-color-primary);
+}
+
+.runloopBlocks > .runloopPause {
+  background: var(--postgraphile-color-red);
+}
+
+.runloop figcaption {
+  color: var(--ifm-color-emphasis-700);
+  text-align: left;
+  font-style: normal;
+}
+
+.runloopLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.runloopLegend span::before {
+  content: "";
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  background: var(--ifm-color-primary);
+}
+
+.runloopLegend span:last-child::before {
+  background: var(--postgraphile-color-red);
 }
 
 .prose {
@@ -201,7 +279,16 @@
 
 .sponsorSection {
   text-align: center;
-  border-bottom: 0;
+}
+
+.sponsorSection > :last-child {
+  /* Account for the sponsor cards' own 0.5rem bottom margin. */
+  margin-bottom: -0.5rem;
+}
+
+.tableWrapper table {
+  padding-bottom: 0;
+  margin-bottom: 0;
 }
 
 @media (max-width: 640px) {
@@ -209,8 +296,13 @@
     width: calc(100% - 2rem);
   }
 
-  .section {
-    padding-block: 2.5rem;
+  .roadmap {
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .roadmap > div {
+    flex-basis: auto;
   }
 
   .metrics {

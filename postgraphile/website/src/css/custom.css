@@ -6,6 +6,8 @@
 
 /* You can override the default Infima variables here. */
 :root {
+  --postgraphile-color-red: #ff4751;
+  --grafast-color-green: #29772c;
   --ifm-color-primary: #006ef5; /* #298aff; */
   --ifm-color-primary-dark: #4a68b4;
   --ifm-color-primary-darker: #2d437d;

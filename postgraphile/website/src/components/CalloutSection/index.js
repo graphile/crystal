@@ -8,6 +8,8 @@ export default function CalloutContent({
   body,
   link,
   buttonText,
+  secondaryLink,
+  secondaryButtonText,
   children,
   className,
   headingId,
@@ -21,15 +23,29 @@ export default function CalloutContent({
           </h2>
           <p>{body}</p>
           {children ?? (
-            <Link
-              className={clsx(
-                "button button--primary button--lg",
-                styles.button,
+            <div className={styles.buttons}>
+              <Link
+                className={clsx(
+                  "button button--primary button--lg",
+                  styles.button,
+                )}
+                to={link}
+              >
+                {buttonText}
+              </Link>
+              {secondaryLink != null && secondaryButtonText != null && (
+                <Link
+                  className={clsx(
+                    "button button--outline button--primary button--lg",
+                    styles.button,
+                    styles.secondaryButton,
+                  )}
+                  to={secondaryLink}
+                >
+                  {secondaryButtonText}
+                </Link>
               )}
-              to={link}
-            >
-              {buttonText}
-            </Link>
+            </div>
           )}
         </div>
       </div>
