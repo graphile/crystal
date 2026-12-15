@@ -681,9 +681,10 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
     const store: Bucket["store"] = new Map();
 
     const $parentSideEffect = this.parentSideEffectStep;
-    const parentSideEffectValue = $parentSideEffect
-      ? parentBucket.store.get($parentSideEffect.id)!
-      : null;
+    const parentSideEffectValue =
+      $parentSideEffect === null
+        ? null
+        : parentBucket.store.get($parentSideEffect.id)!;
 
     const skippedIndicies =
       this.distributorDependencies === null ? null : ([] as number[]);
@@ -699,14 +700,14 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
     let flagUnion = parentBucket.flagUnion;
     switch (this.reason.type) {
       case "nullableBoundary": {
-        if (this.rootStep == null) {
+        if (this.rootStep === null) {
           throw new Error(
             "GrafastInternalError<f8136364-46c7-4886-b2ae-51319826f97d>: nullableStepStore layer plan has no rootStepId",
           );
         }
         const itemStepId = this.rootStep.id;
         const nullableStepStore = parentBucket.store.get(itemStepId);
-        if (!nullableStepStore) {
+        if (nullableStepStore === undefined) {
           throw new Error(
             `GrafastInternalError<017dc8bf-1db1-4983-a41e-e69c6652e4c7>: could not find entry '${itemStepId}' (${parentBucket.layerPlan.operationPlan.dangerouslyGetStep(
               itemStepId,
@@ -716,7 +717,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
 
         const flags = nullableStepStore._getStateUnion();
         if (
-          !nullableStepStore.isBatch &&
+          nullableStepStore.isBatch === false &&
           (flags & FORBIDDEN_BY_NULLABLE_BOUNDARY_FLAGS) !== 0
         ) {
           break;
@@ -739,7 +740,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
 
           for (const stepId of copyStepIds) {
             const orig = parentBucket.store.get(stepId)!;
-            if (orig.isBatch) {
+            if (orig.isBatch === true) {
               // Prepare store with an empty list for each copyPlanId
               const ev = batchExecutionValue([]);
               store.set(stepId, ev);
@@ -756,10 +757,9 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
           ) {
             if (
               (parentSideEffectValue === null ||
-                !(
-                  parentSideEffectValue._flagsAt(originalIndex) & FLAG_ERROR
-                )) &&
-              !(nullableStepStore._flagsAt(originalIndex) & FLAG_NULL)
+                (parentSideEffectValue._flagsAt(originalIndex) & FLAG_ERROR) ===
+                  0) &&
+              (nullableStepStore._flagsAt(originalIndex) & FLAG_NULL) === 0
             ) {
               const newIndex = size++;
               map.set(originalIndex, newIndex);
