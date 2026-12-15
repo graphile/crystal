@@ -187,7 +187,7 @@ export interface LayerPlanReasonSubroutine {
 export interface LayerPlanReasonCombined {
   type: "combined";
   parentLayerPlans: ReadonlyArray<LayerPlan>;
-  parentByPath: ReadonlyMap<string, LayerPlan>;
+  parentByPolymorphicPath: ReadonlyMap<string, LayerPlan>;
   polymorphicPaths: ReadonlySet<string>;
 }
 
@@ -617,13 +617,13 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
   public finalize(): void {
     this.finalCombinations = this.combinations.map((c) => {
       const { targetStepId, sources } = c;
-      const sourceStepIdByPath = new Map<string, number>();
+      const sourceStepIdByPolymorphicPath = new Map<string, number>();
       for (const { stepId, polymorphicPaths } of sources) {
-        for (const path of polymorphicPaths) {
-          sourceStepIdByPath.set(path, stepId);
+        for (const polymorphicPath of polymorphicPaths) {
+          sourceStepIdByPolymorphicPath.set(polymorphicPath, stepId);
         }
       }
-      return { targetStepId, sourceStepIdByPath };
+      return { targetStepId, sourceStepIdByPolymorphicPath };
     });
   }
 
@@ -1183,18 +1183,19 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
       flagUnion |= parentBucket.flagUnion;
       const map = mapByParentLayerPlanId[plp.id]!;
       // Items from the same list share a polymorphic path.
-      let lastPath: string | undefined;
+      let lastPolymorphicPath: string | undefined;
       let include = false;
       for (let i = 0, l = parentBucket.size; i < l; i++) {
-        const sourcePolyPath = parentBucket.polymorphicPathList[i]!;
-        if (sourcePolyPath !== lastPath) {
-          lastPath = sourcePolyPath;
+        const polymorphicPath = parentBucket.polymorphicPathList[i]!;
+        if (polymorphicPath !== lastPolymorphicPath) {
+          lastPolymorphicPath = polymorphicPath;
           // Other fields can use this parent for different polymorphic paths.
-          include = this.reason.parentByPath.get(sourcePolyPath) === plp;
+          include =
+            this.reason.parentByPolymorphicPath.get(polymorphicPath) === plp;
         }
         if (include) {
           map.set(i, totalSize++);
-          polymorphicPathList.push(sourcePolyPath);
+          polymorphicPathList.push(polymorphicPath);
           iterators.push(parentBucket.iterators[i]);
         }
       }
@@ -1259,7 +1260,8 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
     // Code that would be in the switch statement if we were normal...
     //
 
-    for (const { targetStepId, sourceStepIdByPath } of this.finalCombinations) {
+    for (const { targetStepId, sourceStepIdByPolymorphicPath } of this
+      .finalCombinations) {
       const ev = batchExecutionValue(
         arrayOfLength(totalSize, null),
         arrayOfLength(totalSize, FLAG_NULL | FLAG_STOPPED),
@@ -1271,13 +1273,16 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         if (parentBucket == null) continue;
 
         const map = mapByParentLayerPlanId[plp.id]!;
-        let lastPath: string | undefined;
+        let lastPolymorphicPath: string | undefined;
         let sourceStore: ExecutionValue | undefined;
         for (const originalIndex of map.keys()) {
-          const path = polymorphicPathList[newIndex]!;
-          if (path !== lastPath || sourceStore === undefined) {
-            lastPath = path;
-            const stepId = sourceStepIdByPath.get(path)!;
+          const polymorphicPath = polymorphicPathList[newIndex]!;
+          if (
+            polymorphicPath !== lastPolymorphicPath ||
+            sourceStore === undefined
+          ) {
+            lastPolymorphicPath = polymorphicPath;
+            const stepId = sourceStepIdByPolymorphicPath.get(polymorphicPath)!;
             sourceStore = parentBucket.store.get(stepId);
             if (sourceStore === undefined) {
               const step = this.operationPlan.stepTracker.getStepById(stepId);
@@ -1349,7 +1354,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
   }> = [];
   /** @internal */
   public finalCombinations: Array<{
-    sourceStepIdByPath: ReadonlyMap<string, number>;
+    sourceStepIdByPolymorphicPath: ReadonlyMap<string, number>;
     targetStepId: number;
   }> = [];
   public addCombo(

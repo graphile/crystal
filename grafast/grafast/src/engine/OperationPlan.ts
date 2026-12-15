@@ -1056,21 +1056,21 @@ export class OperationPlan {
     const setOfParentLayerPlans = new Set<LayerPlan>();
     // The same list can supply Cat.owners and Dog.backups. Which parent
     // supplies a given type depends on the field we're combining.
-    const parentByPath = new Map<string, LayerPlan>();
+    const parentByPolymorphicPath = new Map<string, LayerPlan>();
     for (const detail of details) {
       setOfParentLayerPlans.add(detail.layerPlan);
-      for (const path of detail.polymorphicPaths!) {
-        parentByPath.set(path, detail.layerPlan);
+      for (const polymorphicPath of detail.polymorphicPaths!) {
+        parentByPolymorphicPath.set(polymorphicPath, detail.layerPlan);
       }
     }
     const parentLayerPlans = [...setOfParentLayerPlans];
 
-    // Reuse the layer only if each path comes from the same parent.
+    // Reuse the layer only if each polymorphic path has the same parent.
     for (const lp of this.stepTracker.layerPlans) {
       if (
         lp?.reason.type === "combined" &&
         arraysMatch(parentLayerPlans, lp.reason.parentLayerPlans) &&
-        mapsMatch(parentByPath, lp.reason.parentByPath)
+        mapsMatch(parentByPolymorphicPath, lp.reason.parentByPolymorphicPath)
       ) {
         return lp;
       }
@@ -1079,7 +1079,7 @@ export class OperationPlan {
     return new LayerPlan(this, {
       type: "combined",
       parentLayerPlans,
-      parentByPath,
+      parentByPolymorphicPath,
       polymorphicPaths,
     });
   }
@@ -4807,7 +4807,7 @@ But ${p} is not in ${winner.layerPlan}'s expected polymorphic paths:
                     );
                   }
                   if (
-                    reason.parentByPath.get(p)?.id !== layerPlanId ||
+                    reason.parentByPolymorphicPath.get(p)?.id !== layerPlanId ||
                     !stepIsValidInPolyPath(step, p)
                   ) {
                     throw new Error(
