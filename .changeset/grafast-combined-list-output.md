@@ -3,7 +3,7 @@
 "postgraphile": patch
 ---
 
-Fix a rare issue with nested interfaces and unions. When different parent types
-used different unary steps for the same field (e.g. lists from context that
-don't depend on the parent object), Gra*fast* could return the wrong value, an
-unexpected null or an out-of-bounds error.
+Fix an extremely unlikely-to-be-triggered edge-case with nested abstract types.
+When different parent types used different unary steps for the same field (e.g.
+different values from `context()`), and explicitly do not depend on the parent
+step in any way, Gra*fast* could yield incorrect results.

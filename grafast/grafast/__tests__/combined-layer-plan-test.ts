@@ -3,7 +3,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { expect } from "chai";
 import { resolvePreset } from "graphile-config";
-import { type ExecutionResult, parse } from "graphql";
+import type { ExecutionResult } from "graphql";
+import { parse } from "graphql";
 import { it } from "mocha";
 
 import {
