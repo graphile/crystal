@@ -766,6 +766,7 @@ async function processStream(
     const { id: listItemStepId, _isUnary: isUnary } =
       directLayerPlanChild.rootStep!;
 
+    let flagUnion = NO_FLAGS;
     for (const copyStepId of directLayerPlanChild.copyStepIds) {
       const executionValue = spec.bucket.store.get(copyStepId)!;
       if (!executionValue) {
@@ -773,12 +774,17 @@ async function processStream(
           `GrafastInternalError<2db7b749-399f-486b-bd12-7ca337b937e4>: ${spec.bucket.layerPlan} doesn't seem to include ${copyStepId} (required by ${directLayerPlanChild} via ${spec.arrayOutputPlan})`,
         );
       }
+      const flags = executionValue._flagsAt(spec.bucketIndex);
+      flagUnion |= flags;
       if (executionValue.isBatch) {
         const values: any[] = arrayOfLength(
           size,
           executionValue.at(spec.bucketIndex),
         );
-        store.set(copyStepId, batchExecutionValue(values));
+        store.set(
+          copyStepId,
+          batchExecutionValue(values, arrayOfLength(size, flags)),
+        );
       } else {
         store.set(copyStepId, executionValue);
       }
@@ -804,7 +810,7 @@ async function processStream(
       layerPlan: directLayerPlanChild,
       size,
       store,
-      flagUnion: NO_FLAGS,
+      flagUnion,
       polymorphicPathList,
       polymorphicType: null,
       iterators,
@@ -948,14 +954,18 @@ function processSingleDeferred(
     }
   }
 
+  let flagUnion = NO_FLAGS;
   for (const copyStepId of outputPlan.layerPlan.copyStepIds) {
     const executionValue = firstBucket.store.get(copyStepId)!;
-    if (executionValue!.isBatch) {
-      const values = specs.map(([, spec]) =>
-        executionValue.at(spec.bucketIndex),
-      );
-      store.set(copyStepId, batchExecutionValue(values));
+    if (executionValue.isBatch) {
+      const copy = batchExecutionValue([]);
+      for (let i = 0; i < size; i++) {
+        copy._copyResult(i, executionValue, specs[i][1].bucketIndex);
+        flagUnion |= copy._flagsAt(i);
+      }
+      store.set(copyStepId, copy);
     } else {
+      flagUnion |= executionValue._entryFlags;
       store.set(copyStepId, executionValue);
     }
   }
@@ -974,7 +984,7 @@ function processSingleDeferred(
     layerPlan: outputPlan.layerPlan,
     size,
     store,
-    flagUnion: NO_FLAGS,
+    flagUnion,
     polymorphicPathList,
     polymorphicType: null,
     iterators,
