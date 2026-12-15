@@ -46,7 +46,6 @@ import { _plan } from "./plan.ts";
 import { timeSource } from "./timeSource.ts";
 import {
   abortable,
-  arrayOfLength,
   asyncIteratorWithCleanup,
   consume,
   isPromiseLike,
@@ -777,13 +776,10 @@ async function processStream(
       const flags = executionValue._flagsAt(spec.bucketIndex);
       flagUnion |= flags;
       if (executionValue.isBatch) {
-        const values: any[] = arrayOfLength(
-          size,
-          executionValue.at(spec.bucketIndex),
-        );
+        // All items in this stream share the same parent and its flags.
         store.set(
           copyStepId,
-          batchExecutionValue(values, arrayOfLength(size, flags)),
+          unaryExecutionValue(executionValue.at(spec.bucketIndex), flags),
         );
       } else {
         store.set(copyStepId, executionValue);
