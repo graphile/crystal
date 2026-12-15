@@ -1194,7 +1194,6 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         metaByMetaKey = undefined;
       }
 
-      flagUnion |= parentBucket.flagUnion;
       const map = mapByParentLayerPlanId[plp.id]!;
       // Items from the same list share a polymorphic path.
       let lastPolymorphicPath: string | undefined;
@@ -1224,6 +1223,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         } else if (ev.isBatch) {
           batchStepIdsToCopy.add(copyStepId);
         } else {
+          flagUnion |= ev._entryFlags;
           store.set(copyStepId, ev);
         }
       }
@@ -1254,7 +1254,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         const sourceEv = parentBucket.store.get(stepId);
         if (sourceEv != null) {
           for (const i of map.keys()) {
-            newEv._copyResult(newIndex++, sourceEv, i);
+            flagUnion |= newEv._copyResult(newIndex++, sourceEv, i);
           }
         } else if (map.size > 0) {
           // These entries keep the initial flags from newEv.
@@ -1309,7 +1309,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
           }
           const sourceFlags = sourceStore._flagsAt(originalIndex);
           if ((sourceFlags & SKIP_FLAGS) === 0) {
-            ev._copyResult(newIndex, sourceStore, originalIndex);
+            flagUnion |= ev._copyResult(newIndex, sourceStore, originalIndex);
           } else if (
             (sourceFlags & ERROR_OR_POLY_SKIPPED_FLAGS) ===
             FLAG_ERROR
@@ -1339,7 +1339,6 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         layerPlan: this,
         size: totalSize,
         store,
-        // PERF: not necessarily, if we don't copy the errors, we don't have the errors.
         flagUnion,
         polymorphicPathList,
         polymorphicType: null,
