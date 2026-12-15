@@ -965,7 +965,7 @@ function processSingleDeferred(
       }
       store.set(copyStepId, copy);
     } else {
-      flagUnion |= executionValue._getStateUnion();
+      flagUnion |= executionValue._entryFlags;
       store.set(copyStepId, executionValue);
     }
   }
