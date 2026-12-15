@@ -55,7 +55,7 @@ export default function Sponsor({
       {crowdfund ? (
         <div className={styles.crowdfund}>
           <img
-            src="/img/speedometer.svg"
+            src="/img/crowdfund/memory/speedometer.svg"
             width="24"
             height="24"
             alt=""

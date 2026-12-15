@@ -6,7 +6,9 @@ import HomepageTestimonials from "@site/src/components/HomepageTestimonials";
 import HomepageTools from "@site/src/components/HomepageTools";
 import SecondarySection from "@site/src/components/SecondarySection";
 import TertiarySection from "@site/src/components/TertiarySection";
-import BetaBanner from "@site/src/components/Banners/BetaBanner";
+import MemoryBanner, {
+  fundingUrl,
+} from "@site/src/components/Banners/MemoryBanner";
 import styles from "@site/src/pages/index.module.css";
 import HeroImage from "@site/static/img/homepage/coder.svg";
 import Layout from "@theme/Layout";
@@ -72,7 +74,12 @@ export default function Home() {
       title={`PostGraphile`}
       description="Extensible high-performance GraphQL APIs backed primarily by PostgreSQL"
     >
-      <BetaBanner primaryLink="/news/2026-03-24-v5-published/" />
+      <MemoryBanner
+        primaryLink="/crowdfund/memory/"
+        primaryButtonText="Find out about the Crowdfund"
+        secondaryLink={fundingUrl}
+        secondaryButtonText="Join on GitHub sponsors"
+      />
       <HomepageHeader />
       <main>
         <HomepageTestimonials />
