@@ -1051,6 +1051,8 @@ export class OperationPlan {
 
   private getCombinedLayerPlanForLayerPlans(
     details: readonly PolymorphicResolveTypeDetails[],
+    // Equivalent to `new Set(parentByPolymorphicPath.keys())`.
+    // Reuse the caller's set to avoid another allocation and traversal.
     polymorphicPaths: ReadonlySet<string>,
   ) {
     // The same list can supply Cat.owners and Dog.backups. Which parent
