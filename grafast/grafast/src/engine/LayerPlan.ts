@@ -715,11 +715,11 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
           );
         }
 
-        const flags = nullableStepStore._getStateUnion();
-        if (
-          nullableStepStore.isBatch === false &&
-          (flags & FORBIDDEN_BY_NULLABLE_BOUNDARY_FLAGS) !== 0
-        ) {
+        const forbiddenFlags = FORBIDDEN_BY_NULLABLE_BOUNDARY_FLAGS;
+        const hasForbiddenFlags =
+          (flagUnion & forbiddenFlags) !== 0 &&
+          (nullableStepStore._getStateUnion() & forbiddenFlags) !== 0;
+        if (hasForbiddenFlags === true && nullableStepStore.isBatch === false) {
           break;
         }
 
@@ -730,8 +730,9 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         // child bucket and their flags from its flagUnion. See the TODO on
         // FORBIDDEN_BY_NULLABLE_BOUNDARY_FLAGS in constants.ts.
         if (
-          (flags & FLAG_NULL) === 0 &&
+          hasForbiddenFlags === false &&
           (parentSideEffectValue === null ||
+            (flagUnion & FLAG_ERROR) === 0 ||
             (parentSideEffectValue._getStateUnion() & FLAG_ERROR) === 0)
         ) {
           size = parentBucket.size;
@@ -763,7 +764,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
               (parentSideEffectValue === null ||
                 (parentSideEffectValue._flagsAt(originalIndex) & FLAG_ERROR) ===
                   0) &&
-              (nullableStepStore._flagsAt(originalIndex) & FLAG_NULL) === 0
+              (nullableStepStore._flagsAt(originalIndex) & forbiddenFlags) === 0
             ) {
               const newIndex = size++;
               map.set(originalIndex, newIndex);
