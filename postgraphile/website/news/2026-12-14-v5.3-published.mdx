@@ -62,7 +62,7 @@ our own approach. **It shows what funding open source can do**.
 
 Naturally, the extent of the improvements for your project will depend on the structure of your database, which resources you expose through PostGraphile and the characteristics of your deployment, though we hope the majority of users will see at least a little impact.
 
-To avoid introducing breaking changes, multipass introspection is currently opt-in. You can enable it by adding the following preset to your graphile configuration’s extends list: `{gather:{pgMultipassIntrospection: true}}`. We recommend all users adopt it, it will be the default in the next major release of PostGraphile. Should multipass omit anything critical, [use a multipassInclude plugin](.././postgraphile/next/introspection#multipass-introspection) to explicitly include the missing entities.
+To avoid introducing breaking changes, multipass introspection is currently opt-in. You can enable it by adding the following preset to your graphile configuration’s extends list: `{gather:{pgMultipassIntrospection: true}}`. We recommend all users adopt it, it will be the default in the next major release of PostGraphile. Should multipass omit anything critical, [use a `multipassInclude()` plugin](.././postgraphile/next/introspection#multipass-introspection) to explicitly include the missing entities.
 
 Constructive have supported this work both financially and technically.
 
@@ -74,7 +74,7 @@ PostGraphile’s `pgSelect` and `pgUnionAll` steps now take advantage of this ne
 
 We’ve already seen a reduction in the number of SQL queries issued across our test suite, and we hope you’ll see similar benefits in your applications!
 
-For those writing their own steps to extend PostGraphile, Gra*fast* V1.3 makes this new experimental cross-step batching functionality available via the `ExecutionDetails.batch` API.
+For those writing their own Gra*fast* step classes, Gra*fast* V1.3 makes this new experimental cross-step batching functionality available via the `ExecutionDetails.batch` API.
 
 ## Faster schema building and exporting
 
