@@ -3,6 +3,7 @@
 "postgraphile": patch
 ---
 
-Fix queries on interfaces and unions sometimes returning another type's values
-or unexpected nulls. Lists of different lengths could also trigger an
-out-of-bounds error.
+Fix a rare issue with nested interfaces and unions. When different parent types
+used different unary steps for the same field (e.g. lists from context that
+don't depend on the parent object), Gra*fast* could return the wrong value, an
+unexpected null or an out-of-bounds error.

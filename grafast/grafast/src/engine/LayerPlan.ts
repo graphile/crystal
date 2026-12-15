@@ -1175,10 +1175,17 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
 
       flagUnion |= parentBucket.flagUnion;
       const map = mapByParentLayerPlanId[plp.id]!;
+      // Items from the same list share a polymorphic path.
+      let lastPath: string | undefined;
+      let include = false;
       for (let i = 0, l = parentBucket.size; i < l; i++) {
-        const sourcePolyPath = parentBucket.polymorphicPathList[i];
-        // Other fields can use this parent for different polymorphic paths.
-        if (this.reason.parentByPath.get(sourcePolyPath!) === plp) {
+        const sourcePolyPath = parentBucket.polymorphicPathList[i]!;
+        if (sourcePolyPath !== lastPath) {
+          lastPath = sourcePolyPath;
+          // Other fields can use this parent for different polymorphic paths.
+          include = this.reason.parentByPath.get(sourcePolyPath) === plp;
+        }
+        if (include) {
           map.set(i, totalSize++);
           polymorphicPathList.push(sourcePolyPath);
           iterators.push(parentBucket.iterators[i]);
@@ -1208,26 +1215,26 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
       );
     }
 
+    // Iterating each map's keys in insertion order visits exactly the
+    // selected entries, in the order we assigned their combined indexes.
     for (const stepId of batchStepIdsToCopy) {
       const newEv = batchExecutionValue(
         arrayOfLength(totalSize, null),
         arrayOfLength(totalSize, FLAG_NULL | FLAG_STOPPED),
       );
       store.set(stepId, newEv);
+      let newIndex = 0;
       for (const plp of this.reason.parentLayerPlans) {
-        const parentBucket = sharedState._retainedBuckets.get(plp.id);
-        if (!parentBucket) continue;
-
-        const sourceEv = parentBucket.store.get(stepId);
+        const map = mapByParentLayerPlanId[plp.id]!;
+        const sourceEv = sharedState._retainedBuckets
+          .get(plp.id)
+          ?.store.get(stepId);
         if (sourceEv != null) {
-          // Populate it with the values we care about
-          const map = mapByParentLayerPlanId[plp.id]!;
-          for (let i = 0, l = parentBucket.size; i < l; i++) {
-            const newIndex = map.get(i);
-            if (newIndex !== undefined) {
-              newEv._copyResult(newIndex, sourceEv, i);
-            }
+          for (const i of map.keys()) {
+            newEv._copyResult(newIndex++, sourceEv, i);
           }
+        } else {
+          newIndex += map.size;
         }
       }
     }
@@ -1250,29 +1257,26 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
         arrayOfLength(totalSize, FLAG_NULL | FLAG_STOPPED),
       );
       store.set(targetStepId, ev);
+      let newIndex = 0;
       for (const plp of this.reason.parentLayerPlans) {
         const parentBucket = sharedState._retainedBuckets.get(plp.id);
         if (parentBucket == null) continue;
 
-        const map: Map<number, number> = mapByParentLayerPlanId[plp.id]!;
-        for (
-          let originalIndex = 0;
-          originalIndex < parentBucket.size;
-          originalIndex++
-        ) {
-          const newIndex = map.get(originalIndex);
-          if (newIndex === undefined) {
-            continue;
-          }
-          const stepId = sourceStepIdByPath.get(
-            polymorphicPathList[newIndex]!,
-          )!;
-          const sourceStore = parentBucket.store.get(stepId);
-          if (!sourceStore) {
-            const step = this.operationPlan.stepTracker.getStepById(stepId);
-            throw new Error(
-              `GrafastInternalError<a48ca88c-e4b9-4a4f-9a38-846fa067f143>: missing source store for ${step} (${stepId}) in ${this}`,
-            );
+        const map = mapByParentLayerPlanId[plp.id]!;
+        let lastPath: string | undefined;
+        let sourceStore: ExecutionValue | undefined;
+        for (const originalIndex of map.keys()) {
+          const path = polymorphicPathList[newIndex]!;
+          if (path !== lastPath || sourceStore === undefined) {
+            lastPath = path;
+            const stepId = sourceStepIdByPath.get(path)!;
+            sourceStore = parentBucket.store.get(stepId);
+            if (sourceStore === undefined) {
+              const step = this.operationPlan.stepTracker.getStepById(stepId);
+              throw new Error(
+                `GrafastInternalError<a48ca88c-e4b9-4a4f-9a38-846fa067f143>: missing source store for ${step} (${stepId}) in ${this}`,
+              );
+            }
           }
           const sourceFlags = sourceStore._flagsAt(originalIndex);
           if ((sourceFlags & SKIP_FLAGS) === 0) {
@@ -1288,6 +1292,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
               sourceFlags | FLAG_STOPPED,
             );
           }
+          newIndex++;
         }
       }
     }
