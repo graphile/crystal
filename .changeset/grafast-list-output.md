@@ -1,7 +1,7 @@
 ---
 "grafast": patch
-"postgraphile": patch
 ---
 
-Fix list items unexpectedly returning `null` when a custom `listItem()` plan
-returns a step from an ancestor layer, such as a constant or the parent object.
+Fix an edge-case where a custom `listItem()` plan that doesn't actually depend
+on the list item itself but instead returns something from an _ancestor_ layer
+(such as from `context()`, or a `constant()`) results in `null`.
