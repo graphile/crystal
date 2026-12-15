@@ -2112,6 +2112,7 @@ export class OperationPlan {
         // Now replace references to layer plan and step
         for (const detailsRecord of detailsRecordList) {
           detailsRecord.parentStep = commonStep;
+          const sourceLayerPlan = detailsRecord.layerPlan;
           detailsRecord.layerPlan = polymorphicLayerPlan;
 
           // TODO: do we want to set the polymorphic paths here or not?
@@ -2129,6 +2130,7 @@ export class OperationPlan {
             polymorphicTypePlanner.$__typename,
             {
               mode: "polymorphic",
+              sourceLayerPlan,
               deferLabel: undefined,
               typeNames: allPossibleObjectTypes.map((t) => t.name),
             },

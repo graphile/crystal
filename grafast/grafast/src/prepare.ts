@@ -35,7 +35,7 @@ import type { OutputPlan } from "./engine/OutputPlan.ts";
 import {
   coerceError,
   getChildBucketAndIndex,
-  getDirectLayerPlanChild,
+  getListItemLayerPlan,
 } from "./engine/OutputPlan.ts";
 import type {
   ErrorBehavior,
@@ -768,10 +768,7 @@ async function processStream(
     const polymorphicPathList: (string | null)[] = [];
     const iterators: Array<Set<AsyncIterator<any> | Iterator<any>>> = [];
 
-    const directLayerPlanChild = getDirectLayerPlanChild(
-      spec.bucket.layerPlan,
-      spec.outputPlan.layerPlan,
-    );
+    const directLayerPlanChild = getListItemLayerPlan(spec.outputPlan);
     const { id: listItemStepId, _isUnary: isUnary } =
       directLayerPlanChild.rootStep!;
 

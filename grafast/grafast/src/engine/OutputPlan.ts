@@ -25,7 +25,6 @@ import { stringifyJSON, stringifyString } from "../tamedevilUtils.ts";
 import { pathsFromAncestorToTargetLayerPlan } from "../utils.ts";
 import type { PayloadRoot } from "./executeOutputPlan.ts";
 import type { LayerPlan, LayerPlanReasonListItem } from "./LayerPlan.ts";
-import { hasParentLayerPlan } from "./LayerPlan.ts";
 
 const debug = debugFactory("grafast:OutputPlan");
 const debugVerbose = debug.extend("verbose");
@@ -94,8 +93,10 @@ export type OutputPlanTypePolymorphicObject = {
    * Return `{}` if non-null
    */
   mode: "polymorphic";
-  typeNames: string[];
+  /** The layer supplying this field before combining it with other types. */
+  sourceLayerPlan: LayerPlan;
   deferLabel: string | undefined;
+  typeNames: string[];
 };
 export type OutputPlanTypeArray = {
   /**
@@ -552,13 +553,8 @@ export class OutputPlan<TType extends OutputPlanType = OutputPlanType> {
           );
         }
         const childIsNonNull = this.childIsNonNull;
-        const directLayerPlanChild = getDirectLayerPlanChild(
-          this.layerPlan,
-          this.child.layerPlan,
-        );
         const canStream =
-          directLayerPlanChild.reason.type === "listItem" &&
-          !!directLayerPlanChild.reason.stream;
+          getListItemLayerPlan(this.child).reason.stream != null;
 
         if (childIsNonNull) {
           if (canStream) {
@@ -1285,9 +1281,8 @@ function makeArrayExecutor<TAsString extends boolean>(
           | AsyncIterableIterator<any>
           | undefined;
         if (stream !== undefined) {
-          const labelStepId = (
-            childOutputPlan.layerPlan as LayerPlan<LayerPlanReasonListItem>
-          ).reason.stream?.labelStepId;
+          const labelStepId =
+            getListItemLayerPlan(childOutputPlan).reason.stream?.labelStepId;
           root.streams.push({
             root,
             path: mutablePath.slice(1),
@@ -1633,44 +1628,22 @@ function makeObjectExecutor<TAsString extends boolean>(
   });
 }
 
-/**
- * Finds the child of `targetParent` that has a path towards `descendent` (by
- * walking backwards from descendent to targetParent).
- */
-export function getDirectLayerPlanChild(
-  targetParent: LayerPlan,
-  descendent: LayerPlan,
-): LayerPlan {
-  const child = _getDirectLayerPlanChild(targetParent, descendent);
-  if (child == null) {
+/** @internal */
+export function getListItemLayerPlan(
+  child: OutputPlan,
+): LayerPlan<LayerPlanReasonListItem> {
+  const layerPlan =
+    child.type.mode === "polymorphic"
+      ? child.type.sourceLayerPlan
+      : child.layerPlan;
+  const item =
+    layerPlan.reason.type === "nullableBoundary"
+      ? layerPlan.reason.parentLayerPlan
+      : layerPlan;
+  if (item.reason.type !== "listItem") {
     throw new Error(
-      `GrafastInternalError<d43e06d8-c533-4e7b-b3e7-af399f19c83f>: Invalid hierarchy - could not find direct layerPlan child of ${targetParent} that leads to ${descendent}`,
+      `GrafastInternalError<d43e06d8-c533-4e7b-b3e7-af399f19c83f>: Expected a list item layer for ${child}`,
     );
   }
-  return child;
-}
-
-function _getDirectLayerPlanChild(
-  targetParent: LayerPlan,
-  descendent: LayerPlan,
-): LayerPlan | null {
-  let directLayerPlanChild = descendent;
-  let parent: LayerPlan;
-  while (
-    hasParentLayerPlan(directLayerPlanChild.reason) &&
-    (parent = directLayerPlanChild.reason.parentLayerPlan) !== targetParent
-  ) {
-    directLayerPlanChild = parent;
-  }
-  if (directLayerPlanChild.reason.type === "combined") {
-    for (const plp of directLayerPlanChild.reason.parentLayerPlans) {
-      const dlpc = _getDirectLayerPlanChild(targetParent, plp);
-      if (dlpc) return dlpc;
-    }
-    return null;
-  } else if (directLayerPlanChild.reason.type === "root") {
-    return null;
-  } else {
-    return directLayerPlanChild;
-  }
+  return item as LayerPlan<LayerPlanReasonListItem>;
 }
