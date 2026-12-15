@@ -960,8 +960,11 @@ function processSingleDeferred(
     if (executionValue.isBatch) {
       const copy = batchExecutionValue([]);
       for (let i = 0; i < size; i++) {
-        copy._copyResult(i, executionValue, specs[i][1].bucketIndex);
-        flagUnion |= copy._flagsAt(i);
+        flagUnion |= copy._copyResult(
+          i,
+          executionValue,
+          specs[i][1].bucketIndex,
+        );
       }
       store.set(copyStepId, copy);
     } else {

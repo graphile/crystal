@@ -7,12 +7,14 @@ import { it } from "mocha";
 import {
   constant,
   context,
+  flagError,
   get,
   grafast,
   GraphQLSpecifiedErrorBehaviors,
   lambda,
   list,
   makeGrafastSchema,
+  sideEffect,
   Step,
 } from "../dist/index.js";
 
@@ -558,4 +560,110 @@ GraphQLSpecifiedErrorBehaviors.forEach((onError) => {
       }),
     );
   });
+});
+
+it("preserves item positions and error paths as nulls change between requests", async () => {
+  const schema = makeGrafastSchema({
+    typeDefs: /* GraphQL */ `
+      type Query {
+        items: [Item]!
+      }
+      type Item {
+        id: Int!
+      }
+    `,
+    objects: {
+      Query: { plans: { items: ($root) => get($root, "items") } },
+    },
+  });
+  const source = /* GraphQL */ `
+    {
+      items {
+        id
+      }
+    }
+  `;
+  const first = { id: 1 };
+  const last = { id: 3 };
+  const failed = flagError(new Error("Item failed"));
+  for (const items of [
+    [first, failed, last],
+    [null, first, failed, last],
+  ]) {
+    const result = (await grafast({
+      schema,
+      source,
+      rootValue: { items },
+    })) as ExecutionResult;
+    expect(result.data).to.deep.equal({
+      items: items.map((item) => (item === failed ? null : item)),
+    });
+    expect(result.errors).to.have.length(1);
+    expect(result.errors![0].path).to.deep.equal([
+      "items",
+      items.indexOf(failed),
+    ]);
+  }
+});
+
+it("skips a nullable child when its parent's side effect fails", async () => {
+  const seen: number[] = [];
+  const schema = makeGrafastSchema({
+    typeDefs: /* GraphQL */ `
+      type Query {
+        items: [Item!]!
+      }
+      type Item {
+        id: Int!
+        child: Child
+      }
+      type Child {
+        id: Int!
+      }
+    `,
+    objects: {
+      Query: { plans: { items: ($root) => get($root, "items") } },
+      Item: {
+        plans: {
+          child($item: Step<{ id: number; child: { id: number } }>) {
+            const $child = get($item, "child");
+            sideEffect($item, ({ id }) => {
+              if (id === 2) throw new Error("Side effect failed");
+            });
+            return $child;
+          },
+        },
+      },
+      Child: {
+        plans: {
+          id: ($child: Step<{ id: number }>) =>
+            lambda($child, ({ id }) => {
+              seen.push(id);
+              return id;
+            }),
+        },
+      },
+    },
+  });
+  const items = [1, 2, 3].map((id) => ({ id, child: { id: id + 10 } }));
+  const result = (await grafast({
+    schema,
+    source: /* GraphQL */ `
+      {
+        items {
+          id
+          child {
+            id
+          }
+        }
+      }
+    `,
+    rootValue: { items },
+  })) as ExecutionResult;
+  expect(result.data).to.deep.equal({
+    items: [items[0], { id: 2, child: null }, items[2]],
+  });
+  expect(result.errors).to.have.length(1);
+  expect(result.errors![0].path).to.deep.equal(["items", 1, "child"]);
+  expect(seen).to.have.members([11, 13]);
 });
