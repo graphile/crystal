@@ -1296,7 +1296,7 @@ export function planChildBucketDispatch(
   if (layerPlan.children.length === 0) return null;
 
   const children: LayerPlan[] = [];
-  let allParallel = true;
+  let needsSpecialHandling = false;
   for (const child of layerPlan.children) {
     switch (child.reason.type) {
       case "nullableBoundary":
@@ -1308,7 +1308,7 @@ export function planChildBucketDispatch(
       }
       case "mutationField":
       case "combined": {
-        allParallel = false;
+        needsSpecialHandling = true;
         children.push(child);
         break;
       }
@@ -1336,7 +1336,7 @@ export function planChildBucketDispatch(
 
   if (children.length === 0) return null;
 
-  if (allParallel) {
+  if (!needsSpecialHandling) {
     return (requestContext, sharedState, bucket) => {
       let childPromises: PromiseLike<void>[] | undefined;
       for (const child of children) {
