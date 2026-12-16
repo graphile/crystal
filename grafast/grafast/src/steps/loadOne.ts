@@ -11,10 +11,10 @@ import { Step } from "../step.ts";
 import { recordsMatch } from "../utils.ts";
 import type { IOEquivalence, LoadBatchOptions } from "./_loadCommon.ts";
 import {
+  EMPTY_OBJECT,
   executeLoad,
   getLoadBatchExecutor,
   getLoadParamEntries,
-  internLoadOptions,
   ioEquivalenceMatches,
   makeAccessMap,
   paramSig,
@@ -225,18 +225,19 @@ export class LoadOneStep<
         return true;
       });
     for (const otherStep of kin) {
+      this.loadInfo ??= otherStep.loadInfo as unknown as typeof this.loadInfo;
       for (const attr of otherStep.attributes) {
         this.attributes.add(attr as any);
       }
     }
 
     // Build the loadInfo
-    const attributes = [...this.attributes].sort();
-    this.loadInfo = internLoadOptions(
-      this.operationPlan,
-      this.load,
-      attributes,
-    );
+    this.loadInfo ??= {
+      load: this.load,
+      attributes: Object.freeze([...this.attributes].sort()),
+      shared: undefined,
+      params: EMPTY_OBJECT,
+    };
     this.paramEntries = getLoadParamEntries(
       this.sharedDepId,
       this.paramDepIdByKey,

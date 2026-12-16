@@ -4417,19 +4417,6 @@ But ${p} is not in ${winner.layerPlan}'s expected polymorphic paths:
   }
 
   /**
-   * Shared metadata for optimization and finalization of this plan.
-   * @internal
-   */
-  getPlanningMeta(key: string | number | symbol): Record<string, any> {
-    let meta = this.optimizeMeta.get(key);
-    if (meta === undefined) {
-      meta = Object.create(null) as Record<string, any>;
-      this.optimizeMeta.set(key, meta);
-    }
-    return meta;
-  }
-
-  /**
    * Calls the 'optimize' method on a plan, which may cause the plan to
    * communicate with its (deep) dependencies, and even to replace itself with
    * a different plan.
@@ -4451,7 +4438,11 @@ But ${p} is not in ${winner.layerPlan}'s expected polymorphic paths:
     // const stepOptions = step._stepOptions;
     let meta;
     if (step.optimizeMetaKey !== undefined) {
-      meta = this.getPlanningMeta(step.optimizeMetaKey);
+      meta = this.optimizeMeta.get(step.optimizeMetaKey);
+      if (!meta) {
+        meta = Object.create(null) as Record<string, any>;
+        this.optimizeMeta.set(step.optimizeMetaKey, meta);
+      }
     }
     const wasLocked = isDev && unlock(step);
     const replacementStep = step.optimize({

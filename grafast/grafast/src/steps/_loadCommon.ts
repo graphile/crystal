@@ -1,6 +1,3 @@
-import type { BatchTupleIndex } from "../batch/batchTupleIndex.ts";
-import { internBatchTupleEntry } from "../batch/batchTupleIndex.ts";
-import type { OperationPlan } from "../engine/OperationPlan.ts";
 import type {
   BatchExecutor,
   ExecutionDetails,
@@ -103,49 +100,7 @@ export type LoadBatchOptions<
   readonly params: Readonly<Partial<TParams>>;
 };
 
-const EMPTY_OBJECT = Object.freeze({});
-const $$loadPlanningMeta = Symbol("load planning meta");
-
-export function internLoadOptions<
-  TSpec,
-  TItem,
-  TData,
-  TParams extends Record<string, any>,
-  TShared,
->(
-  operationPlan: OperationPlan,
-  load: LoadCallback<TSpec, TItem, TData, TParams, TShared>,
-  attributes: ReadonlyArray<keyof TItem>,
-): LoadBatchOptions<TSpec, TItem, TData, TParams, TShared> {
-  type Options = LoadBatchOptions<TSpec, TItem, TData, TParams, TShared>;
-  type Entry = {
-    attributes: ReadonlyArray<keyof TItem>;
-    optionsByLoad: Map<typeof load, Options>;
-  };
-  const meta = operationPlan.getPlanningMeta($$loadPlanningMeta);
-  const attributeIndex: BatchTupleIndex<Entry> = (meta.attributeIndex ??=
-    new Map());
-  const entry = internBatchTupleEntry(
-    attributeIndex,
-    attributes,
-    (entry) => entry.attributes,
-    (attributes) => {
-      Object.freeze(attributes);
-      return { attributes, optionsByLoad: new Map() };
-    },
-  );
-  let options = entry.optionsByLoad.get(load);
-  if (options === undefined) {
-    options = {
-      load,
-      attributes: entry.attributes,
-      shared: undefined,
-      params: EMPTY_OBJECT,
-    };
-    entry.optionsByLoad.set(load, options);
-  }
-  return options;
-}
+export const EMPTY_OBJECT = Object.freeze({});
 
 function executeLoadBatch<
   TSpec,
