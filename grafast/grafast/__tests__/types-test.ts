@@ -9,6 +9,8 @@ import type {
   ExecutionResultValue,
   FieldPlanResolver,
   ListStep,
+  LoadManyCallback,
+  LoadOneCallback,
   PromiseOrDirect,
   Step,
 } from "../dist/index.js";
@@ -17,9 +19,12 @@ import {
   constant,
   defineBatchExecutor,
   get,
-  loadMany,
   loadOne,
 } from "../dist/index.js";
+import {
+  executeLoad,
+  getLoadBatchExecutor,
+} from "../dist/steps/_loadCommon.js";
 
 type Expected = {
   test: number[];
@@ -53,8 +58,6 @@ const _myPlan: FieldPlanResolver = () => {
   assert<Equals<StepValue<typeof _$nullableA2>, number | undefined>>();
   const _$nullableA3 = access($nullableRecord, "a");
   assert<Equals<StepValue<typeof _$nullableA3>, number | undefined>>();
-  // @ts-expect-error A loadMany callback must return a list for each key.
-  loadMany($dependency, (keys) => keys.map(() => ({ a: 1 })));
   return constant(null);
 };
 
@@ -115,4 +118,88 @@ const _batchTypes = (batch: ExecutionDetails["batch"]) => {
     // @ts-expect-error A string option cannot use tuple matching.
     optionsMatch: { prefix: "tuple" },
   });
+};
+
+// Keep this compile-time test even though it is never called. It checks that
+// executeLoad preserves the key, attribute and result types of both loaders.
+const _executeLoadTypes = (
+  details: ExecutionDetails<readonly [number, ...unknown[]]>,
+  wrongDetails: ExecutionDetails<readonly [string, ...unknown[]]>,
+  one: LoadOneCallback<
+    number,
+    { id: number },
+    { id: number } | null,
+    { limit: number },
+    { tenant: string }
+  >,
+  many: LoadManyCallback<
+    number,
+    { id: number },
+    readonly { id: number }[],
+    { limit: number },
+    { tenant: string }
+  >,
+) => {
+  type Item = { id: number };
+  type Params = { limit: number };
+  type Shared = { tenant: string };
+  const paramEntries = [["limit", 2]] as const;
+  const executor = getLoadBatchExecutor(null);
+  const oneOptions = {
+    load: one,
+    attributes: ["id" as const],
+    shared: undefined,
+    params: {},
+  };
+  const manyOptions = { ...oneOptions, load: many };
+  const executeOne = executeLoad<number, Item, Item | null, Params, Shared>;
+  const _result = executeOne(details, 1, paramEntries, oneOptions, executor);
+  assert<
+    Equals<
+      typeof _result,
+      PromiseOrDirect<
+        ReadonlyArray<PromiseOrDirect<ExecutionResultValue<Item | null>>>
+      >
+    >
+  >();
+  const _inferred = executeLoad(details, 1, paramEntries, oneOptions, executor);
+  assert<Equals<typeof _inferred, typeof _result>>();
+  executeOne(
+    // @ts-expect-error The lookup dependency must yield the callback's key type.
+    wrongDetails,
+    1,
+    paramEntries,
+    oneOptions,
+    executor,
+  );
+  executeOne(
+    details,
+    1,
+    paramEntries,
+    {
+      ...oneOptions,
+      attributes: [
+        // @ts-expect-error Attributes must belong to the loaded item type.
+        "missing",
+      ],
+    },
+    executor,
+  );
+  // @ts-expect-error A loadMany callback cannot yield a loadOne result.
+  executeOne(details, 1, paramEntries, manyOptions, executor);
+  const _results = executeLoad<number, Item, readonly Item[], Params, Shared>(
+    details,
+    1,
+    paramEntries,
+    manyOptions,
+    executor,
+  );
+  assert<
+    Equals<
+      typeof _results,
+      PromiseOrDirect<
+        ReadonlyArray<PromiseOrDirect<ExecutionResultValue<readonly Item[]>>>
+      >
+    >
+  >();
 };
