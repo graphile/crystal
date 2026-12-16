@@ -761,17 +761,17 @@ export function executeBucket(
               stepFlags = indexFlags;
             } else {
               const rawStepResult =
-                stepArgs !== null
-                  ? step.unbatchedExecute.apply(step, stepArgs)
-                  : dependencyCount === 1
-                    ? step.unbatchedExecute(extra, firstDependencyValue)
-                    : dependencyCount === 2
-                      ? step.unbatchedExecute(
-                          extra,
-                          firstDependencyValue,
-                          secondDependencyValue,
-                        )
-                      : step.unbatchedExecute(extra);
+                dependencyCount === 1
+                  ? step.unbatchedExecute(extra, firstDependencyValue)
+                  : dependencyCount === 2
+                    ? step.unbatchedExecute(
+                        extra,
+                        firstDependencyValue,
+                        secondDependencyValue,
+                      )
+                    : dependencyCount === 0
+                      ? step.unbatchedExecute(extra)
+                      : step.unbatchedExecute.apply(step, stepArgs!);
               if (
                 typeof rawStepResult === "object" &&
                 rawStepResult !== null &&
