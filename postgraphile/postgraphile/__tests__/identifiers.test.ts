@@ -101,7 +101,7 @@ it("gathers keys that identify a row including null values", async () => {
     return registry.pgResources.example;
   }
   function pickIdentifier(...uniques: PgResourceUnique[]) {
-    return getIdentifierUnique(customResource(...uniques));
+    return getIdentifierUnique(customResource(...uniques))?.attributes;
   }
   const primary = { attributes: ["id"], isPrimary: true };
   const nonNull = { attributes: ["a", "b"] };
@@ -109,14 +109,14 @@ it("gathers keys that identify a row including null values", async () => {
   const domain = { attributes: ["a", "d"] };
   const arrayDomain = { attributes: ["h"] };
   const ordinary = { attributes: ["a", "c"] };
-  expect(pickIdentifier(nullable, nonNull, primary)).toBe(primary);
-  expect(pickIdentifier(nullable, nonNull)).toBe(nonNull);
-  expect(pickIdentifier(arrayDomain, nullable)).toBe(nullable);
-  expect(pickIdentifier(nullable, ordinary)).toBe(nullable);
-  expect(pickIdentifier(nonNull, { attributes: ["f"] })).toBe(nonNull);
+  expect(pickIdentifier(nullable, nonNull, primary)).toEqual(["id"]);
+  expect(pickIdentifier(nullable, nonNull)).toEqual(["a", "b"]);
+  expect(pickIdentifier(arrayDomain, nullable)).toEqual(["c"]);
+  expect(pickIdentifier(ordinary, nullable)).toEqual(["c"]);
+  expect(pickIdentifier(nonNull, { attributes: ["f"] })).toEqual(["a", "b"]);
   expect(pickIdentifier({ ...nonNull, isIdentifier: false })).toBeUndefined();
   const fallback = customResource(ordinary, domain, arrayDomain);
-  expect(getIdentifierUnique(fallback, false)).toBe(domain);
+  expect(getIdentifierUnique(fallback, false)?.attributes).toEqual(["a", "d"]);
   expect(getIdentifierUnique(fallback)).toBeUndefined();
 
   const schema = buildSchema(resolvedPreset, input);
