@@ -211,7 +211,7 @@ it("does not reuse a context access step across mutation fields", async () => {
 });
 
 it("finishes async descendants before starting the next mutation field", async () => {
-  const trace: string[] = [];
+  let completed = false;
   const schema = makeGrafastSchema({
     typeDefs: /* GraphQL */ `
       type Query {
@@ -219,7 +219,7 @@ it("finishes async descendants before starting the next mutation field", async (
       }
       type Mutation {
         first: Payload
-        second: Int
+        second: Boolean!
       }
       type Payload {
         value: Int
@@ -231,18 +231,14 @@ it("finishes async descendants before starting the next mutation field", async (
           return constant({});
         },
         second() {
-          return sideEffect(null, () => {
-            trace.push("second");
-            return 2;
-          });
+          return sideEffect(null, () => completed);
         },
       },
       Payload: {
         value() {
           return sideEffect(null, async () => {
-            trace.push("value started");
             await Promise.resolve();
-            trace.push("value finished");
+            completed = true;
             return 1;
           });
         },
@@ -263,6 +259,5 @@ it("finishes async descendants before starting the next mutation field", async (
     resolvedPreset,
   });
 
-  assert.deepEqual(result, { data: { first: { value: 1 }, second: 2 } });
-  assert.deepEqual(trace, ["value started", "value finished", "second"]);
+  assert.deepEqual(result, { data: { first: { value: 1 }, second: true } });
 });
