@@ -11,7 +11,15 @@ interface KeyOrder {
 interface OptionsMatcher {
   matches(left: unknown, right: unknown): boolean;
   readonly leadingKey?: PropertyKey;
-  /** Reads key components only as the trie needs them. */
+  /**
+   * Yields this value's key components as the trie needs them to find
+   * candidate batches. The index shares `order` across lookups so symbol
+   * keys sort consistently.
+   *
+   * Values that match must produce the same components under Map equality.
+   * Several distinct values can share an index key. `matches` checks the
+   * candidates before reusing a batch.
+   */
   keys(value: unknown, order: KeyOrder): IterableIterator<unknown>;
 }
 
@@ -127,7 +135,7 @@ function makeObjectMatcher(
       }
       yield Object.getPrototypeOf(value);
       if (rules !== undefined) {
-        // Try explicit discriminators before enumerating the rest of the object.
+        // Explicit rules put the most useful discriminators nearest the root.
         for (const [key, rule] of rules) {
           if (Object.hasOwn(value, key)) {
             yield key;
@@ -321,45 +329,45 @@ export class BatchOptionsIndex<
         depth === 0 && leadingKey !== undefined
           ? value
           : nextKey((keys ??= this.matcher.keys(options, index)));
-      const entry = node.get(key);
-      if (entry === undefined) {
-        const family = this.createFamily(options);
-        node.set(key, family);
+      const bucket = node.get(key);
+      if (bucket === undefined) {
+        const entry = this.createFamily(options);
+        node.set(key, entry);
         if (leadingKey === undefined || depth > 0) {
-          index.byIdentity?.set(options, family);
+          index.byIdentity?.set(options, entry);
         }
-        return family;
-      } else if (entry instanceof Map) {
-        node = entry;
-      } else if (Array.isArray(entry)) {
-        for (const family of entry) {
-          if (this.matcher.matches(family.options, options)) {
-            return family;
-          }
-        }
-        const family = this.createFamily(options);
-        entry.push(family);
-        index.byIdentity?.set(options, family);
-        return family;
-      } else {
-        if (previousKeys === undefined) {
+        return entry;
+      } else if (bucket instanceof Map) {
+        node = bucket;
+      } else if (Array.isArray(bucket)) {
+        for (const entry of bucket) {
           if (this.matcher.matches(entry.options, options)) {
             return entry;
           }
         }
+        const entry = this.createFamily(options);
+        bucket.push(entry);
+        index.byIdentity?.set(options, entry);
+        return entry;
+      } else {
+        if (previousKeys === undefined) {
+          if (this.matcher.matches(bucket.options, options)) {
+            return bucket;
+          }
+        }
         if (key === $$endOfOptions) {
           // Key components can collide even when the options do not match.
-          const family = this.createFamily(options);
-          node.set(key, [entry, family]);
-          index.byIdentity?.set(options, family);
-          return family;
+          const entry = this.createFamily(options);
+          node.set(key, [bucket, entry]);
+          index.byIdentity?.set(options, entry);
+          return entry;
         }
         if (previousKeys === undefined) {
           // Cache identities once this family needs a structural lookup.
-          (index.byIdentity ??= new Map()).set(entry.options, entry);
+          (index.byIdentity ??= new Map()).set(bucket.options, bucket);
           // A leaf keeps its family. Matching components stay stable, so we
           // can replay its prefix only when another family needs this branch.
-          previousKeys = this.matcher.keys(entry.options, index);
+          previousKeys = this.matcher.keys(bucket.options, index);
           // The iterator starts after the direct discriminator, if present.
           const consumed = leadingKey === undefined ? depth + 1 : depth;
           for (let i = 0; i < consumed; i++) {
@@ -367,7 +375,7 @@ export class BatchOptionsIndex<
           }
         }
         const children: typeof node = new Map();
-        children.set(nextKey(previousKeys), entry);
+        children.set(nextKey(previousKeys), bucket);
         node.set(key, children);
         node = children;
       }
