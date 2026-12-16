@@ -83,8 +83,11 @@ function makeObjectMatcher(
   rules?: Map<PropertyKey, OptionsMatcher>,
 ): OptionsMatcher {
   const leadingRule = rules?.entries().next().value;
+  const leadingPropertyKey = leadingRule?.[0];
+  const leadingOptionsMatcher = leadingRule?.[1];
   return {
-    leadingKey: leadingRule?.[1] === strictMatcher ? leadingRule[0] : undefined,
+    leadingKey:
+      leadingOptionsMatcher === strictMatcher ? leadingPropertyKey : undefined,
     matches(left, right) {
       if (left === right) {
         return true;
