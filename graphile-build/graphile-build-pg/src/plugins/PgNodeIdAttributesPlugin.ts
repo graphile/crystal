@@ -275,9 +275,14 @@ export const PgNodeIdAttributesPlugin: GraphileConfig.Plugin = {
               const attributes = relation.localAttributes.map(
                 (name) => pgCodec.attributes[name],
               );
-              const anAttributeIsNotNull = attributes.some(
-                (attr) => attr.notNull || attr.extensions?.tags?.notNull,
-              );
+              const requiresNodeId = attributes.some((attr) => {
+                const hasDefault =
+                  attr.hasDefault || Boolean(attr.extensions?.tags?.hasDefault);
+                return (
+                  (attr.notNull || attr.extensions?.tags?.notNull) &&
+                  !hasDefault
+                );
+              });
               const { localAttributes } = relation;
               const attributeCount = localAttributes.length;
               const localAttributeCodecs = localAttributes.map(
@@ -301,7 +306,7 @@ export const PgNodeIdAttributesPlugin: GraphileConfig.Plugin = {
                         isPgBaseInput ||
                           isPgPatch ||
                           isPgCondition ||
-                          !anAttributeIsNotNull,
+                          !requiresNodeId,
                         GraphQLID,
                       ),
                       // ENHANCE: if the remote columns are the primary keys
