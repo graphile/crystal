@@ -347,7 +347,7 @@ export class OperationPlan {
     elapsed: number;
   }> = [];
 
-  private planningMeta = new Map<
+  private optimizeMeta = new Map<
     string | number | symbol,
     Record<string, any>
   >();
@@ -589,7 +589,7 @@ export class OperationPlan {
     */
 
     // Allow this to be garbage collected
-    this.planningMeta = null as any;
+    this.optimizeMeta = null as any;
     context?.grafastMetricsEmitter?.emit("plan", {
       elapsed,
       laps: this.laps,
@@ -4421,10 +4421,10 @@ But ${p} is not in ${winner.layerPlan}'s expected polymorphic paths:
    * @internal
    */
   getPlanningMeta(key: string | number | symbol): Record<string, any> {
-    let meta = this.planningMeta.get(key);
+    let meta = this.optimizeMeta.get(key);
     if (meta === undefined) {
       meta = Object.create(null) as Record<string, any>;
-      this.planningMeta.set(key, meta);
+      this.optimizeMeta.set(key, meta);
     }
     return meta;
   }
@@ -4449,10 +4449,10 @@ But ${p} is not in ${winner.layerPlan}'s expected polymorphic paths:
 
     // We know if it's streaming or not based on the LayerPlan it's contained within.
     // const stepOptions = step._stepOptions;
-    const meta =
-      step.optimizeMetaKey !== undefined
-        ? this.getPlanningMeta(step.optimizeMetaKey)
-        : undefined;
+    let meta;
+    if (step.optimizeMetaKey !== undefined) {
+      meta = this.getPlanningMeta(step.optimizeMetaKey);
+    }
     const wasLocked = isDev && unlock(step);
     const replacementStep = step.optimize({
       stream:

@@ -98,7 +98,7 @@ export type LoadBatchOptions<
   TShared,
 > = {
   readonly load: LoadCallback<TSpec, TItem, TData, TParams, TShared>;
-  readonly attributes: ReadonlyArray<keyof TItem>;
+  readonly attributes: readonly (keyof TItem)[];
   readonly shared: TShared | undefined;
   readonly params: Readonly<Partial<TParams>>;
 };
@@ -252,21 +252,19 @@ export function executeLoad<
   const values0 = values[0];
   let options = plannedOptions;
   if (paramEntries !== null) {
-    options = {
-      load: plannedOptions.load,
-      attributes: plannedOptions.attributes,
-      shared:
-        sharedDepId !== null ? values[sharedDepId].unaryValue() : undefined,
-      params:
-        paramEntries.length > 0
-          ? (Object.fromEntries(
-              paramEntries.map(([key, depId]) => [
-                key,
-                values[depId].unaryValue(),
-              ]),
-            ) as Partial<TParams>)
-          : EMPTY_OBJECT,
-    };
+    const { load, attributes } = plannedOptions;
+    const shared =
+      sharedDepId !== null ? values[sharedDepId].unaryValue() : undefined;
+    const params =
+      paramEntries.length > 0
+        ? (Object.fromEntries(
+            paramEntries.map(([key, depId]) => [
+              key,
+              values[depId].unaryValue(),
+            ]),
+          ) as Partial<TParams>)
+        : EMPTY_OBJECT;
+    options = { load, attributes, shared, params };
   }
 
   return details.batch<

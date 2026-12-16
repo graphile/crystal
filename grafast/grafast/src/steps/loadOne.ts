@@ -100,7 +100,7 @@ export class LoadOneStep<
 
   public isSyncAndSafe = false;
 
-  private loadOptions: LoadBatchOptions<
+  private loadInfo: LoadBatchOptions<
     UnwrapMultistep<TLookup>,
     TItem,
     TData,
@@ -230,9 +230,9 @@ export class LoadOneStep<
       }
     }
 
-    // Build the loadOptions
+    // Build the loadInfo
     const attributes = [...this.attributes].sort();
-    this.loadOptions = internLoadOptions(
+    this.loadInfo = internLoadOptions(
       this.operationPlan,
       this.load,
       attributes,
@@ -258,7 +258,7 @@ export class LoadOneStep<
       details,
       this.sharedDepId,
       this.paramEntries,
-      this.loadOptions!,
+      this.loadInfo!,
       this.batchExecutor,
     );
   }
