@@ -71,6 +71,9 @@ into 4 main categories based on the root folders, each of which have a
   [performance review skill](.skills/crystal-performance-review/SKILL.md).
 - For branch reviews and follow-up findings, use the
   [regression review skill](.skills/crystal-regression-review/SKILL.md).
+- Before opening a PR or requesting review, run the
+  [test cleanup skill](.skills/crystal-test-cleanup/SKILL.md) followed by the
+  [diff cleanup skill](.skills/crystal-diff-cleanup/SKILL.md).
 
 ## Always Allowed
 
@@ -214,6 +217,10 @@ the query shape.
 ## Testing Rules
 
 - Prefer **incremental** tests: cover public APIs and critical paths first.
+- Test the observable behaviour that callers should be able to rely on. Leave
+  implementation details free to change. For example, test that changing an
+  entity's tags leaves other entities' tags untouched. Only test method identity
+  across instances if it is part of the API contract.
 - Use existing test utilities and patterns; mirror nearby tests.
 - Keep tests deterministic.
 - Do not add relative imports across package boundaries, including in tests. Add
