@@ -559,7 +559,7 @@ export function executeBucket(
         extra: UnbatchedExecutionExtra;
         /**
          * We optimize dependencyCount = 0, 1 and 2 such that this array
-         * doesn't get allocated. We only create the array for >= 3 deps.
+         * doesn't get allocated. We only create the array for 3 or more deps.
          */
         stepArgs: [UnbatchedExecutionExtra, ...unknown[]] | null;
         batchResult: BatchExecutionValue | null;
