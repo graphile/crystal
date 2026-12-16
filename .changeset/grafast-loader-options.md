@@ -1,8 +1,8 @@
 ---
-"grafast": major
+"grafast": patch
 ---
 
-Reuse static options for `loadOne` and `loadMany` across executions. Loader
-callbacks receive frozen attribute arrays and a shared frozen object for empty
-params. The callback types now declare params readonly. Copy attributes or
-params before modifying them.
+Reuse static options for `loadOne` and `loadMany` across executions. The
+attribute array and empty params object are now frozen. Loader callbacks should
+treat `info.attributes` and `info.params` as read-only and copy them before
+making changes.

@@ -28,8 +28,7 @@ export interface LoadOneInfo<
   TShared = never,
 > {
   shared: TShared;
-  /** Frozen at runtime. */
-  attributes: (keyof TItem)[];
+  attributes: ReadonlyArray<keyof TItem>;
   params: Readonly<Partial<TParams>>;
 
   /** @deprecated Please use 'shared' instead. It's simply renamed */

@@ -98,7 +98,7 @@ export type LoadBatchOptions<
   TShared,
 > = {
   readonly load: LoadCallback<TSpec, TItem, TData, TParams, TShared>;
-  readonly attributes: (keyof TItem)[];
+  readonly attributes: ReadonlyArray<keyof TItem>;
   readonly shared: TShared | undefined;
   readonly params: Readonly<Partial<TParams>>;
 };
@@ -115,11 +115,11 @@ export function internLoadOptions<
 >(
   operationPlan: OperationPlan,
   load: LoadCallback<TSpec, TItem, TData, TParams, TShared>,
-  attributes: (keyof TItem)[],
+  attributes: ReadonlyArray<keyof TItem>,
 ): LoadBatchOptions<TSpec, TItem, TData, TParams, TShared> {
   type Options = LoadBatchOptions<TSpec, TItem, TData, TParams, TShared>;
   type Entry = {
-    attributes: (keyof TItem)[];
+    attributes: ReadonlyArray<keyof TItem>;
     optionsByLoad: Map<typeof load, Options>;
   };
   const meta = operationPlan.getPlanningMeta($$loadPlanningMeta);
