@@ -466,6 +466,8 @@ select * from a where id = 1;
           uniqueAttributeOnlyConstraints.sort(
             (a, z) =>
               Number(z.contype === "p") - Number(a.contype === "p") ||
+              Number(allKeyColumnsNotNull(z)) -
+                Number(allKeyColumnsNotNull(a)) ||
               a.conname.localeCompare(z.conname, "en-US"),
           );
 
@@ -473,11 +475,9 @@ select * from a where id = 1;
             uniqueAttributeOnlyConstraints.map(async (pgConstraint) => {
               const { tags, description } =
                 pgConstraint.getTagsAndDescription();
-              // Inherited constraints use the declaring table's column numbers.
-              const key = pgConstraint.getAttributes()!;
               const identifier =
                 pgConstraint.contype === "p" ||
-                key.every((att) => att.attnotnull) ||
+                allKeyColumnsNotNull(pgConstraint) ||
                 pgConstraint.getIndex()?.indnullsnotdistinct === true;
               const unique: PgResourceUnique = {
                 attributes: pgConstraint.getAttributeNames()!,
@@ -501,7 +501,7 @@ select * from a where id = 1;
             }),
           );
           // Hooks can override isIdentifier. A stable sort keeps the primary key
-          // first and preserves constraint name order within each group.
+          // and non-null keys ahead of nullable NULLS NOT DISTINCT keys.
           if (uniques.length > 1) {
             uniques.sort(
               (a, z) =>
@@ -958,6 +958,11 @@ select * from a where id = 1;
     },
   },
 };
+
+function allKeyColumnsNotNull(constraint: PgConstraint): boolean {
+  // Inherited constraints use the declaring table's column numbers.
+  return constraint.getAttributes()!.every((att) => att.attnotnull);
+}
 
 function unloggedOrTempBehaviors(
   extensions:
