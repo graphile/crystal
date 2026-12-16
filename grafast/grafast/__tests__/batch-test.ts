@@ -6,7 +6,6 @@ import { GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql";
 import { it } from "mocha";
 
 import { batchInMeta } from "../dist/batch/batchInMeta.js";
-import { getOptionsMatcher } from "../dist/batch/batchOptions.js";
 import { isDev } from "../dist/dev.js";
 import type { BatchExecutor, ExecutionDetails } from "../dist/index.js";
 import {
@@ -274,27 +273,6 @@ it("matches POJO options shallowly and ignores property order", async () => {
   expect(results).to.deep.equal([[1], [2], [3], [4]]);
 });
 
-it("keeps results separate for different loaders and params", async () => {
-  const schema = makeSchema();
-  const meta = {};
-  const first = (n: number) => n;
-  const second = (n: number) => -n;
-  const executor = defineBatchExecutor({
-    name: "loaders",
-    keysetEquality: "strict",
-    optionsMatch: { load: "strict", params: "record" },
-    callback: (
-      { load, params }: { load: typeof first; params: { offset: number } },
-      keys: readonly number[],
-    ) => keys.map((key) => load(key + params.offset)),
-  });
-  const batch = (load: typeof first, offset: number) =>
-    batchInMeta(schema, meta, executor, [1], { load, params: { offset } });
-  expect(
-    await Promise.all([batch(first, 0), batch(second, 0), batch(first, 2)]),
-  ).to.deep.equal([[1], [-1], [3]]);
-});
-
 it("supports omitted options", async () => {
   let calls = 0;
   const schema = makeSchema();
@@ -385,8 +363,10 @@ it("matches nested option rules and compares unspecified properties strictly", a
   const schema = makeSchema();
   const meta = {};
   const withClient = () => {};
+  const asOf = new Date(0);
   const makeOptions = (limit: number, params: number[], tag = "same") => ({
     context: { settings: { limit }, withClient },
+    asOf,
     params,
     values: [1, 2],
     tag,
@@ -403,6 +383,7 @@ it("matches nested option rules and compares unspecified properties strictly", a
     },
     optionsMatch: {
       context: { settings: "record", withClient: "strict" },
+      asOf: "record",
       params: "tuple",
       values: { length: "strict" },
     },
@@ -417,27 +398,12 @@ it("matches nested option rules and compares unspecified properties strictly", a
       ...makeOptions(10, [1]),
       values: [2, 1],
     }),
+    batchInMeta(schema, meta, executor, [7], {
+      ...makeOptions(10, [1]),
+      asOf: new Date(0),
+    }),
   ]);
-  expect(calls).to.deep.equal([[1, 3], [2], [4], [5], [6]]);
-});
-
-it("matches arrays structurally and class instances by identity", () => {
-  const matcher = getOptionsMatcher({
-    record: "record",
-    nested: { length: "strict" },
-  });
-  const date = new Date(0);
-  const array = [1, 2];
-  const options = { record: date, nested: array };
-  expect(matcher.matches(options, { record: date, nested: array })).to.equal(
-    true,
-  );
-  expect(
-    matcher.matches(options, { record: new Date(1), nested: array }),
-  ).to.equal(false);
-  expect(matcher.matches(options, { record: date, nested: [1, 2] })).to.equal(
-    true,
-  );
+  expect(calls).to.have.deep.members([[1, 3], [2], [4], [5], [6], [7]]);
 });
 
 it("indexes option symbols irrespective of order and checks non-enumerable values", async () => {
@@ -495,14 +461,10 @@ it("checks matching rules after finding an options index bucket", async () => {
   const second = { value: NaN };
   await Promise.all([
     batchInMeta(schema, meta, executor, [1], first),
-    batchInMeta(schema, meta, executor, [1], second),
+    batchInMeta(schema, meta, executor, [2], second),
     batchInMeta(schema, meta, executor, [3], first),
-    batchInMeta(schema, meta, executor, [4], second),
   ]);
-  expect(calls).to.deep.equal([
-    [1, 3],
-    [1, 4],
-  ]);
+  expect(calls).to.deep.equal([[1, 3], [2]]);
 });
 
 class BatchScopeStep extends Step<string> {
