@@ -435,7 +435,8 @@ const loader = {
       // info.attributes: readonly array of accessed keys (keyof TItem)
       attributes,
 
-      // info.params includes values from `.setParam(...)` and pagination.
+      // info.params: Readonly<Partial<TParams>> including any `.setParam(...)`
+      // and pagination params.
       params: { reverse, limit, offset, after },
 
       // info.shared: shared value(s) yielded by `loader.shared`

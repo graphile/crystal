@@ -306,10 +306,12 @@ export class LoadManyStep<
       }
     }
 
+    // Build the loadOptions
+    const attributes = [...this.attributes].sort();
     this.loadOptions = internLoadOptions(
       this.operationPlan,
       this.load,
-      [...this.attributes].sort(),
+      attributes,
     );
     this.paramEntries = getLoadParamEntries(
       this.sharedDepId,
