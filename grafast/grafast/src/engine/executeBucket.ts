@@ -555,20 +555,22 @@ export function executeBucket(
         return next();
       }
       const allStepsLength = _allSteps.length;
-      const extras: UnbatchedExecutionExtra[] = [];
-      const batchResults: (BatchExecutionValue | null)[] = [];
-      // Each dependency keeps the same execution value across rows of this phase.
-      const dependenciesByStep: (ExecutionValue | undefined)[][] = [];
+      const stateByStep: {
+        extra: UnbatchedExecutionExtra;
+        stepArgs: [UnbatchedExecutionExtra, ...unknown[]] | null;
+        batchResult: BatchExecutionValue | null;
+        // Each dependency keeps the same execution value across rows of this phase.
+        dependencyValues: (ExecutionValue | undefined)[];
+      }[] = [];
       for (
         let allStepsIndex = executedLength;
         allStepsIndex < allStepsLength;
         allStepsIndex++
       ) {
         const step = _allSteps[allStepsIndex];
-        dependenciesByStep[allStepsIndex] = [];
         const meta =
           step.metaKey !== undefined ? metaByMetaKey[step.metaKey] : undefined;
-        extras[allStepsIndex] = {
+        const extra: UnbatchedExecutionExtra = {
           stopTime,
           meta,
           eventEmitter,
@@ -579,7 +581,13 @@ export function executeBucket(
         const batchResult = step._isUnary
           ? null
           : batchExecutionValue(arrayOfLength(size));
-        batchResults[allStepsIndex] = batchResult;
+        stateByStep[allStepsIndex] = {
+          extra,
+          // Each step has a fixed arity. Reuse its arguments across rows.
+          stepArgs: step.dependencyCount > 1 ? [extra] : null,
+          batchResult,
+          dependencyValues: [],
+        };
         if (batchResult !== null) {
           bucket.store.set(step.id, batchResult);
         }
@@ -633,9 +641,9 @@ export function executeBucket(
           try {
             const dependencies = step.dependencies;
             const dependencyCount = dependencies.length;
-            const deps: any[] | null = dependencyCount > 1 ? [] : null;
+            const { extra, stepArgs, batchResult, dependencyValues } =
+              stateByStep[allStepsIndex];
             let firstDependencyValue: any;
-            const extra = extras[allStepsIndex];
             let forceIndexValue: Error | null | undefined = undefined;
             let rejectValue: Error | null | undefined = undefined;
             let indexFlags: ExecutionEntryFlags = NO_FLAGS;
@@ -657,7 +665,6 @@ export function executeBucket(
               indexFlags |= FLAG_POLY_SKIPPED;
               forceIndexValue = null;
             } else {
-              const dependencyValues = dependenciesByStep[allStepsIndex];
               for (let i = 0; i < dependencyCount; i++) {
                 const $dep = dependencies[i];
                 const forbiddenFlags = step.dependencyForbiddenFlags[i];
@@ -713,9 +720,6 @@ export function executeBucket(
                     continue stepLoop;
                   }
                   if ($dep.cloneStreams) {
-                    // if (isDistributor(depVal)) {
-                    //   deps.push(depVal.iterableFor(step.id));
-                    // }
                     const err = new Error(
                       `It's not safe for an unbatched isSyncAndSafe step (${step}) to consume a step that has cloneStreams=true (${$dep})`,
                     );
@@ -727,10 +731,10 @@ export function executeBucket(
                       bucket.setResult(step, dataIndex, err, FLAG_ERROR);
                     }
                     continue stepLoop;
-                  } else if (deps === null) {
+                  } else if (stepArgs === null) {
                     firstDependencyValue = depVal;
                   } else {
-                    deps.push(depVal);
+                    stepArgs[i + 1] = depVal;
                   }
                 }
               }
@@ -754,8 +758,8 @@ export function executeBucket(
               stepFlags = indexFlags;
             } else {
               const rawStepResult =
-                deps !== null
-                  ? step.unbatchedExecute(extra, ...deps)
+                stepArgs !== null
+                  ? step.unbatchedExecute.apply(step, stepArgs)
                   : dependencyCount === 1
                     ? step.unbatchedExecute(extra, firstDependencyValue)
                     : step.unbatchedExecute(extra);
@@ -777,7 +781,6 @@ export function executeBucket(
             // be "isSyncAndSafe". As such, we don't need to worry about it
             // returning an error (unsafe) or a promise (async), we only
             // need to check if it's null.
-            const batchResult = batchResults[allStepsIndex];
             if (batchResult === null) {
               bucket.setResult(step, dataIndex, stepResult, stepFlags);
             } else {
