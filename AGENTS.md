@@ -218,8 +218,8 @@ the query shape.
 - Prefer **incremental** tests: cover public APIs and critical paths first.
 - Test the observable behaviour that callers should be able to rely on. Leave
   implementation details free to change. For example, test that changing an
-  entity's tags leaves other entities' tags untouched. Only test method
-  identity across instances if it is part of the API contract.
+  entity's tags leaves other entities' tags untouched. Only test method identity
+  across instances if it is part of the API contract.
 - Use existing test utilities and patterns; mirror nearby tests.
 - Keep tests deterministic.
 - Do not add relative imports across package boundaries, including in tests. Add
