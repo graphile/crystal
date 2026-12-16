@@ -584,7 +584,7 @@ export function executeBucket(
         stateByStep[allStepsIndex] = {
           extra,
           // Each step has a fixed arity. Reuse its arguments across rows.
-          stepArgs: step.dependencyCount > 1 ? [extra] : null,
+          stepArgs: step.dependencyCount > 2 ? [extra] : null,
           batchResult,
           dependencyValues: [],
         };
@@ -644,6 +644,7 @@ export function executeBucket(
             const { extra, stepArgs, batchResult, dependencyValues } =
               stateByStep[allStepsIndex];
             let firstDependencyValue: any;
+            let secondDependencyValue: any;
             let forceIndexValue: Error | null | undefined = undefined;
             let rejectValue: Error | null | undefined = undefined;
             let indexFlags: ExecutionEntryFlags = NO_FLAGS;
@@ -731,10 +732,12 @@ export function executeBucket(
                       bucket.setResult(step, dataIndex, err, FLAG_ERROR);
                     }
                     continue stepLoop;
-                  } else if (stepArgs === null) {
+                  } else if (stepArgs !== null) {
+                    stepArgs[i + 1] = depVal;
+                  } else if (i === 0) {
                     firstDependencyValue = depVal;
                   } else {
-                    stepArgs[i + 1] = depVal;
+                    secondDependencyValue = depVal;
                   }
                 }
               }
@@ -762,7 +765,13 @@ export function executeBucket(
                   ? step.unbatchedExecute.apply(step, stepArgs)
                   : dependencyCount === 1
                     ? step.unbatchedExecute(extra, firstDependencyValue)
-                    : step.unbatchedExecute(extra);
+                    : dependencyCount === 2
+                      ? step.unbatchedExecute(
+                          extra,
+                          firstDependencyValue,
+                          secondDependencyValue,
+                        )
+                      : step.unbatchedExecute(extra);
               if (
                 typeof rawStepResult === "object" &&
                 rawStepResult !== null &&
