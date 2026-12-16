@@ -213,3 +213,37 @@ function throwOnUnhandledRejections(callback: () => Promise<void>) {
     }),
   );
 });
+
+it("releases registered streams when an initial error nulls the root", async () => {
+  const streaming: boolean[] = [];
+  const schema = makeGrafastSchema({
+    typeDefs: "type Query { values: [Int], required: Int! }",
+    enableDeferStream: true,
+    objects: {
+      Query: {
+        plans: {
+          values: () =>
+            new SyncListCallbackStep(
+              constant(1),
+              (i: number) => [i, i + 1],
+              (active) => streaming.push(active),
+            ),
+          required: () => constant(null),
+        },
+      },
+    },
+  });
+  const result = await grafast({
+    schema,
+    source:
+      "{ values @stream(initialCount: 1) ... @defer { __typename } required }",
+    onError: "PROPAGATE",
+  });
+  if (isAsyncIterable(result)) throw new Error("Unexpected incremental result");
+  expect(result.data).to.equal(null);
+  expect(result.errors?.map((error) => error.path)).to.deep.equal([
+    ["required"],
+  ]);
+  expect(result).not.to.have.property("hasNext");
+  expect(streaming).to.deep.equal([true, false]);
+});

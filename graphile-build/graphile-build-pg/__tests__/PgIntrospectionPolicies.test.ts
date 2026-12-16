@@ -84,7 +84,7 @@ test.each([false, true])(
       );
       const table = result.classes.find((row) => row.relname === "user_table");
       expect(table).toBeDefined();
-      expect(table!.getAttributes().map((row) => row.attname)).toEqual(["id"]);
+      expect(table!.getAttributeNames()).toEqual(["id"]);
       const proc = result.procs.find((p) => p.proname === "buffer_id");
       expect(proc).toBeDefined();
       const args = proc!.getArguments();
@@ -100,7 +100,7 @@ test.each([false, true])(
       );
       const row = args[0].type.getClass()!;
       expect(row.relname).toBe("pg_buffercache");
-      expect(row.getAttributes().map((a) => a.attname)).toContain("bufferid");
+      expect(row.getAttributeNames()).toContain("bufferid");
       expect(result.classes.some((c) => c.relname === "pg_buffercache")).toBe(
         false,
       );
@@ -222,13 +222,9 @@ test("only expands inaccessible row types when required by a resource", async ()
     expect(result.classes.some((row) => row.relname === "hidden")).toBe(false);
     expect(result.classes.some((row) => row.relname === "visible")).toBe(true);
     const proc = result.procs.find((row) => row.proname === "required_row")!;
-    expect(
-      proc
-        .getReturnType()!
-        .getClass()!
-        .getAttributes()
-        .map((a) => a.attname),
-    ).toEqual(["id"]);
+    expect(proc.getReturnType()!.getClass()!.getAttributeNames()).toEqual([
+      "id",
+    ]);
   });
 });
 
@@ -338,10 +334,7 @@ test.each([false, true])(
       });
       const kind = result.classes.find((row) => row.relname === "Kind");
       expect(kind?.getNamespace()?.nspname).toBe("Smart FK Hidden");
-      expect(kind!.getAttributes().map((row) => row.attname)).toEqual([
-        "type",
-        "parent",
-      ]);
+      expect(kind!.getAttributeNames()).toEqual(["type", "parent"]);
       expect(
         kind!
           .getConstraints()
@@ -353,7 +346,7 @@ test.each([false, true])(
       // Non-enum targets outside the exposed schemas are only checked for
       // `@enum`, so are hidden.
       const plain = result.classes.find((row) => row.relname === "plain");
-      expect(plain?.getAttributes().map((row) => row.attname)).toEqual(
+      expect(plain?.getAttributeNames()).toEqual(
         multipass ? undefined : ["id", "unrelated_id"],
       );
       expect(result.classes.some((row) => row.relname === "local_target")).toBe(

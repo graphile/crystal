@@ -3,6 +3,9 @@ name: Base Test Workflow
 on:
   workflow_call:
     inputs:
+      test_seed:
+        type: string
+        required: true
       package:
         description: Name of the package that should be tested
         type: string
@@ -18,6 +21,7 @@ jobs:
 
     env:
       CI: true
+      TEST_SEED: ${{ inputs.test_seed }}
       JEST_MAX_WORKERS: 4
       PGUSER: postgres
       PGPASSWORD: postgres

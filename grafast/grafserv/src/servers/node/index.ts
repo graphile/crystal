@@ -375,10 +375,12 @@ export async function makeNodeUpgradeHandler(instance: GrafservBase) {
               // - if subscription, waits for complete
               await cb(event.toString());
             } catch (err) {
+              console.error("Error handling WebSocket message", err);
               try {
-                // all errors that could be thrown during the
-                // execution of operations will be caught here
-                socket.close(CloseCode.InternalServerError, err.message);
+                socket.close(
+                  CloseCode.InternalServerError,
+                  "Internal server error",
+                );
               } catch {
                 /*noop*/
               }

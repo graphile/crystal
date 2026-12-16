@@ -45,15 +45,18 @@ import { parseSmartComment } from "./smartComments.ts";
 export function memo<TThis, TResult>(
   fn: (this: TThis) => TResult,
 ): (this: TThis) => TResult {
-  let cache: TResult;
-  let called = false;
+  // Each introspection owns its methods and already retains the entities
+  // through its lookup tables. Keep the cache local to the shared method.
+  let cache: Map<TThis, TResult> | undefined;
   return function (this: TThis) {
-    if (called) {
-      return cache;
+    cache ??= new Map();
+    const value = cache.get(this);
+    if (value !== undefined || cache.has(this)) {
+      return value as TResult;
     } else {
-      cache = fn.call(this);
-      called = true;
-      return cache;
+      const result = fn.call(this);
+      cache.set(this, result);
+      return result;
     }
   };
 }
@@ -70,6 +73,14 @@ export function namespaceNameKey(namespaceId: string, name: string | null) {
 
 export function attributeRelNumKey(relid: string, attnum: number) {
   return `${relid}|${attnum}`;
+}
+
+function attributeName(attribute: PgAttribute) {
+  return attribute.attname;
+}
+
+function indexAttributeName(attribute: PgAttribute | null) {
+  return attribute?.attname ?? null;
 }
 
 export function createEntityMethods(
@@ -90,6 +101,7 @@ export function createEntityMethods(
     constraintByNamespaceName,
     foreignConstraintsByRelid,
     enumsByTypid,
+    indexById,
     indexesByRelid,
     descriptionByDescriptionKey,
     procsByNamespaceName,
@@ -273,6 +285,9 @@ export function createEntityMethods(
       getAttributes: memo(function (this: PgClass) {
         return getAttributes(this._id);
       }),
+      getAttributeNames: memo(function (this: PgClass) {
+        return this.getAttributes().map(attributeName);
+      }),
       getConstraints: memo(function (this: PgClass) {
         return getConstraints(this._id);
       }),
@@ -357,6 +372,9 @@ export function createEntityMethods(
           return attribute;
         });
       }),
+      getAttributeNames: memo(function (this: PgIndex) {
+        return this.getKeys().map(indexAttributeName);
+      }),
       getDescription: memo(function (this: PgIndex) {
         return this.getIndexClass()?.getDescription();
       }),
@@ -409,6 +427,11 @@ export function createEntityMethods(
     };
   }
 
+  function getConstraintIndex(this: PgConstraint): PgIndex | undefined {
+    assertExists(indexById, "indexes");
+    return indexById.get(this.conindid);
+  }
+
   function PgConstraintMethods(): Omit<PgConstraint, keyof PgConstraintData> {
     return {
       _type: "PgConstraint",
@@ -418,6 +441,7 @@ export function createEntityMethods(
       getClass: memo(function (this: PgConstraint) {
         return getClass(this.conrelid);
       }),
+      getIndex: getConstraintIndex,
       getAttributes: memo(function (this: PgConstraint) {
         assertExists(attributeByRelIdAndNum, "attributes");
         const klass = getClass(this.conrelid);
@@ -448,6 +472,9 @@ export function createEntityMethods(
           }
           return attribute;
         });
+      }),
+      getAttributeNames: memo(function (this: PgConstraint) {
+        return this.getAttributes()?.map(attributeName);
       }),
       getType: memo(function (this: PgConstraint) {
         return getType(this.contypid);
@@ -495,6 +522,9 @@ export function createEntityMethods(
           }
           return attribute;
         });
+      }),
+      getForeignAttributeNames: memo(function (this: PgConstraint) {
+        return this.getForeignAttributes()?.map(attributeName);
       }),
       getDescription: memo(function (this: PgConstraint) {
         return getDescription(PG_CONSTRAINT, this._id);

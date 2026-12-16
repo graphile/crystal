@@ -91,6 +91,7 @@
   "devDependencies": {
     "@graphql-codegen/cli": "^6.1.0",
     "@graphql-codegen/plugin-helpers": "^6.1.0",
+    "@localrepo/test-helpers": "workspace:*",
     "@types/chai": "^5.2.3",
     "@types/jest": "^30.0.0",
     "@types/lodash": "^4.17.21",
@@ -100,6 +101,7 @@
     "@types/nodemon": "^3.1.1",
     "chai": "^5.3.3",
     "graphql": "^16.9.0",
+    "graphql-v17": "npm:graphql@17.1.0",
     "jest": "^30.2.0",
     "lodash": "^4.18.1",
     "mermaid": "^11.17.0",

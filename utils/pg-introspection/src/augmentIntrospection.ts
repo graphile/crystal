@@ -252,6 +252,15 @@ function populateLookups<TEntities extends EntityType = DefaultEntities>(
   return lookups;
 }
 
+function augmentRows<TRow extends object, TMethods extends object>(
+  rows: TRow[],
+  createMethods: () => TMethods,
+): (TRow & TMethods)[] {
+  if (rows.length === 0) return [];
+  const methods = createMethods();
+  return rows.map((row) => Object.assign(row, methods));
+}
+
 function createCaches<TEntities extends EntityType = DefaultEntities>(
   _options: IntrospectionOptions<TEntities>,
 ): Introspection["_caches"] {
@@ -405,46 +414,34 @@ export function augmentIntrospectionData<
       database: Object.assign(database, methods.PgDatabaseMethods()),
     }),
     ...(namespaces && {
-      namespaces: namespaces.map((row) =>
-        Object.assign(row, methods.PgNamespaceMethods()),
-      ),
+      namespaces: augmentRows(namespaces, methods.PgNamespaceMethods),
     }),
     ...(classes && {
-      classes: classes.map((row) =>
-        Object.assign(row, methods.PgClassMethods()),
-      ),
+      classes: augmentRows(classes, methods.PgClassMethods),
     }),
     ...(attributes && {
-      attributes: attributes.map((row) =>
-        Object.assign(row, methods.PgAttributeMethods()),
-      ),
+      attributes: augmentRows(attributes, methods.PgAttributeMethods),
     }),
     ...(constraints && {
-      constraints: constraints.map((row) =>
-        Object.assign(row, methods.PgConstraintMethods()),
-      ),
+      constraints: augmentRows(constraints, methods.PgConstraintMethods),
     }),
     ...(procs && {
-      procs: procs.map((row) => Object.assign(row, methods.PgProcMethods())),
+      procs: augmentRows(procs, methods.PgProcMethods),
     }),
     ...(types && {
-      types: types.map((row) => Object.assign(row, methods.PgTypeMethods())),
+      types: augmentRows(types, methods.PgTypeMethods),
     }),
     ...(enums && {
-      enums: enums.map((row) => Object.assign(row, methods.PgEnumMethods())),
+      enums: augmentRows(enums, methods.PgEnumMethods),
     }),
     ...(indexes && {
-      indexes: indexes.map((row) =>
-        Object.assign(row, methods.PgIndexMethods()),
-      ),
+      indexes: augmentRows(indexes, methods.PgIndexMethods),
     }),
     ...(inherits && {
-      inherits: inherits.map((row) =>
-        Object.assign(row, methods.PgInheritsMethods()),
-      ),
+      inherits: augmentRows(inherits, methods.PgInheritsMethods),
     }),
     ...(ranges && {
-      ranges: ranges.map((row) => Object.assign(row, methods.PgRangeMethods())),
+      ranges: augmentRows(ranges, methods.PgRangeMethods),
     }),
     _lookups: lookups,
     _caches: createCaches(options),

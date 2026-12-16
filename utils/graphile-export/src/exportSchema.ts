@@ -117,6 +117,13 @@ function locationHintToIdentifierName(locationHint: string): string {
   return result;
 }
 
+const ignoredConstructorNames = ["Array", "Object", "Set", "Map"];
+
+// A nested value can have a "name" property containing arbitrary data.
+function stringName(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
 function getNameForThing(
   thing: any,
   locationHint: string,
@@ -128,8 +135,8 @@ function getNameForThing(
     if (baseNameHint) {
       return baseNameHint;
     }
-    const thingName = (thing as any).name ?? (thing as any).displayName ?? null;
-    if (thingName) {
+    const thingName = stringName(thing.name) ?? stringName(thing.displayName);
+    if (thingName !== null) {
       return (baseNameHint ? baseNameHint + "-" : "") + thingName;
     }
     return locationHintToIdentifierName(locationHint);
@@ -137,15 +144,14 @@ function getNameForThing(
     const thingConstructor = thing.constructor;
     const thingConstructorNameRaw =
       thingConstructor?.$exporter$name ??
-      thingConstructor?.name ??
-      thingConstructor?.displayName ??
-      null;
-    const thingConstructorName = ["Array", "Object", "Set", "Map"].includes(
+      stringName(thingConstructor?.name) ??
+      stringName(thingConstructor?.displayName);
+    const thingConstructorName = ignoredConstructorNames.includes(
       thingConstructorNameRaw,
     )
       ? null
       : thingConstructorNameRaw;
-    const thingName = (thing as any).name ?? (thing as any).displayName ?? null;
+    const thingName = stringName(thing.name) ?? stringName(thing.displayName);
     const name =
       thingConstructorName && thingName
         ? `${thingName}${thingConstructorName}`
@@ -976,7 +982,6 @@ function _convertToAST(
   locationHint: string,
   nameHint: string,
   depth: number,
-  reference: t.Expression,
 ): t.Expression {
   const wk = importWellKnownOrFactory(file, thing, locationHint, nameHint);
   if (wk) return wk;
@@ -985,41 +990,14 @@ function _convertToAST(
       `The value at ${locationHint} is forbidden from being exported; please be more specific in your EXPORTABLE factories!`,
     );
   }
-  const handleSubvalue = (
-    value: any,
-    tKey: t.Expression,
-    key: string | number,
-  ) => {
-    const existingIdentifier = getExistingIdentifier(file, value);
-    if (existingIdentifier) {
-      return existingIdentifier;
-    } else if (isExportedFromFactory(value)) {
-      const val = convertToIdentifierViaAST(
-        file,
-        value,
-        nameHint + `.${key}`,
-        locationHint + `[${JSON.stringify(key)}]`,
-        depth + 1,
-      );
-      return val;
-    } else {
-      const newReference = t.memberExpression(
-        reference,
-        tKey,
-        !t.isIdentifier(tKey),
-      );
-      file._values.set(value, newReference);
-      const val = _convertToAST(
-        file,
-        value,
-        locationHint + `[${JSON.stringify(key)}]`,
-        nameHint + `.${key}`,
-        depth + 1,
-        newReference,
-      );
-      return val;
-    }
-  };
+  const handleSubvalue = (value: unknown, key: string | number) =>
+    convertToIdentifierViaAST(
+      file,
+      value,
+      nameHint + `.${key}`,
+      locationHint + `[${JSON.stringify(key)}]`,
+      depth + 1,
+    );
   const handleFreezeOrSeal = (expr: t.Expression) => {
     if (Object.isFrozen(thing)) {
       return t.callExpression(
@@ -1047,14 +1025,7 @@ function _convertToAST(
       }`,
     );
   } else if (Array.isArray(thing)) {
-    return handleFreezeOrSeal(
-      t.arrayExpression(
-        thing.map((entry, i) => {
-          const tKey = identifierOrLiteral(i);
-          return handleSubvalue(entry, tKey, i);
-        }),
-      ),
-    );
+    return handleFreezeOrSeal(t.arrayExpression(thing.map(handleSubvalue)));
   } else if (typeof thing === "function") {
     return func(file, thing as AnyFunction, locationHint, nameHint);
   } else if (isSchema(thing)) {
@@ -1084,7 +1055,7 @@ function _convertToAST(
     const hasUnsafeKeys = entries.some(([key]) => !canBeRegularObjectKey(key));
     entries.forEach(([key, value]) => {
       const tKey = hasUnsafeKeys ? literal(key) : identifierOrLiteral(key);
-      const subvalue = handleSubvalue(value, tKey, key);
+      const subvalue = handleSubvalue(value, key);
       propertyPairs.push([tKey, subvalue]);
     });
     if (prototype === null) {
@@ -1195,14 +1166,7 @@ function convertToIdentifierViaAST(
   const variableIdentifier = file.makeVariable(nameHint || "value");
   file._values.set(thing, variableIdentifier);
 
-  const ast = _convertToAST(
-    file,
-    thing,
-    locationHint,
-    nameHint,
-    depth,
-    variableIdentifier,
-  );
+  const ast = _convertToAST(file, thing, locationHint, nameHint, depth);
 
   const existingVariableIdentifier =
     file._convertToIdentifierViaASTCache.get(ast);

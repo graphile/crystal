@@ -333,7 +333,7 @@ const int8ArrayDomainCodec = domainOfCodec(LIST_TYPES.bigint, "int8ArrayDomain",
     }
   }
 });
-const spec_types_attributes_ltree_codec_ltree = {
+const typesAttributes_ltree_codec_ltree = {
   name: "ltree",
   sqlType: sql.identifier("a", "ltree"),
   toPg(str) {
@@ -345,7 +345,7 @@ const spec_types_attributes_ltree_codec_ltree = {
   executor: null,
   attributes: undefined
 };
-const spec_types_attributes_ltree_array_codec_ltree_ = listOfCodec(spec_types_attributes_ltree_codec_ltree);
+const typesAttributes_ltree_array_codec_ltree_ = listOfCodec(typesAttributes_ltree_codec_ltree);
 const typesCodec = recordCodec({
   name: "types",
   identifier: typesIdentifier,
@@ -528,10 +528,10 @@ const typesCodec = recordCodec({
       codec: LIST_TYPES.bytea
     },
     ltree: {
-      codec: spec_types_attributes_ltree_codec_ltree
+      codec: typesAttributes_ltree_codec_ltree
     },
     ltree_array: {
-      codec: spec_types_attributes_ltree_array_codec_ltree_
+      codec: typesAttributes_ltree_array_codec_ltree_
     },
     tsvector: {
       codec: TYPES.tsvector
@@ -684,14 +684,8 @@ const updatableViewCodec = recordCodec({
   executor: executor,
   description: "YOYOYO!!"
 });
-const listsUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
-const typesUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
+const listsUniques_0_attributes = ["id"];
+const typesUniques_0_attributes = ["id"];
 const types_resourceOptionsConfig = {
   executor: executor,
   name: "types",
@@ -708,17 +702,12 @@ const types_resourceOptionsConfig = {
       foreignKey: ["(smallint) references a.post", "(id) references a.post"]
     }
   },
-  uniques: typesUniques
+  uniques: [{
+    attributes: typesUniques_0_attributes,
+    isPrimary: true
+  }]
 };
-const updatable_viewUniques = [{
-  attributes: ["x"],
-  extensions: {
-    tags: {
-      __proto__: null,
-      behavior: "-single -update -delete"
-    }
-  }
-}];
+const updatable_viewUniques_0_attributes = ["x"];
 const authenticateFunctionIdentifer = sql.identifier("b", "authenticate");
 const jwt_token_resourceOptionsConfig = {
   executor: executor,
@@ -830,8 +819,8 @@ const registry = makeRegistry({
     int8ArrayDomain: int8ArrayDomainCodec,
     bytea: TYPES.bytea,
     byteaArray: LIST_TYPES.bytea,
-    ltree: spec_types_attributes_ltree_codec_ltree,
-    "ltree[]": spec_types_attributes_ltree_array_codec_ltree_,
+    ltree: typesAttributes_ltree_codec_ltree,
+    "ltree[]": typesAttributes_ltree_array_codec_ltree_,
     tsvector: TYPES.tsvector,
     tsvectorArray: LIST_TYPES.tsvector,
     tsquery: TYPES.tsquery,
@@ -889,7 +878,10 @@ const registry = makeRegistry({
           name: "lists"
         }
       },
-      uniques: listsUniques
+      uniques: [{
+        attributes: listsUniques_0_attributes,
+        isPrimary: true
+      }]
     },
     types: types_resourceOptionsConfig,
     updatable_view: {
@@ -910,7 +902,15 @@ const registry = makeRegistry({
           unique: "x|@behavior -single -update -delete"
         }
       },
-      uniques: updatable_viewUniques,
+      uniques: [{
+        attributes: updatable_viewUniques_0_attributes,
+        extensions: {
+          tags: {
+            __proto__: null,
+            behavior: "-single -update -delete"
+          }
+        }
+      }],
       description: "YOYOYO!!"
     },
     authenticate: PgResource.functionResourceOptions(jwt_token_resourceOptionsConfig, {
@@ -1534,7 +1534,7 @@ const nodeIdHandler_List = makeTableNodeIdHandler({
   identifier: "lists",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_listsPgResource,
-  pk: listsUniques[0].attributes
+  pk: listsUniques_0_attributes
 });
 const specForHandlerCache = new Map();
 function specForHandler(handler) {
@@ -1568,7 +1568,7 @@ const nodeIdHandler_Type = makeTableNodeIdHandler({
   identifier: "types",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_typesPgResource,
-  pk: typesUniques[0].attributes
+  pk: typesUniques_0_attributes
 });
 const nodeFetcher_Type = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Type));
@@ -1863,7 +1863,7 @@ const pgMutationPayloadEdge = (resource, pkAttributes, $mutation, fieldArgs) => 
   const $connection = connection($select);
   return new EdgeStep($connection, first($connection));
 };
-const TypeFunctionMutationPayload_typeEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_typesPgResource, typesUniques[0].attributes, $mutation, fieldArgs);
+const TypeFunctionMutationPayload_typeEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_typesPgResource, typesUniques_0_attributes, $mutation, fieldArgs);
 function getClientMutationIdForCreatePlan($mutation) {
   const $insert = $mutation.getStepForKey("result");
   return $insert.getMeta("clientMutationId");
@@ -1871,7 +1871,7 @@ function getClientMutationIdForCreatePlan($mutation) {
 function planCreatePayloadResult($object) {
   return $object.get("result");
 }
-const CreateListPayload_listEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_listsPgResource, listsUniques[0].attributes, $mutation, fieldArgs);
+const CreateListPayload_listEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_listsPgResource, listsUniques_0_attributes, $mutation, fieldArgs);
 function applyCreateFields(qb, arg) {
   if (arg != null) {
     return qb.setBuilder();
@@ -4803,7 +4803,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of listsUniques[0].attributes) {
+      for (const pkCol of listsUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_listsPgResource.get(spec);
@@ -4934,7 +4934,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of typesUniques[0].attributes) {
+      for (const pkCol of typesUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_typesPgResource.get(spec);
@@ -4975,7 +4975,7 @@ export const objects = {
     assertStep: assertPgClassSingleStep,
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of updatable_viewUniques[0].attributes) {
+      for (const pkCol of updatable_viewUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_updatable_viewPgResource.get(spec);
@@ -5292,10 +5292,10 @@ export const inputObjects = {
         return applyAttributeCondition("jsonpath", TYPES.jsonpath, $condition, val);
       },
       ltree($condition, val) {
-        return applyAttributeCondition("ltree", spec_types_attributes_ltree_codec_ltree, $condition, val);
+        return applyAttributeCondition("ltree", typesAttributes_ltree_codec_ltree, $condition, val);
       },
       ltreeArray($condition, val) {
-        return applyAttributeCondition("ltree_array", spec_types_attributes_ltree_array_codec_ltree_, $condition, val);
+        return applyAttributeCondition("ltree_array", typesAttributes_ltree_array_codec_ltree_, $condition, val);
       },
       macaddr($condition, val) {
         return applyAttributeCondition("macaddr", TYPES.macaddr, $condition, val);
@@ -5879,7 +5879,7 @@ export const enums = {
       ID_ASC: ListsOrderBy_ID_ASCApply,
       ID_DESC: ListsOrderBy_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        listsUniques[0].attributes.forEach(attributeName => {
+        listsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -5888,7 +5888,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        listsUniques[0].attributes.forEach(attributeName => {
+        listsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -6191,7 +6191,7 @@ export const enums = {
         });
       },
       PRIMARY_KEY_ASC(queryBuilder) {
-        typesUniques[0].attributes.forEach(attributeName => {
+        typesUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -6200,7 +6200,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        typesUniques[0].attributes.forEach(attributeName => {
+        typesUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -6421,14 +6421,12 @@ export const enums = {
           attribute: "x",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       X_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "x",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       }
     }
   }

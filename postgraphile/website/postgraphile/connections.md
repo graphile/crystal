@@ -24,6 +24,11 @@ The enhancements that we apply on top of Relay’s connection spec include:
 Many connections (specifically those coming from tables, views and relations)
 support [filtering](./filtering) the return results with a condition.
 
+Treat cursors as opaque values. If you save a cursor, be prepared to restart
+pagination after a PostGraphile upgrade. Even a
+[patch release](./versioning-policy.md#exception-pagination-cursors) can
+invalidate a cursor.
+
 ### Advice
 
 Connections are a bit more complex than lists and thus have a performance

@@ -91,10 +91,7 @@ const citationCodec = recordCodec({
   },
   executor: executor
 });
-const citationUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
+const citationUniques_0_attributes = ["id"];
 const resource_citationPgResource = makeRegistry({
   pgExecutors: {
     __proto__: null,
@@ -120,7 +117,10 @@ const resource_citationPgResource = makeRegistry({
           name: "citation"
         }
       },
-      uniques: citationUniques
+      uniques: [{
+        attributes: citationUniques_0_attributes,
+        isPrimary: true
+      }]
     }
   },
   pgRelations: {
@@ -161,7 +161,7 @@ const nodeIdHandler_Citation = makeTableNodeIdHandler({
   identifier: "citations",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_citationPgResource,
-  pk: citationUniques[0].attributes
+  pk: citationUniques_0_attributes
 });
 const specForHandlerCache = new Map();
 function specForHandler() {
@@ -235,27 +235,27 @@ const EMPTY_OBJECT3 = Object.freeze({});
 function queryPlan() {
   return constant(EMPTY_OBJECT3);
 }
-const getPgSelectSingleFromMutationResult = (pkAttributes, $mutation) => {
+const getPgSelectSingleFromMutationResult = $mutation => {
   const $result = $mutation.getStepForKey("result", true);
   if (!$result) return null;
   if ($result instanceof PgDeleteSingleStep) {
     return pgSelectFromRecord($result.resource, $result.record());
   } else {
-    const spec = pkAttributes.reduce((memo, attributeName) => {
+    const spec = citationUniques_0_attributes.reduce((memo, attributeName) => {
       memo[attributeName] = $result.get(attributeName);
       return memo;
     }, Object.create(null));
     return resource_citationPgResource.find(spec);
   }
 };
-const pgMutationPayloadEdge = (pkAttributes, $mutation, fieldArgs) => {
-  const $select = getPgSelectSingleFromMutationResult(pkAttributes, $mutation);
+const pgMutationPayloadEdge = ($mutation, fieldArgs) => {
+  const $select = getPgSelectSingleFromMutationResult($mutation);
   if (!$select) return constant(null);
   fieldArgs.apply($select, "orderBy");
   const $connection = connection($select);
   return new EdgeStep($connection, first($connection));
 };
-const CreateCitationPayload_citationEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(citationUniques[0].attributes, $mutation, fieldArgs);
+const CreateCitationPayload_citationEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge($mutation, fieldArgs);
 function applyClientMutationIdForCreate(qb, val) {
   qb.setMeta("clientMutationId", val);
 }
@@ -617,7 +617,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of citationUniques[0].attributes) {
+      for (const pkCol of citationUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_citationPgResource.get(spec);
@@ -734,7 +734,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_ASC(queryBuilder) {
-        citationUniques[0].attributes.forEach(attributeName => {
+        citationUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -743,7 +743,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        citationUniques[0].attributes.forEach(attributeName => {
+        citationUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
