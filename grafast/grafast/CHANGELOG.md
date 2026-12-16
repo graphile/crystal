@@ -1,5 +1,79 @@
 # grafast
 
+## 1.3.1
+
+### Patch Changes
+
+- [#3341](https://github.com/graphile/crystal/pull/3341)
+  [`d193c86`](https://github.com/graphile/crystal/commit/d193c863beb96bfd88e692684f669c423e7c07ac)
+  Thanks [@benjaie](https://github.com/benjaie)! - Avoid building full batch
+  option keys when a leading strict comparison already distinguishes the
+  batches.
+
+- [#3340](https://github.com/graphile/crystal/pull/3340)
+  [`34f3d66`](https://github.com/graphile/crystal/commit/34f3d66eeb3a2ba190221da5c62e4934e30e35d8)
+  Thanks [@benjaie](https://github.com/benjaie)! - Determine how each layer
+  dispatches its child buckets during planning so executions can reuse that
+  decision.
+
+- [#3335](https://github.com/graphile/crystal/pull/3335)
+  [`c205b73`](https://github.com/graphile/crystal/commit/c205b73f814c42a8b38a28191b0e080802a86fbb)
+  Thanks [@benjaie](https://github.com/benjaie)! - Fix a case where Gra*fast*
+  could pass null list items to custom type lookups when combining fields on
+  interfaces or unions, causing unexpected errors.
+
+  Preserve errors from dependencies of deferred and streamed fields.
+
+- [#3334](https://github.com/graphile/crystal/pull/3334)
+  [`da38a8e`](https://github.com/graphile/crystal/commit/da38a8e7384ac7dcf49f78c65d6031ac65f6344c)
+  Thanks [@benjaie](https://github.com/benjaie)! - Fix an extremely
+  unlikely-to-be-triggered edge-case with nested abstract types. When different
+  parent types used different unary steps for the same field (e.g. different
+  values from `context()`), and explicitly do not depend on the parent step in
+  any way, Gra*fast* could yield incorrect results.
+
+- [#3338](https://github.com/graphile/crystal/pull/3338)
+  [`e01ec2d`](https://github.com/graphile/crystal/commit/e01ec2dce61d1c2c8397eb27eb668b8fac9a177c)
+  Thanks [@benjaie](https://github.com/benjaie)! - Read list item metadata once
+  per parent row when expanding a list into a bucket.
+
+- [#3334](https://github.com/graphile/crystal/pull/3334)
+  [`6d01236`](https://github.com/graphile/crystal/commit/6d012362c56c127a08490899cb200f3257201805)
+  Thanks [@benjaie](https://github.com/benjaie)! - Reduce temporary allocations
+  when building GraphQL responses for some lists, including lists of nullable
+  objects. This can reduce garbage collection overhead for large nested lists.
+
+- [#3311](https://github.com/graphile/crystal/pull/3311)
+  [`4a11f0b`](https://github.com/graphile/crystal/commit/4a11f0bde7ed1de29198a352fbee58139e38b8c7)
+  Thanks [@benjaie](https://github.com/benjaie)! - Fix an edge-case where a
+  custom `listItem()` plan that doesn't actually depend on the list item itself
+  but instead returns something from an _ancestor_ layer (such as from
+  `context()`, or a `constant()`) results in `null`.
+
+- [#3342](https://github.com/graphile/crystal/pull/3342)
+  [`1076ba7`](https://github.com/graphile/crystal/commit/1076ba70caa09f1a9e13ac2b4348d3e2c00c493f)
+  Thanks [@benjaie](https://github.com/benjaie)! - Reuse static options for
+  `loadOne` and `loadMany` across executions. The attribute array and empty
+  params object are now frozen. Loader callbacks should treat `info.attributes`
+  and `info.params` as read-only and copy them before making changes.
+
+- [#3336](https://github.com/graphile/crystal/pull/3336)
+  [`de94869`](https://github.com/graphile/crystal/commit/de948693399e4c0d30a417ccb135b61da0607814)
+  Thanks [@benjaie](https://github.com/benjaie)! - Speed up queries that return
+  lists of nullable objects and reduce temporary allocations, particularly when
+  all the items are present.
+
+- [#3337](https://github.com/graphile/crystal/pull/3337)
+  [`86d2857`](https://github.com/graphile/crystal/commit/86d285727160b506b602d3c5e6da574651f5faa2)
+  Thanks [@benjaie](https://github.com/benjaie)! - Reduce temporary allocations
+  when streamed list items share a parent value.
+
+- [#3339](https://github.com/graphile/crystal/pull/3339)
+  [`ea510eb`](https://github.com/graphile/crystal/commit/ea510ebc798bd0d3a46ba9aeb4e6bfd4e11f91c2)
+  Thanks [@benjaie](https://github.com/benjaie)! - Reduce per-row execution
+  overhead for synchronous unbatched steps, including direct calls for steps
+  with up to two dependencies.
+
 ## 1.3.0
 
 ### Minor Changes
