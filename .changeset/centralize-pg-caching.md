@@ -1,5 +1,6 @@
 ---
 "@dataplan/pg": minor
+"postgraphile": minor
 ---
 
 Move PostgreSQL caching from `PgExecutor` to Gra*fast* batching.
