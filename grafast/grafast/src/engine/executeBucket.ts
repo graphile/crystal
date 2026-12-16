@@ -555,7 +555,17 @@ export function executeBucket(
         return next();
       }
       const allStepsLength = _allSteps.length;
-      const extras: UnbatchedExecutionExtra[] = [];
+      const stateByStep: {
+        extra: UnbatchedExecutionExtra;
+        /**
+         * We optimize dependencyCount = 0, 1 and 2 such that this array
+         * doesn't get allocated. We only create the array for 3 or more deps.
+         */
+        stepArgs: [UnbatchedExecutionExtra, ...unknown[]] | null;
+        batchResult: BatchExecutionValue | null;
+        // Each dependency keeps the same execution value across rows of this phase.
+        dependencyValues: (ExecutionValue | undefined)[];
+      }[] = [];
       for (
         let allStepsIndex = executedLength;
         allStepsIndex < allStepsLength;
@@ -564,7 +574,7 @@ export function executeBucket(
         const step = _allSteps[allStepsIndex];
         const meta =
           step.metaKey !== undefined ? metaByMetaKey[step.metaKey] : undefined;
-        extras[allStepsIndex] = {
+        const extra: UnbatchedExecutionExtra = {
           stopTime,
           meta,
           eventEmitter,
@@ -572,10 +582,18 @@ export function executeBucket(
           _bucket: bucket,
           _requestContext: requestContext,
         };
-        if (step._isUnary) {
-          // Handled later
-        } else {
-          bucket.store.set(step.id, batchExecutionValue(arrayOfLength(size)));
+        const batchResult = step._isUnary
+          ? null
+          : batchExecutionValue(arrayOfLength(size));
+        stateByStep[allStepsIndex] = {
+          extra,
+          // Each step has a fixed arity. Reuse its arguments across rows.
+          stepArgs: step.dependencyCount > 2 ? [extra] : null,
+          batchResult,
+          dependencyValues: [],
+        };
+        if (batchResult !== null) {
+          bucket.store.set(step.id, batchResult);
         }
       }
       for (let dataIndex = 0; dataIndex < size; dataIndex++) {
@@ -625,8 +643,16 @@ export function executeBucket(
           }
 
           try {
-            const deps: any = [];
-            const extra = extras[allStepsIndex];
+            const dependencies = step.dependencies;
+            const dependencyCount = dependencies.length;
+            const { extra, stepArgs, batchResult, dependencyValues } =
+              stateByStep[allStepsIndex];
+
+            // Remember: we only allocate the `stepArgs` list for >2
+            // dependencies; otherwise we just store them in local variables to
+            // avoid the extra array allocation.
+            let firstDependencyValue: any;
+            let secondDependencyValue: any;
             let forceIndexValue: Error | null | undefined = undefined;
             let rejectValue: Error | null | undefined = undefined;
             let indexFlags: ExecutionEntryFlags = NO_FLAGS;
@@ -648,11 +674,11 @@ export function executeBucket(
               indexFlags |= FLAG_POLY_SKIPPED;
               forceIndexValue = null;
             } else {
-              for (let i = 0, l = step.dependencies.length; i < l; i++) {
-                const $dep = step.dependencies[i];
+              for (let i = 0; i < dependencyCount; i++) {
+                const $dep = dependencies[i];
                 const forbiddenFlags = step.dependencyForbiddenFlags[i];
-                const onReject = step.dependencyOnReject[i];
-                const depExecutionVal = bucket.store.get($dep.id);
+                const depExecutionVal = (dependencyValues[i] ??=
+                  bucket.store.get($dep.id));
                 if (depExecutionVal === undefined) {
                   throw new Error(
                     `GrafastInternalError<480e7c98-a777-4efb-b826-c339129ccff8>: could not find value in ${bucket} for ${$dep}, dependency ${i} of ${step}`,
@@ -662,6 +688,7 @@ export function executeBucket(
                 const flags = depExecutionVal._flagsAt(dataIndex);
                 const disallowedFlags = flags & forbiddenFlags;
                 if (disallowedFlags) {
+                  const onReject = step.dependencyOnReject[i];
                   indexFlags |= disallowedFlags;
                   // If there's a reject behavior and we're FRESHLY rejected (weren't
                   // already inhibited), use that as a fallback.
@@ -688,26 +715,17 @@ export function executeBucket(
                   // End "f2b3b1b3" block
                 } else if (forceIndexValue === undefined) {
                   const depVal = depExecutionVal.at(dataIndex);
-                  let depFlags;
-                  if (
-                    (bucket.flagUnion & FLAG_ERROR) === FLAG_ERROR &&
-                    ((depFlags = depExecutionVal._flagsAt(dataIndex)) &
-                      FLAG_ERROR) ===
-                      FLAG_ERROR
-                  ) {
+                  if ((flags & FLAG_ERROR) === FLAG_ERROR) {
                     if (step._isUnary) {
                       // COPY the unary value
                       bucket.store.set(step.id, depExecutionVal);
-                      bucket.flagUnion |= depFlags;
+                      bucket.flagUnion |= flags;
                     } else {
                       bucket.setResult(step, dataIndex, depVal, FLAG_ERROR);
                     }
                     continue stepLoop;
                   }
                   if ($dep.cloneStreams) {
-                    // if (isDistributor(depVal)) {
-                    //   deps.push(depVal.iterableFor(step.id));
-                    // }
                     const err = new Error(
                       `It's not safe for an unbatched isSyncAndSafe step (${step}) to consume a step that has cloneStreams=true (${$dep})`,
                     );
@@ -719,8 +737,18 @@ export function executeBucket(
                       bucket.setResult(step, dataIndex, err, FLAG_ERROR);
                     }
                     continue stepLoop;
+                  } else if (stepArgs !== null) {
+                    stepArgs[i + 1] = depVal;
+                  } else if (i === 0) {
+                    firstDependencyValue = depVal;
                   } else {
-                    deps.push(depVal);
+                    if (isDev === true && i !== 1) {
+                      // for i >= 2 (depCount >= 3), stepArgs should be set
+                      throw new Error(
+                        `GrafastInternalError<5202a2e5-f028-416e-8201-60f31ae47604>: Expected an argument array for dependency ${i} of ${step}`,
+                      );
+                    }
+                    secondDependencyValue = depVal;
                   }
                 }
               }
@@ -743,7 +771,18 @@ export function executeBucket(
               stepResult = forceIndexValue;
               stepFlags = indexFlags;
             } else {
-              const rawStepResult = step.unbatchedExecute(extra, ...deps);
+              const rawStepResult =
+                dependencyCount === 1
+                  ? step.unbatchedExecute(extra, firstDependencyValue)
+                  : dependencyCount === 2
+                    ? step.unbatchedExecute(
+                        extra,
+                        firstDependencyValue,
+                        secondDependencyValue,
+                      )
+                    : dependencyCount === 0
+                      ? step.unbatchedExecute(extra)
+                      : step.unbatchedExecute.apply(step, stepArgs!);
               if (
                 typeof rawStepResult === "object" &&
                 rawStepResult !== null &&
@@ -762,7 +801,12 @@ export function executeBucket(
             // be "isSyncAndSafe". As such, we don't need to worry about it
             // returning an error (unsafe) or a promise (async), we only
             // need to check if it's null.
-            bucket.setResult(step, dataIndex, stepResult, stepFlags);
+            if (batchResult === null) {
+              bucket.setResult(step, dataIndex, stepResult, stepFlags);
+            } else {
+              batchResult._setResult(dataIndex, stepResult, stepFlags);
+              bucket.flagUnion |= stepFlags;
+            }
           } catch (e) {
             bucket.setResult(step, dataIndex, e, FLAG_ERROR);
           }
