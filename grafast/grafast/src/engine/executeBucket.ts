@@ -1457,6 +1457,7 @@ function executeCombinedChildBucket(
     if (parent === completedParent) continue;
     if (!sharedState._doneBucketIds.has(parent.id)) {
       // The last parent to finish will combine the retained buckets.
+      // Make sure we're retained so it can use our data! Released below.
       if (bucket !== null) {
         sharedState.retain(bucket);
       }
@@ -1465,6 +1466,9 @@ function executeCombinedChildBucket(
   }
 
   const childBucket = child.newCombinedBucket({ sharedState });
+
+  // Every parent except the final parent to finish was retained while waiting
+  // for all parents to complete; release those temporary retains now.
   for (const parent of parents) {
     if (parent === completedParent) continue;
     const parentBucket = sharedState._retainedBuckets.get(parent.id);
@@ -1472,6 +1476,7 @@ function executeCombinedChildBucket(
       sharedState.release(parentBucket);
     }
   }
+
   return childBucket === null
     ? undefined
     : executeBucket(childBucket, requestContext);
