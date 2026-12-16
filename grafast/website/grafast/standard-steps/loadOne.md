@@ -361,7 +361,7 @@ type LoadOneCallback<TLookup, TItem> = (
 interface LoadOneInfo {
   shared: UnwrapMultistep<TShared>;
   attributes: ReadonlyArray<keyof TItem>;
-  params: Partial<TParams>;
+  params: Readonly<Partial<TParams>>;
 }
 ```
 
@@ -386,6 +386,9 @@ Within this definition of `callback`:
   - `attributes`: the list of keys that have been accessed via
     `$record.get('<key>')`
   - `params`: the params set via `$record.setParam('<key>', <value>)`
+
+Treat `attributes` and `params` as read-only. They can be shared across
+executions, so make a copy if you need to modify them.
 
 `lookups` is deduplicated using strict equality; the tuple and object forms of
 [multistep](./multistep.md) will automatically generate the same lists/objects
