@@ -12,9 +12,9 @@ interface OptionsMatcher {
   matches(left: unknown, right: unknown): boolean;
   readonly leadingKey?: PropertyKey;
   /**
-   * Yields this value's key components as the trie needs them to find
-   * candidate batches. The index shares `order` across lookups so symbol
-   * keys sort consistently.
+   * Yields this value's components as needed to find candidate batches.
+   * Nested matchers yield into the same sequence. The index shares
+   * `order` across lookups so symbol keys sort consistently.
    *
    * Values that match must produce the same components under Map equality.
    * Several distinct values can share an index key. `matches` checks the
@@ -308,14 +308,14 @@ export class BatchOptionsIndex<
       // A branch with a strict leading key can find its family directly.
       index = {
         symbolOrder: null,
-        byIdentity:
-          leadingKey === undefined ? new Map([[first.options, first]]) : null,
+        byIdentity: leadingKey === undefined ? new Map() : null,
         keys: new Map(),
       };
       const firstKey =
         leadingKey === undefined
           ? nextKey(this.matcher.keys(first.options, index))
           : firstValue;
+      index.byIdentity?.set(first.options, first);
       index.keys.set(firstKey, first);
       this.index = index;
     }
@@ -349,12 +349,12 @@ export class BatchOptionsIndex<
         bucket.push(entry);
         index.byIdentity?.set(options, entry);
         return entry;
+      } else if (
+        previousKeys === undefined &&
+        this.matcher.matches(bucket.options, options)
+      ) {
+        return bucket;
       } else {
-        if (previousKeys === undefined) {
-          if (this.matcher.matches(bucket.options, options)) {
-            return bucket;
-          }
-        }
         if (key === $$endOfOptions) {
           // Key components can collide even when the options do not match.
           const entry = this.createFamily(options);
