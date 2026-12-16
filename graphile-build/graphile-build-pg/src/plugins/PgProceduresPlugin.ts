@@ -478,6 +478,7 @@ export const PgProceduresPlugin: GraphileConfig.Plugin = {
 
           if (
             !returnCodec.isAnonymous &&
+            returnCodec.domainOfCodec == null &&
             (returnCodec.attributes || returnCodec.arrayOfCodec?.attributes)
           ) {
             const returnPgType = await info.helpers.pgIntrospection.getType(
