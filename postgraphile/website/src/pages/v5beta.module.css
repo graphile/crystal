@@ -1,14 +1,3 @@
-.banner {
-  background-color: var(--ifm-color-primary-darker);
-  padding: 2rem 4.75rem 1rem;
-  margin-bottom: 1rem;
-}
-
-[data-theme="dark"] .banner {
-  background-color: var(--ifm-color-primary-light);
-  color: var(--ifm-background-color);
-}
-
 .releaseBannerInner {
   max-width: var(--ifm-container-width-xl);
   padding: 0 1rem;

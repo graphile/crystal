@@ -1,0 +1,19 @@
+.features {
+  composes: prose from "@site/src/components/Banners/ReleaseBanner/styles.module.css";
+}
+
+.features li {
+  list-style-type: none;
+  margin: 0.5rem;
+  a {
+    color: #def;
+    text-decoration: underline;
+    text-decoration-color: rgba(255, 255, 255, 0.25);
+    text-decoration-style: dotted;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+  svg {
+    margin-right: 0.5rem;
+  }
+}

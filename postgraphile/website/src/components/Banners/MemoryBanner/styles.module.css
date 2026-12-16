@@ -1,0 +1,4 @@
+.lead {
+  composes: prose from "@site/src/components/Banners/ReleaseBanner/styles.module.css";
+  text-align: center;
+}
