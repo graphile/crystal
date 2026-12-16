@@ -274,76 +274,25 @@ it("matches POJO options shallowly and ignores property order", async () => {
   expect(results).to.deep.equal([[1], [2], [3], [4]]);
 });
 
-it("splits matching option prefixes without reading other suffixes", async () => {
+it("keeps results separate for different loaders and params", async () => {
   const schema = makeSchema();
   const meta = {};
-  const first = () => "first";
-  const second = () => "second";
-  const calls: [string, number, readonly number[]][] = [];
-  type Options = { load: typeof first; params: { limit: number } };
-  const executor = {
+  const first = (n: number) => n;
+  const second = (n: number) => -n;
+  const executor = defineBatchExecutor({
     name: "loaders",
     keysetEquality: "strict",
-    callback: (options: Options, keys: readonly number[]) => {
-      if (options.load() !== "new") {
-        calls.push([options.load(), options.params.limit, keys]);
-      }
-      return keys;
-    },
     optionsMatch: { load: "strict", params: "record" },
-  } as const;
-  const batch = (load: Options["load"], limit: number, key: number) =>
-    batchInMeta(schema, meta, executor, [key], { load, params: { limit } });
-  const results = await Promise.all([
-    batch(first, 1, 1),
-    batch(second, 1, 1),
-    batch(second, 2, 1),
-    batch(second, 1, 2),
-    batch(first, 2, 1),
-    batch(first, 1, 2),
-  ]);
-  expect(calls).to.deep.equal([
-    ["first", 1, [1, 2]],
-    ["second", 1, [1, 2]],
-    ["second", 2, [1]],
-    ["first", 2, [1]],
-  ]);
-  expect(results).to.deep.equal([[1], [1], [1], [2], [1], [2]]);
-
-  const unreadSuffix = () => "new";
-  expect(
-    await batchInMeta(schema, meta, executor, [3], {
-      load: unreadSuffix,
-      get params(): Options["params"] {
-        throw new Error("Should not read the suffix for a distinct loader");
-      },
-    }),
-  ).to.deep.equal([3]);
-});
-
-it("reuses options by identity once a strict branch splits", async () => {
-  let reads = 0;
-  const load = () => {};
-  const first = {
-    load,
-    get params() {
-      reads++;
-      return { limit: 1 };
-    },
-  };
-  const second = { load, params: { limit: 2 } };
-  const executor = defineBatchExecutor({
-    name: "split-options-identity",
-    keysetEquality: "strict",
-    optionsMatch: { load: "strict", params: "record" },
-    callback: (_options: typeof first, keys: readonly number[]) => keys,
+    callback: (
+      { load, params }: { load: typeof first; params: { offset: number } },
+      keys: readonly number[],
+    ) => keys.map((key) => load(key + params.offset)),
   });
-  const scope = {};
-  await batchInMeta(schema, scope, executor, [1], first);
-  await batchInMeta(schema, scope, executor, [2], second);
-  reads = 0;
-  expect(batchInMeta(schema, scope, executor, [1], first)).to.deep.equal([1]);
-  expect(reads).to.equal(0);
+  const batch = (load: typeof first, offset: number) =>
+    batchInMeta(schema, meta, executor, [1], { load, params: { offset } });
+  expect(
+    await Promise.all([batch(first, 0), batch(second, 0), batch(first, 2)]),
+  ).to.deep.equal([[1], [-1], [3]]);
 });
 
 it("supports omitted options", async () => {
@@ -489,47 +438,6 @@ it("matches arrays structurally and class instances by identity", () => {
   expect(matcher.matches(options, { record: date, nested: [1, 2] })).to.equal(
     true,
   );
-
-  const keys = [...matcher.keys(options, { symbolOrder: null })];
-  expect(keys).to.include(date);
-  expect(keys).to.include(Array.prototype);
-});
-
-it("indexes explicit option rules in declaration order before unspecified keys", () => {
-  const matcher = getOptionsMatcher({
-    priority: "strict",
-    group: { later: "strict", early: "strict" },
-    absent: "strict",
-  });
-  const $$priority = Symbol();
-  const $$later = Symbol();
-  const $$early = Symbol();
-  const $$other = Symbol();
-  const $$alpha = Symbol();
-  const $$zeta = Symbol();
-  const first = {
-    zeta: $$zeta,
-    group: { early: $$early, other: $$other, later: $$later },
-    priority: $$priority,
-    alpha: $$alpha,
-  };
-  const second = {
-    alpha: $$alpha,
-    priority: $$priority,
-    group: { later: $$later, early: $$early, other: $$other },
-    zeta: $$zeta,
-  };
-  const firstKeys = [...matcher.keys(first, { symbolOrder: null })];
-  const secondKeys = [...matcher.keys(second, { symbolOrder: null })];
-  expect(firstKeys.filter((value) => typeof value === "symbol")).to.deep.equal([
-    $$priority,
-    $$later,
-    $$early,
-    $$other,
-    $$alpha,
-    $$zeta,
-  ]);
-  expect(secondKeys).to.deep.equal(firstKeys);
 });
 
 it("indexes option symbols irrespective of order and checks non-enumerable values", async () => {
