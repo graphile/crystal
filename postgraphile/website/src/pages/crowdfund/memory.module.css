@@ -65,12 +65,18 @@
   padding-block: 1rem;
 }
 
+.section .metricsHeading,
 .metrics dt {
   color: var(--ifm-color-primary);
   font-size: 3rem;
   font-weight: 700;
   line-height: 1.2;
   margin-bottom: 0.5rem;
+}
+
+.metricsHeading {
+  font-family: inherit;
+  text-align: center;
 }
 
 .metrics dd {

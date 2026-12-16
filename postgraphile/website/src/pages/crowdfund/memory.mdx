@@ -52,8 +52,10 @@ import styles from "./memory.module.css";
 <section className={styles.section} aria-labelledby="results">
 <h2 className="" id="results">What your funding has already achieved</h2>
 
-Multipass introspection is the first delivered milestone. In Constructive’s
-independent benchmarks, improvements included:
+Multipass introspection is the first delivered milestone. Constructive’s
+independent benchmarks show:
+
+<h3 className={styles.metricsHeading}>Multi-tenant schemas* now see</h3>
 
 {
 
@@ -74,12 +76,18 @@ independent benchmarks, improvements included:
 
 }
 
+<p className={styles.note}>
+  Measured independently by Constructive, see more in our{" "}
+  <a href="../../news/2026-12-14-v5.3-published">v5.3 release announcement</a>.
+</p>
+
 {
 
 <p className={styles.note}>
-  Measured independently by Constructive using multi-tenant PostgreSQL schemas.
-  See more in our{" "}
-  <a href="../../news/2026-12-14-v5.3-published/">v5.3 release announcement</a>.
+  * ‘Multi-tenant schemas’ refers to the practice of creating a PostgreSQL
+  schema for each tenant of your application, and then running a PostGraphile
+  instance for each of those schemas, often with an LRU cache or similar to
+  cycle middleware so instances don’t remain in memory when no longer in use.
 </p>
 
 }
