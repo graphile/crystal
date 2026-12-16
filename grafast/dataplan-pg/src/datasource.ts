@@ -303,64 +303,88 @@ export function isIdentifierUnique(
 ): boolean {
   return (
     unique.isPrimary === true ||
-    (unique.isIdentifier ??
-      unique.attributes.every((name) => {
-        const attribute = codec.attributes?.[name];
-        // attribute.notNull can come from a NOT NULL domain, which still allows
-        // a stored null unless the column itself is declared NOT NULL.
-        return (
-          attribute?.notNull === true && attribute.codec.domainOfCodec == null
-        );
-      }))
+    (unique.isIdentifier ?? getKeyNullability(codec, unique) === "notNull")
   );
 }
 
+function getKeyNullability(
+  codec: PgCodec,
+  unique: PgResourceUnique,
+): "notNull" | "domain" | "nullable" {
+  let hasDomain = false;
+  for (const name of unique.attributes) {
+    const attribute = codec.attributes?.[name];
+    if (attribute?.notNull !== true && attribute?.codec.notNull !== true) {
+      return "nullable";
+    }
+    // attribute.notNull can come from a NOT NULL domain, which still allows
+    // a stored null unless the column itself is declared NOT NULL.
+    // Domains over arrays have no domainOfCodec.
+    if (
+      attribute.codec.domainOfCodec != null ||
+      attribute.codec.notNull === true
+    ) {
+      hasDomain = true;
+    }
+  }
+  return hasDomain ? "domain" : "notNull";
+}
+
+type IdentifierResource = Pick<PgResource, "codec" | "uniques">;
+
 const strictIdentifierCache = new WeakMap<
-  PgResource,
+  IdentifierResource,
   PgResourceUnique | null
 >();
-const looseIdentifierCache = new WeakMap<PgResource, PgResourceUnique | null>();
+const looseIdentifierCache = new WeakMap<
+  IdentifierResource,
+  PgResourceUnique | null
+>();
 
 /**
- * Returns the resource's preferred identifier. The primary key takes priority,
- * followed by keys marked `isIdentifier: true`, then keys inferred by
- * {@link isIdentifierUnique}.
+ * Prefers the primary key, then identifiers with all non-null columns, then
+ * other identifiers. Ties follow the order of `resource.uniques`.
  *
  * @param strict - If no identifier exists, the default (`true`) returns
- * `undefined`. Pass `false` to fall back to `resource.uniques[0]` instead.
- * Multiple rows can share that key when it contains nulls.
+ * `undefined`. Pass `false` to also consider keys that rely on a NOT NULL
+ * domain, then fall back to `resource.uniques[0]`. Multiple rows can share
+ * either kind of fallback key when it contains nulls.
  */
 export function getIdentifierUnique(
-  resource: PgResource,
+  resource: IdentifierResource,
   strict = true,
 ): PgResourceUnique | undefined {
   let identifier = strictIdentifierCache.get(resource);
   if (identifier === undefined) {
     const { uniques, codec } = resource;
     identifier = null;
+    let nullableIdentifier: PgResourceUnique | null = null;
+    let domainKey: PgResourceUnique | null = null;
     for (const unique of uniques) {
       if (unique.isPrimary) {
         identifier = unique;
         break;
       }
-      if (identifier?.isIdentifier === true) continue;
-      if (
-        unique.isIdentifier === true ||
-        (identifier === null && isIdentifierUnique(codec, unique))
-      ) {
+      if (identifier !== null || unique.isIdentifier === false) {
+        continue;
+      }
+      const nullability = getKeyNullability(codec, unique);
+      if (nullability === "notNull") {
         identifier = unique;
+      } else if (unique.isIdentifier === true) {
+        nullableIdentifier ??= unique;
+      } else if (nullability === "domain") {
+        domainKey ??= unique;
       }
     }
+    identifier ??= nullableIdentifier;
     strictIdentifierCache.set(resource, identifier);
+    if (identifier === null) {
+      looseIdentifierCache.set(resource, domainKey ?? uniques[0] ?? null);
+    }
   }
   if (identifier !== null || strict) return identifier ?? undefined;
-
-  let fallback = looseIdentifierCache.get(resource);
-  if (fallback === undefined) {
-    fallback = resource.uniques[0] ?? null;
-    looseIdentifierCache.set(resource, fallback);
-  }
-  return fallback ?? undefined;
+  return looseIdentifierCache.get(resource) ?? undefined;
 }
 
 export interface PgCodecRefPathEntry {

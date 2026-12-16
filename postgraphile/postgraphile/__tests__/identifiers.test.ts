@@ -1,8 +1,12 @@
 import type { PgResourceUnique } from "@dataplan/pg";
-import { getIdentifierUnique, isIdentifierUnique } from "@dataplan/pg";
+import {
+  getIdentifierUnique,
+  isIdentifierUnique,
+  makeRegistryBuilder,
+} from "@dataplan/pg";
 import { makePgService } from "@dataplan/pg/adaptors/pg";
 import { grafast } from "grafast";
-import { buildSchema, gather } from "graphile-build";
+import { buildSchema, EXPORTABLE, gather } from "graphile-build";
 import { resolvePreset } from "graphile-config";
 
 import AmberPreset from "../dist/presets/amber.js";
@@ -15,13 +19,15 @@ it("gathers keys that identify a row including null values", async () => {
   await pgPool.query(`
     create schema identifiers;
     create domain identifiers.required as int not null;
+    create domain identifiers.required_list as int[] not null;
     create table identifiers.example (
       id int primary key,
       a int not null, b int not null, unique (a, b),
       c int unique,
       d identifiers.required unique,
       e identifiers.required not null unique,
-      f int not null
+      f int not null,
+      h identifiers.required_list unique
     );
     create table identifiers.alternate (a int unique, b int not null unique);
     create table identifiers.subtype () inherits (identifiers.alternate);
@@ -38,7 +44,7 @@ it("gathers keys that identify a row including null values", async () => {
   const nullsNotDistinct = Number(rows[0].server_version_num) >= 150000;
   if (nullsNotDistinct) {
     await pgPool.query(`
-      alter table identifiers.example add column g int unique nulls not distinct;
+      alter table identifiers.example add column g int constraint early_key unique nulls not distinct;
       create table identifiers.peer (rank int unique nulls not distinct, label text not null unique);
       insert into identifiers.peer values (null, 'first'), (1, 'second')
     `);
@@ -54,9 +60,8 @@ it("gathers keys that identify a row including null values", async () => {
   expect(
     uniques
       .filter((key) => isIdentifierUnique(example.codec, key))
-      .map((key) => key.attributes.join(","))
-      .sort(),
-  ).toEqual(nullsNotDistinct ? ["a,b", "e", "g", "id"] : ["a,b", "e", "id"]);
+      .map((key) => key.attributes.join(",")),
+  ).toEqual(nullsNotDistinct ? ["id", "a,b", "e", "g"] : ["id", "a,b", "e"]);
   expect(getIdentifierUnique(example)?.attributes).toEqual(["id"]);
   expect(getIdentifierUnique(alternate)?.attributes).toEqual(["b"]);
   expect(
@@ -77,11 +82,42 @@ it("gathers keys that identify a row including null values", async () => {
     }),
   ).toBe(true);
   if (nullsNotDistinct) {
-    // The explicit identifier takes precedence over the inferred unique on label.
+    // Prefer the non-null label over the explicitly marked rank.
     expect(
       getIdentifierUnique(input.pgRegistry.pgResources.peer)?.attributes,
-    ).toEqual(["rank"]);
+    ).toEqual(["label"]);
   }
+
+  // A custom registry can supply keys in any order.
+  const { codec, executor, from } = example;
+  function customResource(...uniques: PgResourceUnique[]) {
+    const registry = EXPORTABLE(
+      (codec, executor, from, makeRegistryBuilder, uniques) =>
+        makeRegistryBuilder()
+          .addResource({ name: "example", codec, executor, from, uniques })
+          .build(),
+      [codec, executor, from, makeRegistryBuilder, uniques],
+    );
+    return registry.pgResources.example;
+  }
+  function pickIdentifier(...uniques: PgResourceUnique[]) {
+    return getIdentifierUnique(customResource(...uniques))?.attributes;
+  }
+  const primary = { attributes: ["id"], isPrimary: true };
+  const nonNull = { attributes: ["a", "b"] };
+  const nullable = { attributes: ["c"], isIdentifier: true };
+  const domain = { attributes: ["a", "d"] };
+  const arrayDomain = { attributes: ["h"] };
+  const ordinary = { attributes: ["a", "c"] };
+  expect(pickIdentifier(nullable, nonNull, primary)).toEqual(["id"]);
+  expect(pickIdentifier(nullable, nonNull)).toEqual(["a", "b"]);
+  expect(pickIdentifier(arrayDomain, nullable)).toEqual(["c"]);
+  expect(pickIdentifier(ordinary, nullable)).toEqual(["c"]);
+  expect(pickIdentifier(nonNull, { attributes: ["f"] })).toEqual(["a", "b"]);
+  expect(pickIdentifier({ ...nonNull, isIdentifier: false })).toBeUndefined();
+  const fallback = customResource(ordinary, domain, arrayDomain);
+  expect(getIdentifierUnique(fallback, false)?.attributes).toEqual(["a", "d"]);
+  expect(getIdentifierUnique(fallback)).toBeUndefined();
 
   const schema = buildSchema(resolvedPreset, input);
   async function checkPages(
