@@ -7,23 +7,13 @@ wrapperClassName: full-width
 import styles from "@site/src/css/common.module.css";
 import v5betaStyles from "./v5beta.module.css";
 
-import ReleaseBanner from "@site/src/components/ReleaseBanner";
+import BetaBanner from "@site/src/components/Banners/BetaBanner";
 import CalloutSection from "@site/src/components/CalloutSection";
 import SecondarySection from "@site/src/components/SecondarySection";
 import TertiarySection from "@site/src/components/TertiarySection";
 import clsx from "clsx";
 
-<div className={v5betaStyles.banner}>
-
-<ReleaseBanner
-  title={`PostGraphile V5 is here!`}
-  primaryLink={`/news/2025-10-28-v5-release-candidate/`}
-  primaryButtonText={`And more — see the announcement!`}
-  secondaryLink={`/postgraphile/5/migrating-from-v4/`}
-  secondaryButtonText={<>V4&rarr;V5 Migration Guide</>}
-/>
-
-</div>
+<BetaBanner />
 
 <div className={v5betaStyles.prose}>
 

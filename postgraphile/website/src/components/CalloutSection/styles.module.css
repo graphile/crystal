@@ -45,7 +45,35 @@
   text-transform: uppercase;
 }
 
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.buttons > a {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 640px) {
+  .buttons {
+    flex-direction: column;
+  }
+}
+
 [data-theme="dark"] .button {
   border: 1px solid var(--ifm-color-primary);
   background-color: var(--ifm-color-primary);
+}
+
+.button.secondaryButton {
+  border-color: var(--ifm-color-primary-lightest);
+  color: var(--ifm-color-primary-lightest);
+  background-color: transparent;
+}
+
+.button.secondaryButton:hover {
+  color: var(--ifm-color-primary-darker);
+  background-color: var(--ifm-color-primary-lightest);
 }

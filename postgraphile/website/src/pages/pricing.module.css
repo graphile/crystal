@@ -55,7 +55,7 @@
 }
 
 .pricingTable :global(.fa-circle-xmark) {
-  color: rgb(255, 71, 81);
+  color: var(--postgraphile-color-red);
 }
 
 .pricingTable thead tr,

@@ -17,7 +17,12 @@ import type { Step, UnbatchedStep } from "../step.ts";
 import type { __ValueStep } from "../steps/index.ts";
 import { arrayOfLength, arraysMatch, setsMatch } from "../utils.ts";
 import { isDistributor } from "./distributor.ts";
-import { batchExecutionValue, newBucket } from "./executeBucket.ts";
+import type { ChildBucketDispatch } from "./executeBucket.ts";
+import {
+  batchExecutionValue,
+  newBucket,
+  planChildBucketDispatch,
+} from "./executeBucket.ts";
 import type { OperationPlan } from "./OperationPlan.ts";
 
 /**
@@ -391,6 +396,9 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
   /** @internal */
   public children: LayerPlan[] = [];
 
+  /** @internal */
+  public childBucketDispatch: ChildBucketDispatch | null = null;
+
   public distributorDependencies: null | {
     // Map of all the dependent stepIds for a given distributor step
     [distributorStepId: number]: number[];
@@ -663,6 +671,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
   }
 
   public finalize(): void {
+    this.childBucketDispatch = planChildBucketDispatch(this);
     this.finalCombinations = this.combinations.map((c) => {
       const { targetStepId, sources } = c;
       const sourceStepIdByPolymorphicPath = new Map<string, number>();
@@ -849,6 +858,7 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
           }
         }
 
+        const batchCopyCount = batchCopy.length;
         // We'll typically be creating more listItem bucket entries than we
         // have parent buckets, so we must "multiply up" the store entries.
         for (
@@ -869,6 +879,9 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
           ) {
             const newIndexes: number[] = [];
             map.set(originalIndex, newIndexes);
+            const polymorphicPath =
+              parentBucket.polymorphicPathList[originalIndex];
+            const iteratorSet = parentBucket.iterators[originalIndex];
             for (let j = 0, l = list.length; j < l; j++) {
               const newIndex = remap.size++;
               newIndexes.push(newIndex);
@@ -886,10 +899,10 @@ export class LayerPlan<TReason extends LayerPlanReason = LayerPlanReason> {
               remap.flagUnion |= flags;
               ev._setResult(newIndex, val, flags);
 
-              polymorphicPathList[newIndex] =
-                parentBucket.polymorphicPathList[originalIndex];
-              iterators[newIndex] = parentBucket.iterators[originalIndex];
-              for (const { orig, ev } of batchCopy) {
+              polymorphicPathList[newIndex] = polymorphicPath;
+              iterators[newIndex] = iteratorSet;
+              for (let copyIndex = 0; copyIndex < batchCopyCount; copyIndex++) {
+                const { orig, ev } = batchCopy[copyIndex];
                 remap.flagUnion |= ev._copyResult(
                   newIndex,
                   orig,

@@ -133,7 +133,7 @@
 }
 
 .proTag {
-  background-color: rgb(255, 71, 81);
+  background-color: var(--postgraphile-color-red);
 }
 
 .sponTag {

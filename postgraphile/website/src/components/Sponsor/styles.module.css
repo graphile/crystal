@@ -1,7 +1,7 @@
 .sponsor {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
   font-weight: normal;
   margin: 0.5rem;
@@ -33,7 +33,19 @@
 
 .name {
   color: var(--ifm-color-primary-darker);
+  line-height: 1.2;
   text-align: center;
+}
+
+.crowdfund {
+  composes: note from "@site/src/components/Tiers/styles.module.css";
+  margin-top: 0.25rem;
+  color: var(--ifm-color-primary-darker);
+  text-align: center;
+}
+
+[data-theme="dark"] .crowdfund {
+  color: var(--ifm-color-primary-darkest);
 }
 
 [data-theme="dark"] .name {

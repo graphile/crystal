@@ -555,7 +555,17 @@ export function executeBucket(
         return next();
       }
       const allStepsLength = _allSteps.length;
-      const extras: UnbatchedExecutionExtra[] = [];
+      const stateByStep: {
+        extra: UnbatchedExecutionExtra;
+        /**
+         * We optimize dependencyCount = 0, 1 and 2 such that this array
+         * doesn't get allocated. We only create the array for 3 or more deps.
+         */
+        stepArgs: [UnbatchedExecutionExtra, ...unknown[]] | null;
+        batchResult: BatchExecutionValue | null;
+        // Each dependency keeps the same execution value across rows of this phase.
+        dependencyValues: (ExecutionValue | undefined)[];
+      }[] = [];
       for (
         let allStepsIndex = executedLength;
         allStepsIndex < allStepsLength;
@@ -564,7 +574,7 @@ export function executeBucket(
         const step = _allSteps[allStepsIndex];
         const meta =
           step.metaKey !== undefined ? metaByMetaKey[step.metaKey] : undefined;
-        extras[allStepsIndex] = {
+        const extra: UnbatchedExecutionExtra = {
           stopTime,
           meta,
           eventEmitter,
@@ -572,10 +582,18 @@ export function executeBucket(
           _bucket: bucket,
           _requestContext: requestContext,
         };
-        if (step._isUnary) {
-          // Handled later
-        } else {
-          bucket.store.set(step.id, batchExecutionValue(arrayOfLength(size)));
+        const batchResult = step._isUnary
+          ? null
+          : batchExecutionValue(arrayOfLength(size));
+        stateByStep[allStepsIndex] = {
+          extra,
+          // Each step has a fixed arity. Reuse its arguments across rows.
+          stepArgs: step.dependencyCount > 2 ? [extra] : null,
+          batchResult,
+          dependencyValues: [],
+        };
+        if (batchResult !== null) {
+          bucket.store.set(step.id, batchResult);
         }
       }
       for (let dataIndex = 0; dataIndex < size; dataIndex++) {
@@ -625,8 +643,16 @@ export function executeBucket(
           }
 
           try {
-            const deps: any = [];
-            const extra = extras[allStepsIndex];
+            const dependencies = step.dependencies;
+            const dependencyCount = dependencies.length;
+            const { extra, stepArgs, batchResult, dependencyValues } =
+              stateByStep[allStepsIndex];
+
+            // Remember: we only allocate the `stepArgs` list for >2
+            // dependencies; otherwise we just store them in local variables to
+            // avoid the extra array allocation.
+            let firstDependencyValue: any;
+            let secondDependencyValue: any;
             let forceIndexValue: Error | null | undefined = undefined;
             let rejectValue: Error | null | undefined = undefined;
             let indexFlags: ExecutionEntryFlags = NO_FLAGS;
@@ -648,11 +674,11 @@ export function executeBucket(
               indexFlags |= FLAG_POLY_SKIPPED;
               forceIndexValue = null;
             } else {
-              for (let i = 0, l = step.dependencies.length; i < l; i++) {
-                const $dep = step.dependencies[i];
+              for (let i = 0; i < dependencyCount; i++) {
+                const $dep = dependencies[i];
                 const forbiddenFlags = step.dependencyForbiddenFlags[i];
-                const onReject = step.dependencyOnReject[i];
-                const depExecutionVal = bucket.store.get($dep.id);
+                const depExecutionVal = (dependencyValues[i] ??=
+                  bucket.store.get($dep.id));
                 if (depExecutionVal === undefined) {
                   throw new Error(
                     `GrafastInternalError<480e7c98-a777-4efb-b826-c339129ccff8>: could not find value in ${bucket} for ${$dep}, dependency ${i} of ${step}`,
@@ -662,6 +688,7 @@ export function executeBucket(
                 const flags = depExecutionVal._flagsAt(dataIndex);
                 const disallowedFlags = flags & forbiddenFlags;
                 if (disallowedFlags) {
+                  const onReject = step.dependencyOnReject[i];
                   indexFlags |= disallowedFlags;
                   // If there's a reject behavior and we're FRESHLY rejected (weren't
                   // already inhibited), use that as a fallback.
@@ -688,26 +715,17 @@ export function executeBucket(
                   // End "f2b3b1b3" block
                 } else if (forceIndexValue === undefined) {
                   const depVal = depExecutionVal.at(dataIndex);
-                  let depFlags;
-                  if (
-                    (bucket.flagUnion & FLAG_ERROR) === FLAG_ERROR &&
-                    ((depFlags = depExecutionVal._flagsAt(dataIndex)) &
-                      FLAG_ERROR) ===
-                      FLAG_ERROR
-                  ) {
+                  if ((flags & FLAG_ERROR) === FLAG_ERROR) {
                     if (step._isUnary) {
                       // COPY the unary value
                       bucket.store.set(step.id, depExecutionVal);
-                      bucket.flagUnion |= depFlags;
+                      bucket.flagUnion |= flags;
                     } else {
                       bucket.setResult(step, dataIndex, depVal, FLAG_ERROR);
                     }
                     continue stepLoop;
                   }
                   if ($dep.cloneStreams) {
-                    // if (isDistributor(depVal)) {
-                    //   deps.push(depVal.iterableFor(step.id));
-                    // }
                     const err = new Error(
                       `It's not safe for an unbatched isSyncAndSafe step (${step}) to consume a step that has cloneStreams=true (${$dep})`,
                     );
@@ -719,8 +737,18 @@ export function executeBucket(
                       bucket.setResult(step, dataIndex, err, FLAG_ERROR);
                     }
                     continue stepLoop;
+                  } else if (stepArgs !== null) {
+                    stepArgs[i + 1] = depVal;
+                  } else if (i === 0) {
+                    firstDependencyValue = depVal;
                   } else {
-                    deps.push(depVal);
+                    if (isDev === true && i !== 1) {
+                      // for i >= 2 (depCount >= 3), stepArgs should be set
+                      throw new Error(
+                        `GrafastInternalError<5202a2e5-f028-416e-8201-60f31ae47604>: Expected an argument array for dependency ${i} of ${step}`,
+                      );
+                    }
+                    secondDependencyValue = depVal;
                   }
                 }
               }
@@ -743,7 +771,18 @@ export function executeBucket(
               stepResult = forceIndexValue;
               stepFlags = indexFlags;
             } else {
-              const rawStepResult = step.unbatchedExecute(extra, ...deps);
+              const rawStepResult =
+                dependencyCount === 1
+                  ? step.unbatchedExecute(extra, firstDependencyValue)
+                  : dependencyCount === 2
+                    ? step.unbatchedExecute(
+                        extra,
+                        firstDependencyValue,
+                        secondDependencyValue,
+                      )
+                    : dependencyCount === 0
+                      ? step.unbatchedExecute(extra)
+                      : step.unbatchedExecute.apply(step, stepArgs!);
               if (
                 typeof rawStepResult === "object" &&
                 rawStepResult !== null &&
@@ -762,7 +801,12 @@ export function executeBucket(
             // be "isSyncAndSafe". As such, we don't need to worry about it
             // returning an error (unsafe) or a promise (async), we only
             // need to check if it's null.
-            bucket.setResult(step, dataIndex, stepResult, stepFlags);
+            if (batchResult === null) {
+              bucket.setResult(step, dataIndex, stepResult, stepFlags);
+            } else {
+              batchResult._setResult(dataIndex, stepResult, stepFlags);
+              bucket.flagUnion |= stepFlags;
+            }
           } catch (e) {
             bucket.setResult(step, dataIndex, e, FLAG_ERROR);
           }
@@ -1269,120 +1313,62 @@ function markLayerPlanAsDone(
   }
   sharedState._doneBucketIds.add(layerPlan.id);
 
-  const childPromises: PromiseLike<any>[] = [];
+  return layerPlan.childBucketDispatch?.(requestContext, sharedState, bucket);
+}
 
-  // This promise should never reject
-  let mutationQueue: PromiseLike<void> | null = null;
-  /**
-   * Ensures that callback is only called once all other enqueued callbacks
-   * are called.
-   */
-  const enqueue = <T>(
-    callback: () => PromiseOrDirect<T>,
-  ): PromiseOrDirect<T> => {
-    const result = mutationQueue ? mutationQueue.then(callback) : callback();
-    if (isPromiseLike(result)) {
-      mutationQueue = result.then(noop, noop);
-    }
-    return result;
-  };
-  const { children: childLayerPlans } = layerPlan;
+/** @internal */
+export type ChildBucketDispatch = (
+  requestContext: RequestTools,
+  sharedState: SharedBucketState,
+  bucket: Bucket | null,
+) => PromiseOrDirect<void>;
 
-  // PERF: create a JIT factory for this at planning time
-  loop: for (const childLayerPlan of childLayerPlans) {
-    switch (childLayerPlan.reason.type) {
+type ChildBucketAction = {
+  serial: boolean;
+  execute: (
+    requestContext: RequestTools,
+    sharedState: SharedBucketState,
+    bucket: Bucket | null,
+    mutationQueue: PromiseLike<void> | undefined,
+  ) => PromiseOrDirect<void>;
+};
+
+/** @internal */
+export function planChildBucketDispatch(
+  layerPlan: LayerPlan,
+): ChildBucketDispatch | null {
+  if (layerPlan.children.length === 0) return null;
+
+  const children: LayerPlan[] = [];
+  let needsSpecialHandling = false;
+  for (const child of layerPlan.children) {
+    switch (child.reason.type) {
       case "nullableBoundary":
       case "listItem":
       case "polymorphic":
       case "polymorphicPartition": {
-        const childBucket =
-          bucket == null ? null : childLayerPlan.newBucket(bucket);
-        // Execute
-        const result: PromiseOrDirect<void> =
-          childBucket !== null
-            ? executeBucket(childBucket, requestContext)
-            : markLayerPlanAsDone(
-                requestContext,
-                sharedState,
-                childLayerPlan,
-                null,
-              );
-        if (isPromiseLike(result)) {
-          childPromises.push(result);
-        }
+        children.push(child);
         break;
       }
-      case "mutationField": {
-        const childBucket =
-          bucket == null ? null : childLayerPlan.newBucket(bucket);
-        // Enqueue for execution (mutations must run in order)
-        const promise: PromiseOrDirect<void> = enqueue(() =>
-          childBucket !== null
-            ? executeBucket(childBucket, requestContext)
-            : markLayerPlanAsDone(
-                requestContext,
-                sharedState,
-                childLayerPlan,
-                null,
-              ),
-        );
-        if (isPromiseLike(promise)) {
-          childPromises.push(promise);
-        }
-
-        break;
-      }
+      case "mutationField":
       case "combined": {
-        // First, see if _all_ parent layer plans are ready
-        let allParentLayerPlansAreReady = true;
-        for (const lp of childLayerPlan.reason.parentLayerPlans) {
-          if (lp === layerPlan) continue;
-          if (!sharedState._doneBucketIds.has(lp.id)) {
-            allParentLayerPlansAreReady = false;
-            break;
-          }
-        }
-        if (!allParentLayerPlansAreReady) {
-          // The last parent layer plan to complete will handle it.
-          // Make sure we're retained so it can use our data!
-          // Released below.
-          if (bucket != null) {
-            bucket.sharedState.retain(bucket);
-          }
-
-          continue loop;
-        }
-        const childBucket = childLayerPlan.newCombinedBucket({ sharedState });
-        // Every parent except the final parent was retained while waiting for all
-        // parents to complete; release those temporary retains now.
-        for (const plp of childLayerPlan.reason.parentLayerPlans) {
-          if (plp === layerPlan) continue; // Was never retained
-          const otherBucket = sharedState._retainedBuckets.get(plp.id);
-          if (otherBucket !== undefined) sharedState.release(otherBucket);
-        }
-        if (childBucket !== null) {
-          // Execute
-          const result = executeBucket(childBucket, requestContext);
-          if (isPromiseLike(result)) {
-            childPromises.push(result);
-          }
-        }
+        needsSpecialHandling = true;
+        children.push(child);
         break;
       }
       case "subroutine":
       case "subscription":
       case "defer": {
-        // Ignore; these are handled elsewhere
-        continue loop;
+        // These layers have their own execution drivers.
+        break;
       }
       case "root": {
         throw new Error(
-          // *confused emoji*
-          "GrafastInternalError<05fb7069-81b5-43f7-ae71-f62547d2c2b7>: root cannot be not the root (...)",
+          "GrafastInternalError<05fb7069-81b5-43f7-ae71-f62547d2c2b7>: root cannot be a child layer",
         );
       }
       default: {
-        const never: never = childLayerPlan.reason;
+        const never: never = child.reason;
         throw new Error(
           `GrafastInternalError<c6984a96-050e-4d40-ab18-a8c5dc7e239b>: unhandled reason '${inspect(
             never,
@@ -1391,12 +1377,153 @@ function markLayerPlanAsDone(
       }
     }
   }
-  if (childPromises.length > 0) {
-    // These should never reject; rejections will bubble up through the promise chain
-    return Promise.all(childPromises).then(noop);
-  } else {
-    return;
+
+  if (children.length === 0) return null;
+
+  if (!needsSpecialHandling) {
+    return (requestContext, sharedState, bucket) => {
+      let childPromises: PromiseLike<void>[] | undefined;
+      for (const child of children) {
+        const childBucket = bucket === null ? null : child.newBucket(bucket);
+        const result = executeChildBucket(
+          requestContext,
+          sharedState,
+          child,
+          childBucket,
+        );
+        if (isPromiseLike(result)) {
+          (childPromises ??= []).push(result);
+        }
+      }
+      return childPromises === undefined
+        ? undefined
+        : Promise.all(childPromises).then(noop);
+    };
   }
+
+  const actions: ChildBucketAction[] = children.map((child) => {
+    const { reason } = child;
+    if (reason.type === "combined") {
+      return {
+        serial: false,
+        execute: (requestContext, sharedState, bucket) =>
+          executeCombinedChildBucket(
+            requestContext,
+            sharedState,
+            child,
+            reason.parentLayerPlans,
+            layerPlan,
+            bucket,
+          ),
+      };
+    }
+    if (reason.type === "mutationField") {
+      return {
+        serial: true,
+        execute: (requestContext, sharedState, bucket, mutationQueue) => {
+          const childBucket = bucket === null ? null : child.newBucket(bucket);
+          return mutationQueue === undefined
+            ? executeChildBucket(
+                requestContext,
+                sharedState,
+                child,
+                childBucket,
+              )
+            : mutationQueue.then(() =>
+                executeChildBucket(
+                  requestContext,
+                  sharedState,
+                  child,
+                  childBucket,
+                ),
+              );
+        },
+      };
+    }
+    return {
+      serial: false,
+      execute: (requestContext, sharedState, bucket) => {
+        const childBucket = bucket === null ? null : child.newBucket(bucket);
+        return executeChildBucket(
+          requestContext,
+          sharedState,
+          child,
+          childBucket,
+        );
+      },
+    };
+  });
+
+  return (requestContext, sharedState, bucket) => {
+    let childPromises: PromiseLike<void>[] | undefined;
+    let mutationQueue: PromiseLike<void> | undefined;
+    for (const action of actions) {
+      const result = action.execute(
+        requestContext,
+        sharedState,
+        bucket,
+        mutationQueue,
+      );
+      if (isPromiseLike(result)) {
+        if (action.serial) {
+          // Later mutation fields start once this field and its descendants finish.
+          mutationQueue = result.then(noop, noop);
+        }
+        (childPromises ??= []).push(result);
+      }
+    }
+    return childPromises === undefined
+      ? undefined
+      : Promise.all(childPromises).then(noop);
+  };
+}
+
+function executeChildBucket(
+  requestContext: RequestTools,
+  sharedState: SharedBucketState,
+  child: LayerPlan,
+  childBucket: Bucket | null,
+): PromiseOrDirect<void> {
+  return childBucket === null
+    ? markLayerPlanAsDone(requestContext, sharedState, child, null)
+    : executeBucket(childBucket, requestContext);
+}
+
+function executeCombinedChildBucket(
+  requestContext: RequestTools,
+  sharedState: SharedBucketState,
+  child: LayerPlan,
+  parents: ReadonlyArray<LayerPlan>,
+  completedParent: LayerPlan,
+  bucket: Bucket | null,
+): PromiseOrDirect<void> {
+  for (const parent of parents) {
+    if (parent === completedParent) continue;
+    if (!sharedState._doneBucketIds.has(parent.id)) {
+      // The last parent to finish will combine the retained buckets.
+      // Make sure we're retained so it can use our data! Released below.
+      if (bucket !== null) {
+        sharedState.retain(bucket);
+      }
+      return;
+    }
+  }
+
+  const childBucket = child.newCombinedBucket({ sharedState });
+
+  // Every parent except the final parent to finish was retained while waiting
+  // for all parents to complete; release those temporary retains now.
+  for (const parent of parents) {
+    if (parent === completedParent) continue;
+    const parentBucket = sharedState._retainedBuckets.get(parent.id);
+    if (parentBucket !== undefined) {
+      sharedState.release(parentBucket);
+    }
+  }
+
+  return childBucket === null
+    ? undefined
+    : executeBucket(childBucket, requestContext);
 }
 
 function makeSharedState(layerPlan: LayerPlan): SharedBucketState {

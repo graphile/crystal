@@ -1,0 +1,282 @@
+---
+title: Memory and performance crowdfund
+description: Help fund lower memory usage, faster startup and better performance in PostGraphile and Grafast. See the results so far and what your business can help make possible.
+hide_table_of_contents: true
+wrapperClassName: full-width
+---
+
+import CalloutSection from "@site/src/components/CalloutSection";
+import MemoryBanner, {
+  fundingUrl,
+  contactUrl,
+} from "@site/src/components/Banners/MemoryBanner";
+import Sponsor from "@site/src/components/Sponsor";
+import Sponsors from "@site/src/components/Sponsors";
+import testimonialStyles from "@site/src/components/HomepageTestimonials/styles.module.css";
+import commonStyles from "@site/src/css/common.module.css";
+import StartupIcon from "@site/static/img/homepage/clock.svg";
+import PerformanceIcon from "@site/static/img/homepage/fast.svg";
+import StretchGoalIcon from "@site/static/img/homepage/stretch-goal.svg";
+
+import v5Styles from "../v5beta.module.css";
+import styles from "./memory.module.css";
+
+<div className={styles.page}>
+
+<MemoryBanner />
+
+<div className={styles.container}>
+
+<section
+  className={`${styles.section} ${styles.sponsorSection}`}
+  aria-labelledby="sponsors"
+>
+<h2 className="" id="sponsors">With thanks to our crowdfund sponsors</h2>
+
+<Sponsors level="leaders">
+  <Sponsor
+    name="Steelhead"
+    avatar="/images/sponsors/steelhead.svg"
+    href="https://gosteelhead.com"
+    business
+  />
+  <Sponsor
+    name="Constructive"
+    avatar="/images/sponsors/constructive.svg"
+    href="https://constructive.io"
+    business
+  />
+</Sponsors>
+</section>
+
+<section className={styles.section} aria-labelledby="results">
+<h2 className="" id="results">What your funding has already achieved</h2>
+
+Multipass introspection is the first delivered milestone. Constructive’s
+independent benchmarks show:
+
+<h3 className={styles.metricsHeading}>Multi-tenant schemas* now see</h3>
+
+{
+
+<dl className={styles.metrics}>
+  <div>
+    <dt>89%</dt>
+    <dd>reduction in retained JavaScript heap</dd>
+  </div>
+  <div>
+    <dt>16×</dt>
+    <dd>faster schema builds</dd>
+  </div>
+  <div>
+    <dt>79%</dt>
+    <dd>reduction in peak process memory (RSS)</dd>
+  </div>
+</dl>
+
+}
+
+<p className={styles.note}>
+  Measured independently by Constructive, see more in our{" "}
+  <a href="/news/2026-12-14-v5.3-published">v5.3 release announcement</a>.
+</p>
+
+{
+
+<p className={styles.note}>
+  * ‘Multi-tenant schemas’ refers to the practice of creating a PostgreSQL
+  schema for each tenant of your application, and then running a PostGraphile
+  instance for each of those schemas, often with an LRU cache or similar to
+  cycle middleware so instances don’t remain in memory when no longer in use.
+</p>
+
+}
+
+<figure className={styles.testimonial}>
+<blockquote className={styles.testimonialQuote}>
+
+<strong>Funding open source pays off for everyone</strong>. We backed Benjie’s
+work on multipass, and the results speak for themselves: 89% less memory and
+schema builds about 16x faster. Every PostGraphile user gets that for free.
+
+</blockquote>
+<figcaption className={testimonialStyles.credit}>
+<div className={testimonialStyles.creditAvatar}>
+  <img
+    src="https://www.graphile.org/images/sponsors/constructive.svg"
+    alt=""
+    className={styles.testimonialAvatar}
+  />
+</div>
+<div className={testimonialStyles.creditAuthorDetails}>
+<strong>Dan Lynch, CEO of Constructive</strong>
+<span className={testimonialStyles.creditTitle}>
+  PostGraphile sponsor and crowdfund contributor
+</span>
+</div>
+</figcaption>
+</figure>
+</section>
+
+<section className={styles.section} aria-labelledby="goals">
+<h2 className="" id="goals">Crowdfund goals</h2>
+
+Initial contributions to this crowdfund have already enabled substantial improvements to PostGraphile, particularly in multi-tenant use cases. Our next goal is to bring similar benefits to a much wider range of PostGraphile and Gra<em>fast</em> applications. Further contributions will determine how much development time we can dedicate to this work.
+
+<div className={styles.roadmap}>
+<div className={styles.delivered}>
+<div>
+<span className={styles.status}><span aria-hidden="true">✓ </span>Delivered in V5.3</span>
+<h3>Multipass introspection</h3>
+
+Our new approach to introspection substantially reduces memory usage and schema building times, with particularly significant benefits for applications managing multiple schemas (<a href="/news/2026-12-14-v5.3-published">Read more</a>).
+
+</div>
+</div>
+<div className={styles.funded}>
+<div>
+<span className={styles.status}>Initial funding secured - additional funding is critical!</span>
+<h3>More cached plans, less garbage collection</h3>
+
+Caching too many operation plans can lead to lengthy garbage collection pauses, whilst caching too few means operations must be planned repeatedly. Both can stall the Node.js runloop, delaying other requests.
+
+By substantially reducing the memory footprint and number of JavaScript objects retained by operation plans, we aim to enable PostGraphile to cache more plans whilst using less memory, improving throughput and reducing request latency.
+
+<figure className={styles.runloop}>
+  <div className={styles.runloopLabel}>Today</div>
+  <div className={styles.runloopBlocks} aria-hidden="true">
+    {[
+      0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+      0, 1, 0, 0, 0,
+    ].map((pause, index) => (
+      <span
+        key={index}
+        className={pause === 1 ? styles.runloopPause : undefined}
+      />
+    ))}
+  </div>
+  <div className={styles.runloopLabel}>What we’re aiming for</div>
+  <div className={styles.runloopBlocks} aria-hidden="true">
+    {[
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 1, 0, 0, 0,
+    ].map((pause, index) => (
+      <span
+        key={index}
+        className={pause === 1 ? styles.runloopPause : undefined}
+      />
+    ))}
+  </div>
+  <figcaption>
+    <div className={styles.runloopLegend}>
+      <span>Processing requests</span>
+      <span>Garbage collection</span>
+    </div>
+    <div>Illustration of the intended improvements.</div>
+  </figcaption>
+</figure>
+
+</div>
+</div>
+<h3 className={styles.fundingHeading}>With additional funding...</h3>
+<div className={styles.seeking}>
+<StartupIcon className={styles.roadmapIcon} aria-hidden="true" focusable="false" />
+<div className={styles.roadmapDetails}>
+<h4>Improve process startup times</h4>
+
+Shorten development feedback loops and CI runs, including the repeated
+starts used by AI coding agents.
+
+</div>
+</div>
+<div className={styles.seeking}>
+<PerformanceIcon className={styles.roadmapIcon} aria-hidden="true" focusable="false" />
+<div className={styles.roadmapDetails}>
+<h4>Further memory and performance improvements</h4>
+
+Investigate further opportunities to reduce resource usage and help
+applications scale efficiently.
+
+</div>
+</div>
+<div className={styles.exploring}>
+<StretchGoalIcon className={styles.roadmapIcon} aria-hidden="true" focusable="false" />
+<div className={styles.roadmapDetails}>
+<span className={styles.status}>Stretch goal</span>
+<h3>Explore operation planning off the main runloop</h3>
+
+Investigate whether operation planning can take place without interrupting the processing of other requests.
+
+</div>
+</div>
+</div>
+
+<figure className={styles.testimonial}>
+<blockquote className={styles.testimonialQuote}>
+
+I have a plan to significantly reduce the memory usage of Grafast and, by extension, PostGraphile; but it will involve significant re-architecture. Fortunately, <strong>it shouldn't need a semver major release</strong>. The aim: drastically increase the number of plans that fit - and reduce the number of objects - in memory: less GC / planning, lower latency, higher performance, and lower server bills.
+
+With enough support I hope to remove planning from the main runloop, massively improve startup and execution time, and more. But I can’t achieve all of this without your support. <strong>Help us to save you money on your server bills, and delight your users with lower latency higher performance experiences</strong>: back this project today!
+
+</blockquote>
+<figcaption className={testimonialStyles.credit}>
+<div className={testimonialStyles.creditAvatar}>
+  <img
+    src="https://github.com/Benjie.png"
+    alt=""
+    className={styles.testimonialAvatar}
+  />
+</div>
+<div className={testimonialStyles.creditAuthorDetails}>
+<strong>Benjie, Gra<em>fast</em> inventor and PostGraphile maintainer</strong>
+<span className={testimonialStyles.creditTitle}>
+
+</span>
+</div>
+</figcaption>
+</figure>
+
+</section>
+
+<section className={styles.section} aria-labelledby="faq">
+
+## About the crowdfund
+
+### Why is this being crowdfunded?
+
+Graphile is a small, independent company. Much of our time is dedicated to commercial support and consultancy, which sustain the ongoing maintenance and development of our open-source projects. Crowdfunding enables us to set aside time specifically for this work.
+
+### Will this work go ahead without further funding?
+
+Initial contributions have funded the work indicated above. How much further we can take these improvements depends on the funding we receive. Without additional funding, we will need to prioritize other work.
+
+### Will these improvements be available to everyone?
+
+Yes! All improvements delivered through this crowdfund will be released as open-source software. By pooling resources with other businesses, you can help fund improvements that would be considerably more expensive to develop and maintain independently.
+
+### When will the improvements be released?
+
+We'll release improvements as the work progresses and update this page so that contributors can see what their funding has enabled. The scope and timing of future work will depend on funding and our technical findings.
+
+### How can my company contribute?
+
+Contributions can be made through [GitHub Sponsors](https://github.com/sponsors/benjie), either as a one-off payment or on a recurring basis. Contributions made using the links on this page will be identified as part of the crowdfund. If your company would prefer to be invoiced, please [contact us](/contact) directly.
+
+### Will my company be recognized for its contribution?
+
+With your permission, we'll recognize your company's contribution on this crowdfund page. Existing sponsors featured on our sponsors page will also have their involvement in the crowdfund highlighted, and businesses making a one-off contribution of USD $3,000 or more will also be recognized alongside our featured sponsors, with a large logo on our main sponsors page for one year.
+
+</section>
+
+</div>
+
+<CalloutSection
+  headingId="contribute"
+  title="Invest in the software your business depends on"
+  body="By sharing the cost of development with other businesses, you can help bring about improvements that would be considerably more expensive to achieve independently."
+  link={fundingUrl}
+  buttonText="Contribute via GitHub Sponsors"
+  secondaryLink={contactUrl}
+  secondaryButtonText="Discuss corporate funding"
+/>
+</div>

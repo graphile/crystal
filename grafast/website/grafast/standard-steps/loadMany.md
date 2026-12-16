@@ -435,8 +435,8 @@ const loader = {
       // info.attributes: readonly array of accessed keys (keyof TItem)
       attributes,
 
-      // info.params: Partial<TParams> including any `.setParam(...)` and
-      // pagination params.
+      // info.params: Readonly<Partial<TParams>> including any `.setParam(...)`
+      // and pagination params.
       params: { reverse, limit, offset, after },
 
       // info.shared: shared value(s) yielded by `loader.shared`
@@ -465,7 +465,7 @@ type LoadManyCallback<TLookup> = (
 interface LoadManyInfo {
   shared: UnwrapMultistep<TShared>;
   attributes: ReadonlyArray<keyof TItem>;
-  params: Partial<TParams>;
+  params: Readonly<Partial<TParams>>;
 }
 ```
 
@@ -487,6 +487,9 @@ The `info` argument contains additional metadata about the request:
 - `shared`: the value yielded by `loader.shared` (typically API/DB clients,
   current user/session details, etc) - only populated if specified by loader
   object
+
+Treat `attributes` and `params` as read-only. They can be shared across
+executions, so make a copy if you need to modify them.
 
 ## Pagination interop with `connection()`
 

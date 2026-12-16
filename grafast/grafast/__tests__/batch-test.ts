@@ -254,6 +254,7 @@ it("matches POJO options shallowly and ignores property order", async () => {
   const executor = defineBatchExecutor({
     name: "records",
     keysetEquality: "strict",
+    optionsMatch: { prefix: "strict" },
     callback: (
       _options: { prefix: string; nested: object },
       keys: readonly number[],
@@ -264,14 +265,14 @@ it("matches POJO options shallowly and ignores property order", async () => {
   });
   const results = await Promise.all([
     batchInMeta(schema, meta, executor, [1], { prefix: "x", nested }),
-    batchInMeta(schema, meta, executor, [2], { nested, prefix: "x" }),
+    batchInMeta(schema, meta, executor, [2], { nested, prefix: "y" }),
     batchInMeta(schema, meta, executor, [3], {
-      prefix: "x",
+      prefix: "y",
       nested: { id: 1 },
     }),
     batchInMeta(schema, meta, executor, [4], { prefix: "y", nested }),
   ]);
-  expect(batches).to.deep.equal([[1, 2], [3], [4]]);
+  expect(batches).to.deep.equal([[1], [2, 4], [3]]);
   expect(results).to.deep.equal([[1], [2], [3], [4]]);
 });
 
