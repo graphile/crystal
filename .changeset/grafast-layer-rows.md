@@ -2,5 +2,4 @@
 "grafast": patch
 ---
 
-Read list metadata once per parent row and reuse completed execution values
-when every row survives a nullable boundary.
+Read list item metadata once per parent row when expanding a list into a bucket.
