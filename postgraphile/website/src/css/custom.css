@@ -39,6 +39,32 @@
   --ifm-footer-color: var(--ifm-color-primary-lightest);
 }
 
+/* Show the crowdfund announcement only on V5 and preview documentation. */
+html:not(.docs-wrapper) .theme-announcement-bar,
+html:not(.docs-version-current):not(.docs-version-5) .theme-announcement-bar {
+  display: none;
+}
+
+html .theme-announcement-bar {
+  --docusaurus-announcement-bar-height: auto;
+  background-color: var(--ifm-color-primary-darker);
+  color: var(--ifm-color-primary-lightest);
+  padding: 0.25rem 0.5rem;
+}
+
+.theme-announcement-bar .close {
+  color: inherit;
+  opacity: 1;
+}
+
+.crowdfund-announcement {
+  font-size: 0.9rem;
+}
+
+[data-theme="dark"] .crowdfund-prose-icon {
+  filter: brightness(0) invert(1);
+}
+
 .theme-code-block-highlighted-line {
   border-left: 0.25em solid var(--ifm-color-primary);
 }
