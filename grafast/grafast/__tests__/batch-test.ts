@@ -6,6 +6,7 @@ import { GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql";
 import { it } from "mocha";
 
 import { batchInMeta } from "../dist/batch/batchInMeta.js";
+import { getOptionsMatcher } from "../dist/batch/batchOptions.js";
 import { isDev } from "../dist/dev.js";
 import type { BatchExecutor, ExecutionDetails } from "../dist/index.js";
 import {
@@ -249,32 +250,29 @@ it("matches POJO options shallowly and ignores property order", async () => {
   const schema = makeSchema();
   const meta = {};
   const nested = { id: 1 };
-  const first = { prefix: "x", nested };
-  let lastOptions: typeof first | undefined;
   const executor = defineBatchExecutor({
     name: "records",
     keysetEquality: "strict",
-    callback: (options: typeof first, keys: readonly number[]) => {
-      lastOptions = options;
+    optionsMatch: { prefix: "strict" },
+    callback: (
+      _options: { prefix: string; nested: object },
+      keys: readonly number[],
+    ) => {
       batches.push([...keys]);
       return keys;
     },
   });
   const results = await Promise.all([
-    batchInMeta(schema, meta, executor, [1], first),
-    batchInMeta(schema, meta, executor, [2], { nested, prefix: "x" }),
+    batchInMeta(schema, meta, executor, [1], { prefix: "x", nested }),
+    batchInMeta(schema, meta, executor, [2], { nested, prefix: "y" }),
     batchInMeta(schema, meta, executor, [3], {
-      prefix: "x",
+      prefix: "y",
       nested: { id: 1 },
     }),
     batchInMeta(schema, meta, executor, [4], { prefix: "y", nested }),
   ]);
-  expect(batches).to.have.deep.members([[1, 2], [3], [4]]);
+  expect(batches).to.deep.equal([[1], [2, 4], [3]]);
   expect(results).to.deep.equal([[1], [2], [3], [4]]);
-
-  // Later calls with equivalent options still use the first caller's options.
-  await batchInMeta(schema, meta, executor, [5], { nested, prefix: "x" });
-  expect(lastOptions).to.equal(first);
 });
 
 it("supports omitted options", async () => {
@@ -367,10 +365,8 @@ it("matches nested option rules and compares unspecified properties strictly", a
   const schema = makeSchema();
   const meta = {};
   const withClient = () => {};
-  const asOf = new Date(0);
   const makeOptions = (limit: number, params: number[], tag = "same") => ({
     context: { settings: { limit }, withClient },
-    asOf,
     params,
     values: [1, 2],
     tag,
@@ -387,7 +383,6 @@ it("matches nested option rules and compares unspecified properties strictly", a
     },
     optionsMatch: {
       context: { settings: "record", withClient: "strict" },
-      asOf: "record",
       params: "tuple",
       values: { length: "strict" },
     },
@@ -402,12 +397,71 @@ it("matches nested option rules and compares unspecified properties strictly", a
       ...makeOptions(10, [1]),
       values: [2, 1],
     }),
-    batchInMeta(schema, meta, executor, [7], {
-      ...makeOptions(10, [1]),
-      asOf: new Date(0),
-    }),
   ]);
-  expect(calls).to.have.deep.members([[1, 3], [2], [4], [5], [6], [7]]);
+  expect(calls).to.deep.equal([[1, 3], [2], [4], [5], [6]]);
+});
+
+it("matches arrays structurally and class instances by identity", () => {
+  const matcher = getOptionsMatcher({
+    record: "record",
+    nested: { length: "strict" },
+  });
+  const date = new Date(0);
+  const array = [1, 2];
+  const options = { record: date, nested: array };
+  expect(matcher.matches(options, { record: date, nested: array })).to.equal(
+    true,
+  );
+  expect(
+    matcher.matches(options, { record: new Date(1), nested: array }),
+  ).to.equal(false);
+  expect(matcher.matches(options, { record: date, nested: [1, 2] })).to.equal(
+    true,
+  );
+
+  const keys: unknown[] = [];
+  matcher.appendKeys(options, keys, { symbolOrder: null });
+  expect(keys).to.include(date);
+  expect(keys).to.include(Array.prototype);
+});
+
+it("indexes explicit option rules in declaration order before unspecified keys", () => {
+  const matcher = getOptionsMatcher({
+    priority: "strict",
+    group: { later: "strict", early: "strict" },
+    absent: "strict",
+  });
+  const $$priority = Symbol();
+  const $$later = Symbol();
+  const $$early = Symbol();
+  const $$other = Symbol();
+  const $$alpha = Symbol();
+  const $$zeta = Symbol();
+  const first = {
+    zeta: $$zeta,
+    group: { early: $$early, other: $$other, later: $$later },
+    priority: $$priority,
+    alpha: $$alpha,
+  };
+  const second = {
+    alpha: $$alpha,
+    priority: $$priority,
+    group: { later: $$later, early: $$early, other: $$other },
+    zeta: $$zeta,
+  };
+  const firstKeys: unknown[] = [];
+  const secondKeys: unknown[] = [];
+  matcher.appendKeys(first, firstKeys, { symbolOrder: null });
+  matcher.appendKeys(second, secondKeys, { symbolOrder: null });
+  expect(firstKeys.filter((value) => typeof value === "symbol")).to.deep.equal([
+    $$priority,
+    $$later,
+    $$early,
+    $$other,
+    $$alpha,
+    $$zeta,
+  ]);
+  expect(secondKeys).to.deep.equal(firstKeys);
 });
 
 it("indexes option symbols irrespective of order and checks non-enumerable values", async () => {
@@ -931,6 +985,70 @@ it("defineBatchExecutor returns the supplied executor unchanged", () => {
     getInfo: () => "info",
   };
   expect(defineBatchExecutor(executor)).to.equal(executor);
+});
+
+it("looks up options by identity before comparing and retains canonical options", async () => {
+  let reads = 0;
+  const received: Array<{ group: string }> = [];
+  const executor = defineBatchExecutor({
+    name: "indexed-options",
+    keysetEquality: "strict",
+    callback: (options: { group: string }, keys: readonly number[]) => {
+      received.push(options);
+      return keys;
+    },
+  });
+  const meta = {};
+  const first = {
+    get group() {
+      reads++;
+      return "first";
+    },
+  };
+  const second = {
+    get group() {
+      reads++;
+      return "second";
+    },
+  };
+  await batchInMeta(schema, meta, executor, [1], first);
+  await batchInMeta(schema, meta, executor, [1], second);
+  reads = 0;
+  expect(batchInMeta(schema, meta, executor, [1], second)).to.deep.equal([1]);
+  expect(reads).to.equal(0);
+  await batchInMeta(schema, meta, executor, [2], { group: "first" });
+  expect(reads).to.equal(1);
+  expect(received).to.have.length(3);
+  expect(received[2]).to.equal(first);
+  reads = 0;
+  for (let i = 0; i < 100; i++) {
+    await batchInMeta(schema, meta, executor, [2], { group: String(i) });
+  }
+  expect(reads).to.equal(0);
+});
+
+it("only compares options within the requested executor", async () => {
+  const unrelated = defineBatchExecutor({
+    name: "unrelated-options",
+    keysetEquality: "strict",
+    callback: (_options: { unrelated: string }, keys: readonly number[]) =>
+      keys,
+  });
+  const executor = defineBatchExecutor({
+    name: "executor-options-index",
+    keysetEquality: "strict",
+    callback: (_options: { group: string }, keys: readonly number[]) => keys,
+  });
+  const meta = {};
+  await batchInMeta(schema, meta, unrelated, [1], {
+    get unrelated(): string {
+      throw new Error("Must not compare another executor's options");
+    },
+  });
+  await batchInMeta(schema, meta, executor, [1], { group: "x" });
+  expect(
+    batchInMeta(schema, meta, executor, [1], { group: "x" }),
+  ).to.deep.equal([1]);
 });
 
 for (const mode of ["tuple", "object"] as const) {

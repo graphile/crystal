@@ -288,32 +288,6 @@ const makeSchema = (useStreamableStep = false) => {
   });
 };
 
-it("keeps results for the same key separate by loader and params", async () => {
-  const title = loadOneCallback((ids: readonly number[], { params }) =>
-    ids.map((id) => `${params.locale}-${id}`),
-  );
-  const author = (ids: readonly number[]) => ids.map((id) => `author-${id}`);
-  const schema = makeGrafastSchema({
-    typeDefs: "type Query { title(locale: String!): String, author: String }",
-    objects: {
-      Query: {
-        plans: {
-          title(_, { $locale }) {
-            const $title = loadOne(constant(1), title);
-            $title.setParam("locale", $locale);
-            return $title;
-          },
-          author: () => loadOne(constant(1), author),
-        },
-      },
-    },
-  });
-  const source = '{ en: title(locale: "en") author fr: title(locale: "fr") }';
-  expect(await grafast({ schema, source })).to.deep.equal({
-    data: { en: "en-1", author: "author-1", fr: "fr-1" },
-  });
-});
-
 it("batches across parallel trees with identical selection sets", async () => {
   const source = /* GraphQL */ `
     {

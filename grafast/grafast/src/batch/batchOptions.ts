@@ -2,6 +2,7 @@ import type { BatchExecutor } from "../interfaces.ts";
 import { arraysMatch, isPojo } from "../utils.ts";
 import type { BatchFamily, BatchOptions } from "./batchInterfaces.ts";
 import type { BatchTupleIndex } from "./batchTupleIndex.ts";
+import { internBatchTuple } from "./batchTupleIndex.ts";
 
 interface KeyOrder {
   symbolOrder: Map<symbol, number> | null;
@@ -12,21 +13,21 @@ interface OptionsMatcher {
   matches(left: unknown, right: unknown): boolean;
   readonly leadingKey?: PropertyKey;
   /**
-   * Yields this value's components as needed to find candidate batches.
-   * Nested matchers yield into the same sequence. The index shares
+   * Appends this value's components to the flat key used to find candidate
+   * batches. Nested matchers append to the same array. The index shares
    * `order` across lookups so symbol keys sort consistently.
    *
    * Values that match must produce the same components under Map equality.
    * Several distinct values can share an index key. `matches` checks the
    * candidates before reusing a batch.
    */
-  keys(value: unknown, order: KeyOrder): IterableIterator<unknown>;
+  appendKeys(value: unknown, keys: unknown[], order: KeyOrder): void;
 }
 
 const strictMatcher: OptionsMatcher = {
   matches: (left, right) => left === right,
-  *keys(value) {
-    yield value;
+  appendKeys(value, keys) {
+    keys.push(value);
   },
 };
 
@@ -36,15 +37,14 @@ const tupleMatcher: OptionsMatcher = {
   matches: (left, right) =>
     left === right ||
     (Array.isArray(left) && Array.isArray(right) && arraysMatch(left, right)),
-  *keys(value) {
+  appendKeys(value, keys) {
     if (Array.isArray(value)) {
-      yield value.length;
+      keys.push(value.length);
       for (let i = 0; i < value.length; i++) {
-        yield value[i];
+        keys.push(value[i]);
       }
     } else {
-      yield $$scalar;
-      yield value;
+      keys.push($$scalar, value);
     }
   },
 };
@@ -95,60 +95,36 @@ function makeObjectMatcher(
       ) {
         return false;
       }
-      let matchedKeys = 0;
-      if (rules !== undefined) {
-        for (const [key, rule] of rules) {
-          const hasKey = Object.hasOwn(left, key);
-          if (hasKey !== Object.hasOwn(right, key)) {
-            return false;
-          }
-          if (hasKey) {
-            if (!rule.matches(left[key], right[key])) {
-              return false;
-            }
-            matchedKeys++;
-          }
-        }
-      }
       const keys = Reflect.ownKeys(left);
       if (keys.length !== Reflect.ownKeys(right).length) {
         return false;
       }
-      if (keys.length === matchedKeys) {
-        return true;
-      }
       for (const key of keys) {
-        if (
-          !rules?.has(key) &&
-          (!Object.hasOwn(right, key) || left[key] !== right[key])
-        ) {
+        if (!Object.hasOwn(right, key)) {
+          return false;
+        }
+        const rule = rules?.get(key) ?? strictMatcher;
+        if (!rule.matches(left[key], right[key])) {
           return false;
         }
       }
       return true;
     },
-    *keys(value, order) {
+    appendKeys(value, keys, order) {
       if (!isOptionsObject(value)) {
-        yield $$scalar;
-        yield value;
+        keys.push($$scalar, value);
         return;
       }
-      yield Object.getPrototypeOf(value);
+      const ownKeys = Reflect.ownKeys(value);
+      keys.push(Object.getPrototypeOf(value), ownKeys.length);
       if (rules !== undefined) {
         // Explicit rules put the most useful discriminators nearest the root.
         for (const [key, rule] of rules) {
           if (Object.hasOwn(value, key)) {
-            yield key;
-            if (rule === strictMatcher) {
-              yield value[key];
-            } else {
-              yield* rule.keys(value[key], order);
-            }
+            keys.push(key);
+            rule.appendKeys(value[key], keys, order);
           }
         }
-      }
-      const ownKeys = Reflect.ownKeys(value);
-      if (rules !== undefined) {
         let remaining = 0;
         for (const key of ownKeys) {
           if (!rules.has(key)) {
@@ -157,13 +133,11 @@ function makeObjectMatcher(
         }
         ownKeys.length = remaining;
       }
-      yield ownKeys.length;
       if (ownKeys.length > 1) {
         ownKeys.sort((a, z) => compareOptionKeys(a, z, order));
       }
       for (const key of ownKeys) {
-        yield key;
-        yield value[key];
+        keys.push(key, value[key]);
       }
     },
   };
@@ -218,23 +192,16 @@ export function getOptionsMatcher(
   return matcher;
 }
 
+function leadingValue(options: BatchOptions, key: PropertyKey): unknown {
+  return options != null && Object.hasOwn(options, key)
+    ? (options as Record<PropertyKey, unknown>)[key]
+    : undefined;
+}
+
 interface OptionsIndex<TOptions, TEntry> extends KeyOrder {
-  byIdentity: Map<TOptions, TEntry> | null;
-  keys: BatchTupleIndex<TEntry | TEntry[]>;
-}
-
-const $$endOfOptions = Symbol("end of batch options");
-const $$missingOption = Symbol("missing leading batch option");
-
-function leadingValue(options: BatchOptions, leadingKey: PropertyKey): unknown {
-  return options != null && Object.hasOwn(options, leadingKey)
-    ? (options as Record<PropertyKey, unknown>)[leadingKey]
-    : $$missingOption;
-}
-
-function nextKey(keys: Iterator<unknown>): unknown {
-  const next = keys.next();
-  return next.done === true ? $$endOfOptions : next.value;
+  byIdentity: Map<TOptions, TEntry>;
+  keys: BatchTupleIndex<readonly unknown[]>;
+  byKeys: Map<readonly unknown[], TEntry | TEntry[]>;
 }
 
 /**
@@ -248,6 +215,10 @@ export class BatchOptionsIndex<
   TResult,
 > {
   private first: BatchFamily<TOptions, TKeyset, TResult> | null = null;
+  private byLeadingKey: Map<
+    unknown,
+    BatchFamily<TOptions, TKeyset, TResult>
+  > | null = null;
   private index: OptionsIndex<
     TOptions,
     BatchFamily<TOptions, TKeyset, TResult>
@@ -281,104 +252,75 @@ export class BatchOptionsIndex<
       return (this.first = this.createFamily(options));
     }
 
-    let index = this.index;
-    const identical = index?.byIdentity?.get(options);
-    if (identical !== undefined) {
-      return identical;
-    }
-    if (index === null && first.options === options) {
-      return first;
-    }
-
+    // Save the first family for each distinct strict value. If another
+    // family shares its value, use the usual structural index for the rest.
     const { leadingKey } = this.matcher;
-    const value =
-      leadingKey === undefined ? undefined : leadingValue(options, leadingKey);
+    if (leadingKey !== undefined && first.options !== options) {
+      const key = leadingValue(options, leadingKey);
+      if (key !== leadingValue(first.options, leadingKey)) {
+        const byLeadingKey = (this.byLeadingKey ??= new Map());
+        const entry = byLeadingKey.get(key);
+        if (entry === undefined) {
+          const family = this.createFamily(options);
+          byLeadingKey.set(key, family);
+          return family;
+        } else if (this.matcher.matches(entry.options, options)) {
+          return entry;
+        }
+      }
+    }
+    let index = this.index;
     if (index === null) {
-      const firstValue =
-        leadingKey === undefined
-          ? undefined
-          : leadingValue(first.options, leadingKey);
-      if (
-        (leadingKey === undefined || firstValue === value) &&
-        this.matcher.matches(first.options, options)
-      ) {
+      if (this.matcher.matches(first.options, options)) {
         return first;
       }
       // Most executors have just one family. Build the index on the first miss.
-      // A branch with a strict leading key can find its family directly.
       index = {
         symbolOrder: null,
-        byIdentity: leadingKey === undefined ? new Map() : null,
+        byIdentity: new Map(),
         keys: new Map(),
+        byKeys: new Map(),
       };
-      const firstKey =
-        leadingKey === undefined
-          ? nextKey(this.matcher.keys(first.options, index))
-          : firstValue;
-      index.byIdentity?.set(first.options, first);
-      index.keys.set(firstKey, first);
+      const firstKey = this.getKey(index, first.options);
+      index.byIdentity.set(first.options, first);
+      index.byKeys.set(firstKey, first);
       this.index = index;
     }
 
-    let keys: Iterator<unknown> | undefined;
-    let node = index.keys;
-    let previousKeys: Iterator<unknown> | undefined;
-    for (let depth = 0; ; depth++) {
-      // A strict discriminator can be read directly on the first branch.
-      const key =
-        depth === 0 && leadingKey !== undefined
-          ? value
-          : nextKey((keys ??= this.matcher.keys(options, index)));
-      const bucket = node.get(key);
-      if (bucket === undefined) {
-        const entry = this.createFamily(options);
-        node.set(key, entry);
-        if (leadingKey === undefined || depth > 0) {
-          index.byIdentity?.set(options, entry);
-        }
-        return entry;
-      } else if (bucket instanceof Map) {
-        node = bucket;
-      } else if (Array.isArray(bucket)) {
-        for (const entry of bucket) {
-          if (this.matcher.matches(entry.options, options)) {
-            return entry;
-          }
-        }
-        const entry = this.createFamily(options);
-        bucket.push(entry);
-        index.byIdentity?.set(options, entry);
-        return entry;
-      } else if (
-        previousKeys === undefined &&
-        this.matcher.matches(bucket.options, options)
-      ) {
-        return bucket;
-      } else {
-        if (key === $$endOfOptions) {
-          // Key components can collide even when the options do not match.
-          const entry = this.createFamily(options);
-          node.set(key, [bucket, entry]);
-          index.byIdentity?.set(options, entry);
+    const identical = index.byIdentity.get(options);
+    if (identical !== undefined) {
+      return identical;
+    }
+    const key = this.getKey(index, options);
+    const bucket = index.byKeys.get(key);
+    if (Array.isArray(bucket)) {
+      for (const entry of bucket) {
+        if (this.matcher.matches(entry.options, options)) {
           return entry;
         }
-        if (previousKeys === undefined) {
-          // Cache identities once this family needs a structural lookup.
-          (index.byIdentity ??= new Map()).set(bucket.options, bucket);
-          // A leaf keeps its family. Matching components stay stable, so we
-          // can replay its prefix only when another family needs this branch.
-          previousKeys = this.matcher.keys(bucket.options, index);
-          // The iterator starts after the direct discriminator, if present.
-          const consumed = leadingKey === undefined ? depth + 1 : depth;
-          for (let i = 0; i < consumed; i++) {
-            previousKeys.next();
-          }
-        }
-        const children: typeof node = new Map();
-        children.set(nextKey(previousKeys), bucket);
-        node.set(key, children);
-        node = children;
       }
+    } else if (
+      bucket !== undefined &&
+      this.matcher.matches(bucket.options, options)
+    ) {
+      return bucket;
     }
+    const entry = this.createFamily(options);
+    index.byIdentity.set(options, entry);
+    if (Array.isArray(bucket)) {
+      bucket.push(entry);
+    } else {
+      index.byKeys.set(key, bucket === undefined ? entry : [bucket, entry]);
+    }
+    return entry;
+  }
+
+  private getKey(
+    index: OptionsIndex<TOptions, BatchFamily<TOptions, TKeyset, TResult>>,
+    options: TOptions,
+  ) {
+    const keys: unknown[] = [];
+    this.matcher.appendKeys(options, keys, index);
+    return internBatchTuple(index.keys, keys);
   }
 }
