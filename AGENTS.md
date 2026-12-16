@@ -71,6 +71,8 @@ into 4 main categories based on the root folders, each of which have a
   [performance review skill](.skills/crystal-performance-review/SKILL.md).
 - For branch reviews and follow-up findings, use the
   [regression review skill](.skills/crystal-regression-review/SKILL.md).
+- When preparing a PR for review, use the
+  [test cleanup skill](.skills/crystal-test-cleanup/SKILL.md).
 
 ## Always Allowed
 
