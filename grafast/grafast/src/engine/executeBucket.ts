@@ -707,10 +707,7 @@ export function executeBucket(
                   // End "f2b3b1b3" block
                 } else if (forceIndexValue === undefined) {
                   const depVal = depExecutionVal.at(dataIndex);
-                  if (
-                    (flags & FLAG_ERROR) === FLAG_ERROR &&
-                    (bucket.flagUnion & FLAG_ERROR) === FLAG_ERROR
-                  ) {
+                  if ((flags & FLAG_ERROR) === FLAG_ERROR) {
                     if (step._isUnary) {
                       // COPY the unary value
                       bucket.store.set(step.id, depExecutionVal);
