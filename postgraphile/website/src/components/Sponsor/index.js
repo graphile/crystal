@@ -54,6 +54,7 @@ export default function Sponsor({
       <LinkTo href={href} name={name} />
       {crowdfund ? (
         <div className={styles.crowdfund}>
+          <strong>+</strong>{" "}
           <img
             src="/img/crowdfund/memory/speedometer.svg"
             width="24"
@@ -61,7 +62,7 @@ export default function Sponsor({
             alt=""
             style={{ verticalAlign: "middle" }}
           />{" "}
-          Crowdfund sponsor
+          Memory Crowdfunder
         </div>
       ) : null}
     </div>

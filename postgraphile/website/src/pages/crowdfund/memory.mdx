@@ -43,6 +43,7 @@ import styles from "./memory.module.css";
   <Sponsor
     name="Constructive"
     avatar="/images/sponsors/constructive.svg"
+    href="https://constructive.io"
     business
   />
 </Sponsors>
@@ -76,7 +77,8 @@ independent benchmarks, improvements included:
 {
 
 <p className={styles.note}>
-  Measured independently by Constructive, see more in our{" "}
+  Measured independently by Constructive using multi-tenant PostgreSQL schemas.
+  See more in our{" "}
   <a href="../../news/2026-12-14-v5.3-published.mdx">
     v5.3 release announcement
   </a>
@@ -111,10 +113,10 @@ builds about 16x faster. Every PostGraphile user gets that for free.”
 </figure>
 </section>
 
-<section className={styles.section} aria-labelledby="roadmap">
-<h2 className="" id="roadmap">Crowdfund goals</h2>
+<section className={styles.section} aria-labelledby="goals">
+<h2 className="" id="goals">Crowdfund goals</h2>
 
-Initial contributions to this crowdfund have already enabled substantial improvements to PostGraphile. We’re now turning our attention to the costs associated with planning and executing GraphQL operations. Further contributions will determine how much development time we can dedicate to this work.
+Initial contributions to this crowdfund have already enabled substantial improvements to PostGraphile, particularly in multi-tenant use cases. Our next goal is to bring similar benefits to a much wider range of PostGraphile and Gra<em>fast</em> applications. Further contributions will determine how much development time we can dedicate to this work.
 
 <div className={styles.roadmap}>
 <div className={styles.delivered}>
@@ -128,8 +130,8 @@ Our new approach to introspection substantially reduces memory usage and schema 
 </div>
 <div className={styles.funded}>
 <div>
-<span className={styles.status}>Initial funding secured - further funding welcomed!</span>
-<h3>More cached plans, fewer runloop pauses</h3>
+<span className={styles.status}>Initial funding secured - additional funding is critical!</span>
+<h3>More cached plans, less garbage collection</h3>
 
 Caching too many operation plans can lead to lengthy garbage collection pauses, whilst caching too few means operations must be planned repeatedly. Both can stall the Node.js runloop, delaying other requests.
 
@@ -163,7 +165,7 @@ By substantially reducing the memory footprint and number of JavaScript objects 
   <figcaption>
     <div className={styles.runloopLegend}>
       <span>Processing requests</span>
-      <span>Runloop pauses</span>
+      <span>Garbage collection</span>
     </div>
     <div>Illustration of the intended improvements.</div>
   </figcaption>
@@ -232,7 +234,7 @@ Contributions can be made through [GitHub Sponsors](https://github.com/sponsors/
 
 ### Will my company be recognized for its contribution?
 
-With your permission, we'll recognize your company's contribution on this crowdfund page. Existing sponsors featured on our sponsors page will also have their involvement in the crowdfund highlighted, and businesses making substantial one-off contributions may qualify for prominent logo placement.
+With your permission, we'll recognize your company's contribution on this crowdfund page. Existing sponsors featured on our sponsors page will also have their involvement in the crowdfund highlighted, and businesses making a one-off contribution of USD $3,000 or more will also be recognized alongside our featured sponsors, with a large logo on our main sponsors page for one year.
 
 </section>
 
