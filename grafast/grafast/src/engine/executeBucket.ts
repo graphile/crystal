@@ -734,6 +734,11 @@ export function executeBucket(
                   } else if (i === 0) {
                     firstDependencyValue = depVal;
                   } else {
+                    if (isDev === true && i !== 1) {
+                      throw new Error(
+                        `GrafastInternalError<5202a2e5-f028-416e-8201-60f31ae47604>: Expected an argument array for dependency ${i} of ${step}`,
+                      );
+                    }
                     secondDependencyValue = depVal;
                   }
                 }
