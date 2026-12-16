@@ -1,5 +1,28 @@
 # @dataplan/pg
 
+## 1.3.1
+
+### Patch Changes
+
+- [#3306](https://github.com/graphile/crystal/pull/3306)
+  [`788c800`](https://github.com/graphile/crystal/commit/788c8009bf5c93877570d4c6df7a54b879012499)
+  Thanks [@benjie](https://github.com/benjie)! - Making the order of a
+  PgSelectStep request unique no longer adds redundant columns to the
+  `ORDER BY`.
+- Updated dependencies
+  [[`d193c86`](https://github.com/graphile/crystal/commit/d193c863beb96bfd88e692684f669c423e7c07ac),
+  [`34f3d66`](https://github.com/graphile/crystal/commit/34f3d66eeb3a2ba190221da5c62e4934e30e35d8),
+  [`c205b73`](https://github.com/graphile/crystal/commit/c205b73f814c42a8b38a28191b0e080802a86fbb),
+  [`da38a8e`](https://github.com/graphile/crystal/commit/da38a8e7384ac7dcf49f78c65d6031ac65f6344c),
+  [`e01ec2d`](https://github.com/graphile/crystal/commit/e01ec2dce61d1c2c8397eb27eb668b8fac9a177c),
+  [`6d01236`](https://github.com/graphile/crystal/commit/6d012362c56c127a08490899cb200f3257201805),
+  [`4a11f0b`](https://github.com/graphile/crystal/commit/4a11f0bde7ed1de29198a352fbee58139e38b8c7),
+  [`1076ba7`](https://github.com/graphile/crystal/commit/1076ba70caa09f1a9e13ac2b4348d3e2c00c493f),
+  [`de94869`](https://github.com/graphile/crystal/commit/de948693399e4c0d30a417ccb135b61da0607814),
+  [`86d2857`](https://github.com/graphile/crystal/commit/86d285727160b506b602d3c5e6da574651f5faa2),
+  [`ea510eb`](https://github.com/graphile/crystal/commit/ea510ebc798bd0d3a46ba9aeb4e6bfd4e11f91c2)]:
+  - grafast@1.3.1
+
 ## 1.3.0
 
 ### Minor Changes
