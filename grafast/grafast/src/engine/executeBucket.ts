@@ -557,6 +557,10 @@ export function executeBucket(
       const allStepsLength = _allSteps.length;
       const stateByStep: {
         extra: UnbatchedExecutionExtra;
+        /**
+         * We optimize dependencyCount = 0, 1 and 2 such that this array
+         * doesn't get allocated. We only create the array for >= 3 deps.
+         */
         stepArgs: [UnbatchedExecutionExtra, ...unknown[]] | null;
         batchResult: BatchExecutionValue | null;
         // Each dependency keeps the same execution value across rows of this phase.
@@ -643,6 +647,10 @@ export function executeBucket(
             const dependencyCount = dependencies.length;
             const { extra, stepArgs, batchResult, dependencyValues } =
               stateByStep[allStepsIndex];
+
+            // Remember: we only allocate the `stepArgs` list for >2
+            // dependencies; otherwise we just store them in local variables to
+            // avoid the extra array allocation.
             let firstDependencyValue: any;
             let secondDependencyValue: any;
             let forceIndexValue: Error | null | undefined = undefined;
@@ -735,6 +743,7 @@ export function executeBucket(
                     firstDependencyValue = depVal;
                   } else {
                     if (isDev === true && i !== 1) {
+                      // for i >= 2 (depCount >= 3), stepArgs should be set
                       throw new Error(
                         `GrafastInternalError<5202a2e5-f028-416e-8201-60f31ae47604>: Expected an argument array for dependency ${i} of ${step}`,
                       );
