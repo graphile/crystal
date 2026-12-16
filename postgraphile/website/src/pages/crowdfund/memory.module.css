@@ -99,10 +99,35 @@
   padding: 0;
   margin: 0 0 1rem;
   color: inherit;
+  font-size: 1.2rem;
 }
 
 .testimonial blockquote p {
   text-align: left;
+}
+
+.testimonial blockquote p + p {
+  margin-top: 1rem;
+}
+
+.testimonialQuote > p:first-of-type::before,
+.testimonialQuote > p:last-of-type::after {
+  display: inline;
+  color: var(--ifm-color-primary);
+  font-size: 2em;
+  line-height: 0;
+  vertical-align: -0.3em;
+}
+
+.testimonialQuote > p:first-of-type::before {
+  content: "“";
+  display: inline-block;
+  width: 0.6em;
+  margin-left: -0.6em;
+}
+
+.testimonialQuote > p:last-of-type::after {
+  content: "”";
 }
 
 .testimonial figcaption {

@@ -93,11 +93,11 @@ independent benchmarks show:
 }
 
 <figure className={styles.testimonial}>
-<blockquote>
+<blockquote className={styles.testimonialQuote}>
 
-“<strong>Funding open source pays off for everyone</strong>. We backed Benjie’s work on
+<strong>Funding open source pays off for everyone</strong>. We backed Benjie’s work on
 multipass, and the results speak for themselves: 89% less memory and schema
-builds about 16x faster. Every PostGraphile user gets that for free.”
+builds about 16x faster. Every PostGraphile user gets that for free.
 
 </blockquote>
 <figcaption className={testimonialStyles.credit}>
@@ -210,6 +210,31 @@ Investigate whether operation planning can take place without interrupting the p
 </div>
 </div>
 </div>
+
+<figure className={styles.testimonial}>
+<blockquote className={styles.testimonialQuote}>
+
+I have a plan to significantly reduce the memory usage of Grafast and, by extension, PostGraphile; but it will involve significant re-architecture. Fortunately, <strong>it shouldn't need a semver major release</strong>. The aim: drastically increase the number of plans that fit - and reduce the number of objects - in memory: less GC / planning, lower latency, higher performance, and lower server bills.
+
+With enough support I hope to remove planning from the main runloop, massively improve startup and execution time, and more. But I can’t achieve all of this without your support. <strong>Help us to save you money on your server bills, and delight your users with lower latency higher performance experiences</strong>: back this project today!
+
+</blockquote>
+<figcaption className={testimonialStyles.credit}>
+<div className={testimonialStyles.creditAvatar}>
+  <img
+    src="https://github.com/Benjie.png"
+    alt=""
+    className={styles.testimonialAvatar}
+  />
+</div>
+<div className={testimonialStyles.creditAuthorDetails}>
+<strong>Benjie, Gra<em>fast</em> inventor and PostGraphile maintainer</strong>
+<span className={testimonialStyles.creditTitle}>
+
+</span>
+</div>
+</figcaption>
+</figure>
 
 </section>
 
