@@ -5,7 +5,7 @@ import styles from "./styles.module.css";
 
 export const fundingUrl =
   "https://github.com/sponsors/benjie?metadata_campaign=memory-crowdfund&metadata_source=postgraphile";
-export const contactUrl = "/contact/";
+export const contactUrl = "/contact";
 
 export default function MemoryBanner({
   primaryLink = fundingUrl,
