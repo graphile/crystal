@@ -1,3 +1,4 @@
+import { noop } from "../dev.ts";
 import type { BatchExecutor } from "../interfaces.ts";
 import { arraysMatch, isPojo } from "../utils.ts";
 import type { BatchFamily, BatchOptions } from "./batchInterfaces.ts";
@@ -31,6 +32,11 @@ const strictMatcher: OptionsMatcher = {
   },
 };
 
+const ignoreMatcher: OptionsMatcher = {
+  matches: () => true,
+  appendKeys: noop,
+};
+
 const $$scalar = Symbol("non-structural batch option");
 
 const tupleMatcher: OptionsMatcher = {
@@ -44,6 +50,57 @@ const tupleMatcher: OptionsMatcher = {
         keys.push(value[i]);
       }
     } else {
+      keys.push($$scalar, value);
+    }
+  },
+};
+
+function assertDeepScalar(value: unknown): void {
+  if (
+    value != null &&
+    (typeof value === "object" || typeof value === "function")
+  ) {
+    throw new Error(
+      'The "deep" batch option rule requires arrays, plain objects, or primitive values.',
+    );
+  }
+}
+
+const deepMatcher: OptionsMatcher = {
+  matches(left, right) {
+    if (left === right) {
+      return true;
+    } else if (left == null || right == null || typeof left !== "object") {
+      return false;
+    } else if (Array.isArray(left)) {
+      if (!Array.isArray(right)) {
+        return false;
+      }
+      const l = left.length;
+      if (l !== right.length) {
+        return false;
+      }
+      for (let i = 0; i < l; i++) {
+        if (!deepMatcher.matches(left[i], right[i])) {
+          return false;
+        }
+      }
+      return true;
+    } else {
+      return deepRecordMatcher.matches(left, right);
+    }
+  },
+  appendKeys(value, keys, order) {
+    if (Array.isArray(value)) {
+      const l = value.length;
+      keys.push(l);
+      for (let i = 0; i < l; i++) {
+        deepMatcher.appendKeys(value[i], keys, order);
+      }
+    } else if (isPojo(value)) {
+      deepRecordMatcher.appendKeys(value, keys, order);
+    } else {
+      assertDeepScalar(value);
       keys.push($$scalar, value);
     }
   },
@@ -81,6 +138,7 @@ function isOptionsObject(
 
 function makeObjectMatcher(
   rules?: Map<PropertyKey, OptionsMatcher>,
+  defaultRule = strictMatcher,
 ): OptionsMatcher {
   const leadingRule = rules?.entries().next().value;
   const leadingPropertyKey = leadingRule?.[0];
@@ -106,7 +164,7 @@ function makeObjectMatcher(
         if (!Object.hasOwn(right, key)) {
           return false;
         }
-        const rule = rules?.get(key) ?? strictMatcher;
+        const rule = rules?.get(key) ?? defaultRule;
         if (!rule.matches(left[key], right[key])) {
           return false;
         }
@@ -139,19 +197,29 @@ function makeObjectMatcher(
       if (ownKeys.length > 1) {
         ownKeys.sort((a, z) => compareOptionKeys(a, z, order));
       }
-      for (const key of ownKeys) {
-        keys.push(key, value[key]);
+      if (defaultRule === strictMatcher) {
+        for (const key of ownKeys) {
+          keys.push(key, value[key]);
+        }
+      } else {
+        for (const key of ownKeys) {
+          keys.push(key);
+          defaultRule.appendKeys(value[key], keys, order);
+        }
       }
     },
   };
 }
 
 const recordMatcher = makeObjectMatcher();
+const deepRecordMatcher = makeObjectMatcher(undefined, deepMatcher);
 
 interface OptionsMatchDescriptor {
   readonly [key: PropertyKey]:
     | "strict"
+    | "ignore"
     | "tuple"
+    | "deep"
     | "record"
     | OptionsMatchDescriptor
     | undefined;
@@ -165,10 +233,14 @@ function compileOptionsMatch(
     const rule = descriptor[key];
     if (rule === "tuple") {
       rules.set(key, tupleMatcher);
+    } else if (rule === "deep") {
+      rules.set(key, deepMatcher);
     } else if (rule === "record") {
       rules.set(key, recordMatcher);
     } else if (rule === "strict") {
       rules.set(key, strictMatcher);
+    } else if (rule === "ignore") {
+      rules.set(key, ignoreMatcher);
     } else if (isPojo(rule)) {
       rules.set(key, compileOptionsMatch(rule));
     } else if (rule !== undefined) {

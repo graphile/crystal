@@ -75,6 +75,7 @@ import type {
   PgExecutorMutationOptions,
   PgExecutorOptions,
   WithPgClient,
+  WithPgClientOptions,
 } from "./executor.ts";
 import { PgExecutor } from "./executor.ts";
 import { PgBooleanFilter } from "./filters/pgBooleanFilter.ts";
@@ -134,6 +135,7 @@ import {
   withSuperuserPgClientFromPgService,
 } from "./pgServices.ts";
 import { PgContextPlugin } from "./plugins/PgContextPlugin.ts";
+import { makeWithSharedPgClient, withSharedPgClient } from "./sharedClient.ts";
 import {
   pgClassExpression,
   PgClassExpressionStep,
@@ -334,6 +336,7 @@ export type {
   PlanByUniques,
   SideEffectWithPgClientStepCallback,
   WithPgClient,
+  WithPgClientOptions,
 };
 export {
   assertPgClassSingleStep,
@@ -353,6 +356,7 @@ export {
   pgResourceOptions as makePgResourceOptions,
   makeRegistry,
   makeRegistryBuilder,
+  makeWithSharedPgClient,
   PgBooleanFilter,
   pgClassExpression,
   PgClassExpressionStep,
@@ -401,6 +405,7 @@ export {
   withPgClient,
   withPgClientFromPgService,
   withPgClientTransaction,
+  withSharedPgClient,
   withSuperuserPgClientFromPgService,
 };
 
@@ -419,6 +424,8 @@ exportAsMany("@dataplan/pg", {
   sqlValueWithCodec,
   makeRegistryBuilder,
   makeRegistry,
+  makeWithSharedPgClient,
+  withSharedPgClient,
   pgResourceOptions,
   TYPES,
   LIST_TYPES,
@@ -470,6 +477,12 @@ exportAsMany("@dataplan/pg", {
   PgContextPlugin,
 });
 
+export type {
+  SharedPgClient,
+  SharedPgClientAdaptor,
+  SharedPgClientOptions,
+  WithSharedPgClient,
+} from "./sharedClient.ts";
 export { version } from "./version.ts";
 
 declare global {
@@ -483,6 +496,9 @@ declare global {
 
       adaptor: PgAdaptor<TAdaptor>;
       adaptorSettings?: GraphileConfig.PgAdaptors[TAdaptor]["adaptorSettings"];
+
+      /** Shared borrower reservation and acquisition timeouts. */
+      sharedClientOptions?: import("./sharedClient.ts").SharedPgClientOptions;
 
       /** The key on 'context' where the withPgClient function will be sourced */
       withPgClientKey: KeysOfType<

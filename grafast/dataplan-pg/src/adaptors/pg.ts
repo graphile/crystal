@@ -29,9 +29,11 @@ import type {
   PgNotice,
   PgRaiseSeverity,
   WithPgClient,
+  WithPgClientOptions,
 } from "../executor.ts";
 import type { MakePgServiceOptions } from "../interfaces.ts";
 import type { PgAdaptor } from "../pgServices.ts";
+import { getPgClientSlots } from "./pgClientSlots.ts";
 
 declare global {
   namespace Grafast {
@@ -114,7 +116,13 @@ function newNodePostgresPgClient(
   };
   return {
     rawClient: pgClient,
-    withTransaction(callback) {
+    withTransaction(callback, options) {
+      if (
+        options?.savepoint === false &&
+        (txLevel > 0 || alreadyInTransaction)
+      ) {
+        return callback(this);
+      }
       // Transactions always queue; creating queue if need be
       return addToQueue(async () => {
         if (txLevel === 0 && !alreadyInTransaction) {
@@ -266,7 +274,9 @@ async function makeNodePostgresWithPgClient_inner<T>(
   callback: (client: NodePostgresPgClient) => T | Promise<T>,
   alwaysQueue: boolean,
   alreadyInTransaction: boolean,
+  options?: WithPgClientOptions,
 ) {
+  const signal = options?.signal;
   /** Transaction level; 0 = no transaction; 1 = begin; 2,... = savepoint */
 
   // PERF: under what situations is this actually required? We added it to
@@ -278,6 +288,7 @@ async function makeNodePostgresWithPgClient_inner<T>(
     await pgClient[$$queue];
   }
 
+  signal?.throwIfAborted();
   return (pgClient[$$queue] = (async () => {
     try {
       // If there's pgSettings; create a transaction and set them, otherwise no transaction needed
@@ -301,10 +312,12 @@ async function makeNodePostgresWithPgClient_inner<T>(
           text: alreadyInTransaction ? "savepoint tx" : "begin",
         });
         try {
+          signal?.throwIfAborted();
           await pgClient.query({
             text: "select set_config(key, value, true) from unnest($1::text[], $2::text[]) as settings(key, value)",
             values: [keys, values],
           });
+          signal?.throwIfAborted();
           const client = newNodePostgresPgClient(
             pgClient,
             1,
@@ -345,36 +358,48 @@ async function makeNodePostgresWithPgClient_inner<T>(
 export function makePgAdaptorWithPgClient(
   pool: Pool,
   release: () => PromiseOrDirect<void> = () => {},
+  settings?: Pick<PgAdaptorSettings, "sharedClientPercentage">,
 ): WithPgClient<NodePostgresPgClient> {
-  const withPgClient: WithPgClient<NodePostgresPgClient> = async (
+  const checkout: WithPgClient<NodePostgresPgClient> = async (
     pgSettings,
     callback,
+    options,
   ) => {
+    options?.signal?.throwIfAborted();
     const pgClient = await pool.connect();
-    if (!pgClient[$$isSetup]) {
-      pgClient[$$isSetup] = true;
-      if (!DONT_DISABLE_JIT) {
-        // We don't actually disable JIT, it's the optimization that's expensive so we disable that.
-        pgClient.query("set jit_optimize_above_cost = -1;").catch((e) => {
-          console.error(
-            `Error occurred applying @dataplan/pg global Postgres settings: ${e}`,
-          );
-        });
-      }
-    }
     try {
+      options?.signal?.throwIfAborted();
+      if (!pgClient[$$isSetup]) {
+        pgClient[$$isSetup] = true;
+        if (!DONT_DISABLE_JIT) {
+          // We don't actually disable JIT, it's the optimization that's expensive so we disable that.
+          pgClient.query("set jit_optimize_above_cost = -1;").catch((e) => {
+            console.error(
+              `Error occurred applying @dataplan/pg global Postgres settings: ${e}`,
+            );
+          });
+        }
+      }
       return await makeNodePostgresWithPgClient_inner(
         pgClient,
         pgSettings,
         callback,
         false,
         false,
+        options,
       );
     } finally {
       // NOTE: have decided not to `RESET ALL` here; otherwise timezone,jit,etc will reset
       pgClient.release();
     }
   };
+
+  const slots = getPgClientSlots(pool, settings?.sharedClientPercentage);
+  const withPgClient: WithPgClient<NodePostgresPgClient> = (
+    pgSettings,
+    callback,
+    options,
+  ) => slots.withSlot(options, () => checkout(pgSettings, callback, options));
 
   let released = false;
   const releaseOnce = () => {
@@ -406,9 +431,10 @@ export function makeWithPgClientViaPgClientAlreadyInTransaction(
     );
   }
   const release = () => {};
-  const withPgClient: WithPgClient<NodePostgresPgClient> = async (
+  const checkout: WithPgClient<NodePostgresPgClient> = async (
     pgSettings,
     callback,
+    options,
   ) => {
     return makeNodePostgresWithPgClient_inner(
       pgClient,
@@ -417,8 +443,16 @@ export function makeWithPgClientViaPgClientAlreadyInTransaction(
       // Ensure only one withPgClient can run at a time, since we only have on pgClient.
       true,
       alreadyInTransaction,
+      options,
     );
   };
+
+  const slots = getPgClientSlots(pgClient);
+  const withPgClient: WithPgClient<NodePostgresPgClient> = (
+    pgSettings,
+    callback,
+    options,
+  ) => slots.withSlot(options, () => checkout(pgSettings, callback, options));
 
   let released = false;
   const releaseOnce = () => {
@@ -446,6 +480,8 @@ export interface PgAdaptorSettings extends CommonPgAdaptorAndServiceSettings {
 }
 
 interface CommonPgAdaptorAndServiceSettings {
+  /** Maximum percentage of non-listener connections available for shared checkouts. */
+  sharedClientPercentage?: number;
   pool?: Pool;
   poolConfig?: Omit<PoolConfig, "connectionString">;
   connectionString?: string;
@@ -464,7 +500,11 @@ export function createWithPgClient(
 ): WithPgClient<NodePostgresPgClient> {
   if (variant === "SUPERUSER") {
     if (options.superuserPool) {
-      return makePgAdaptorWithPgClient(options.superuserPool);
+      return makePgAdaptorWithPgClient(
+        options.superuserPool,
+        undefined,
+        options,
+      );
     } else if (options.superuserPoolClient) {
       return makeWithPgClientViaPgClientAlreadyInTransaction(
         options.superuserPoolClient,
@@ -476,12 +516,12 @@ export function createWithPgClient(
         connectionString: options.superuserConnectionString,
       });
       const release = () => pool.end();
-      return makePgAdaptorWithPgClient(pool, release);
+      return makePgAdaptorWithPgClient(pool, release, options);
     }
     // Otherwise, fall through to default handling
   }
   if (options.pool != null) {
-    return makePgAdaptorWithPgClient(options.pool);
+    return makePgAdaptorWithPgClient(options.pool, undefined, options);
   } else if (options.poolClient) {
     return makeWithPgClientViaPgClientAlreadyInTransaction(
       options.poolClient,
@@ -493,7 +533,7 @@ export function createWithPgClient(
       connectionString: options.connectionString,
     });
     const release = () => pool.end();
-    return makePgAdaptorWithPgClient(pool, release);
+    return makePgAdaptorWithPgClient(pool, release, options);
   }
 }
 
@@ -523,9 +563,11 @@ export class PgSubscriber<
   private eventEmitter = new EventEmitter();
   private alive = true;
   private pool: Pool;
+  private readonly releaseListenerSlot: () => void;
 
   constructor(pool: Pool) {
     this.pool = pool;
+    this.releaseListenerSlot = getPgClientSlots(pool).reserveListener();
   }
 
   private recordNotification = (notification: Notification): void => {
@@ -766,6 +808,7 @@ export class PgSubscriber<
   public release(): void {
     if (this.alive) {
       this.alive = false;
+      this.releaseListenerSlot();
       for (const topic of Object.keys(this.topics)) {
         for (const asyncIterableIterator of this.topics[topic]!) {
           if (asyncIterableIterator.return) {
@@ -900,6 +943,7 @@ export function makePgService(
       adaptorSettings: {
         pool,
         superuserPool,
+        sharedClientPercentage: options.sharedClientPercentage,
       },
       async release() {
         // Release in reverse order

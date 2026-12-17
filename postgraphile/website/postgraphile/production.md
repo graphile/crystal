@@ -46,6 +46,33 @@ plugin is recommended, as it results in a much leaner schema that doesn't
 contain functionality that you can't actually use. You can, however, disable it
 via `disablePlugins: ['PgRBACPlugin']`.
 
+## Connection pool size
+
+PostGraphile requires a pool of at least four connections to support all
+features. Typical deployments use 10–100 connections. Smaller pools risk
+deadlocks and acquisition timeouts. With a single connection, disable
+subscriptions, streaming and watch mode.
+
+The `pg` adaptor's `makePgService({ sharedClientPercentage })` option defaults
+to 80. The adaptor reserves one connection per configured `PgSubscriber`.
+Watch mode and GraphQL subscriptions use the same subscriber for a service.
+Of the remaining connections, the configured percentage can serve shared
+checkouts, rounded down with a minimum of one. Services using the same pool
+share this limit. If they specify different percentages, the lowest applies.
+Dedicated checkouts can use any available connection.
+
+A borrower's `idleReservationMs` defaults to 5,000 ms. After that interval it
+keeps its checkout until another shared checkout needs the capacity. While a
+request is waiting, the adaptor checks for expired reservations every 100 ms.
+`acquisitionTimeoutMs` controls how long a borrower waits and also defaults to
+5,000 ms. Set these two options on the service's `sharedClientOptions` object.
+
+Within that pool-wide budget, each executor context can use up to three shared
+connections for concurrent reads. Set `gather.pgExecutorMaxClientQueues` to
+change this limit. Reads with a matching affinity, prepared statement name or
+SQL signature prefer the same connection. If a connection becomes idle while
+another checkout is pending, waiting work can use the idle connection.
+
 ## Database Latency
 
 PostGraphile needs to issue queries to your database. For a transaction this

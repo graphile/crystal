@@ -1,4 +1,12 @@
-import type { PgClient, WithPgClient } from "./executor.ts";
+import type {
+  PgClient,
+  WithPgClient,
+  WithPgClientOptions,
+} from "./executor.ts";
+import {
+  sharedClientDefaults,
+  type SharedPgClientAdaptor,
+} from "./sharedClient.ts";
 
 type PromiseOrDirect<T> = T | PromiseLike<T>;
 
@@ -6,7 +14,7 @@ type PromiseOrDirect<T> = T | PromiseLike<T>;
 export interface PgAdaptor<
   TAdaptor extends
     keyof GraphileConfig.PgAdaptors = keyof GraphileConfig.PgAdaptors,
-> {
+> extends SharedPgClientAdaptor<GraphileConfig.PgAdaptors[TAdaptor]["client"]> {
   createWithPgClient: (
     adaptorSettings: GraphileConfig.PgAdaptors[TAdaptor]["adaptorSettings"],
     variant?: "SUPERUSER" | string | null,
@@ -25,6 +33,17 @@ export function isPromiseLike<T>(
   t: T | Promise<T> | PromiseLike<T>,
 ): t is PromiseLike<T> {
   return t != null && typeof (t as any).then === "function";
+}
+
+/** Carry the service's borrower options and adaptor helpers through request wrappers. */
+export function registerPgServiceWithPgClient(
+  withPgClient: WithPgClient,
+  service: GraphileConfig.PgServiceConfiguration<any>,
+) {
+  sharedClientDefaults.set(withPgClient, {
+    options: service.sharedClientOptions,
+    adaptor: service.adaptor,
+  });
 }
 
 const isTest = process.env.NODE_ENV === "test";
@@ -77,6 +96,7 @@ export function getWithPgClientFromPgService<
       const originalWithPgClient = await factory(config.adaptorSettings);
       const withPgClient = ((...args) =>
         originalWithPgClient.apply(null, args)) as WithPgClient;
+      registerPgServiceWithPgClient(withPgClient, config);
       const cachedValue: PgClientBySourceCacheValue = {
         withPgClient,
         retainers: 1,
@@ -118,13 +138,15 @@ export async function withPgClientFromPgService<T>(
   config: GraphileConfig.PgServiceConfiguration,
   pgSettings: Record<string, string | undefined> | null,
   callback: (client: GraphileConfig.DataplanPgClient) => T | Promise<T>,
+  options?: WithPgClientOptions,
 ): Promise<T> {
   const withPgClientFromPgService = getWithPgClientFromPgService(config);
   const withPgClient = isPromiseLike(withPgClientFromPgService)
     ? await withPgClientFromPgService
     : withPgClientFromPgService;
   try {
-    return await withPgClient(pgSettings, callback);
+    options?.signal?.throwIfAborted();
+    return await withPgClient(pgSettings, callback, options);
   } finally {
     withPgClient.release!();
   }

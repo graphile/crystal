@@ -1,7 +1,11 @@
 import type {} from "grafast";
 
+import type { WithPgClient } from "../executor.ts";
 import type {} from "../interfaces.ts";
-import { withPgClientFromPgService } from "../pgServices.ts";
+import {
+  registerPgServiceWithPgClient,
+  withPgClientFromPgService,
+} from "../pgServices.ts";
 import { version } from "../version.ts";
 
 export const EMPTY_OBJECT: Record<string, never> = Object.freeze(
@@ -73,10 +77,10 @@ export const PgContextPlugin: GraphileConfig.Plugin = {
                 `Key '${withPgClientKey}' already set on the context; refusing to overwrite - please check your configuration.`,
               );
             }
-            contextValue[withPgClientKey] = withPgClientFromPgService.bind(
-              null,
-              pgService,
-            );
+            const withPgClient: WithPgClient = (...args) =>
+              withPgClientFromPgService(pgService, ...args);
+            registerPgServiceWithPgClient(withPgClient, pgService);
+            contextValue[withPgClientKey] = withPgClient;
           }
         }
         return next();

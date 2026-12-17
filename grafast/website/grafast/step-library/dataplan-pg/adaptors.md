@@ -49,8 +49,9 @@ not they will supply a `pgSettings` object.
 Every adaptor must give a way to build or retrieve a `withPgClient` function
 (see the adaptor documentation). This function is typically stored onto the
 GraphQL context and will be called by the resources (via the executor) at run
-time in order to communicate with the database. The function accepts two
-parameters (`pgSettings` and `callback`) and it:
+time in order to communicate with the database. Call it as
+`withPgClient(pgSettings, callback, options?)`. The adaptor manages the client
+for the duration of the callback.
 
 1. creates or retrieves a `PgClient` (see below) connected to the database,
 2. if set, applies any settings from the `pgSettings` object (creating a
@@ -60,6 +61,38 @@ parameters (`pgSettings` and `callback`) and it:
    necessary) and returns the result of the callback,
 5. on error releases the client (after rolling back the transaction if
    necessary) and raises the error.
+
+The optional `options.signal` can cancel acquisition until the callback starts.
+Wrappers should pass the options object through to the underlying provider.
+The optional `purpose` identifies a shared checkout (`"shared"`), an ordinary
+checkout (`"dedicated"` or omitted), or a connection reserved for listening
+for notifications (`"listen"`). Each adaptor sets its own capacity policy.
+
+When a shared checkout is waiting for capacity, the adaptor can call
+`options.onFull?.()` on the shared checkouts **already held** against that
+limit. The callback returns `true` when it starts releasing an idle checkout.
+The adaptor can then stop asking other holders and retry if demand persists.
+
+## Shared clients
+
+Pass the executor context containing `withPgClient` and `pgSettings` to
+`withSharedPgClient`. This works with any PostgreSQL adaptor. Each borrower
+receives a shared client with its own tracked `query` method.
+
+```ts
+import { withSharedPgClient } from "@dataplan/pg";
+
+const result = await withSharedPgClient(executorContext, (client) =>
+  client.query({ text: "select current_user" }),
+);
+```
+
+Use `makeWithSharedPgClient(executorContext)` to bind the same API to a context.
+
+Reusing the same executor context allows regular reads and `@stream` cursors
+to share a checkout. A new executor context has a separate queue, even when its
+provider and settings are identical. Pass `{ needsTransaction: true }` after
+the callback when it needs a transaction.
 
 ## PgClient
 
@@ -159,6 +192,14 @@ adaptor exports the two expected methods:
   detailing how to make requests with this adaptor.
 - `createWithPgClient(options, variant?)` - constructs a `withPgClient`
   function using this adaptor.
+
+An adaptor can optionally implement `extendSharedClient(client, source)` and
+return an object whose own methods become helpers on that borrower. The
+`source` is the adaptor client for the checkout or its requested transaction.
+Issue SQL through the supplied `client.query` so it participates in the
+borrower's transaction, idle reservation and release. The names `query` and
+`withTransaction` are reserved. When calling the factory directly, pass the
+adaptor in the executor context to infer these helpers.
 
 You can check your adaptor conforms by adding this type assertion:
 
