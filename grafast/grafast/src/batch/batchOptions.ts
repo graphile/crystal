@@ -243,7 +243,6 @@ export class BatchOptionsIndex<
       queued: null,
 
       cache: new Map(),
-      pending: new Map(),
       tupleKeyIndex: null,
       objectKeyIndexes: null,
     };

@@ -14,10 +14,34 @@ export interface PendingBatch<TKeyset, TResult> {
   keysets: TKeyset[];
 }
 
+/** Reserve undefined from cache.get() for cache misses. */
+export const $$cachedUndefined = Symbol("cached undefined");
+
+type CacheEntry<TKeyset, TResult> =
+  | PendingItem<TKeyset, TResult>
+  | TResult
+  | typeof $$cachedUndefined;
+
 /** The location of a keyset's result in an in-flight batch. */
-export interface PendingItem<TKeyset, TResult> {
-  batch: PendingBatch<TKeyset, TResult>;
-  index: number;
+export class PendingItem<TKeyset, TResult> {
+  readonly batch: PendingBatch<TKeyset, TResult>;
+  readonly #index: number;
+
+  constructor(batch: PendingBatch<TKeyset, TResult>, index: number) {
+    this.batch = batch;
+    this.#index = index;
+  }
+
+  get index() {
+    return this.#index;
+  }
+
+  // A loader can return any object, including one with batch and index fields.
+  static is<TKeyset, TResult>(
+    value: CacheEntry<TKeyset, TResult>,
+  ): value is PendingItem<TKeyset, TResult> {
+    return typeof value === "object" && value !== null && #index in value;
+  }
 }
 
 /** The canonical keyset and its pending or cached result for a tuple or object. */
@@ -36,10 +60,8 @@ export type BatchFamily<TOptions extends BatchOptions, TKeyset, TResult> = {
   /** The batch currently collecting keys, scheduled to start in a microtask. */
   queued: PendingBatch<TKeyset, TResult> | null;
 
-  /** In `strict` mode, cached results by keyset. */
-  cache: Map<TKeyset, TResult>;
-  /** In `strict` mode, the pending batch and position for each in-flight keyset. */
-  pending: Map<TKeyset, PendingItem<TKeyset, TResult>>;
+  /** In `strict` mode, each result replaces its pending item. */
+  cache: Map<TKeyset, CacheEntry<TKeyset, TResult>>;
   /**
    * In `tuple` mode, a trie keyed by tuple elements. Each entry holds the
    * canonical keyset and its pending batch or cached result.

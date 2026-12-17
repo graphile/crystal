@@ -6,6 +6,7 @@ import type {
   BatchOptions,
   PendingBatch,
 } from "./batchInterfaces.ts";
+import { $$cachedUndefined } from "./batchInterfaces.ts";
 
 export function executeBatch<TOptions extends BatchOptions, TKeyset, TResult>(
   family: BatchFamily<TOptions, TKeyset, TResult>,
@@ -35,21 +36,14 @@ export function executeBatch<TOptions extends BatchOptions, TKeyset, TResult>(
     }
     const { entries } = loadBatch;
     if (entries === null) {
-      const { cache, pending } = family;
-      const clearPending = pending.size === keyCount;
+      const { cache } = family;
       for (let i = 0; i < keyCount; i++) {
         const key = keysets[i];
         const result = loadResults[i];
-        cache.set(key, result);
-        if (!clearPending) {
-          pending.delete(key);
-        }
+        cache.set(key, result === undefined ? $$cachedUndefined : result);
         if (isPromiseLike(result)) {
           result.then(null, noop);
         }
-      }
-      if (clearPending) {
-        pending.clear();
       }
     } else {
       for (let i = 0; i < keyCount; i++) {
@@ -75,7 +69,6 @@ export function executeBatch<TOptions extends BatchOptions, TKeyset, TResult>(
     } else {
       for (const spec of keysets) {
         family.cache.delete(spec);
-        family.pending.delete(spec);
       }
     }
     deferred.reject(error);
