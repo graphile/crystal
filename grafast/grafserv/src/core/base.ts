@@ -44,7 +44,12 @@ import {
 } from "../middleware/graphql.ts";
 import type { OptionsFromConfig } from "../options.ts";
 import { optionsFromConfig } from "../options.ts";
-import { handleErrors, normalizeRequest, sleep } from "../utils.ts";
+import {
+  formatPayload,
+  normalizeRequest,
+  requestErrorOrFallback,
+  sleep,
+} from "../utils.ts";
 
 const buffer404 = Buffer.from(
   `<!doctype html><html><head><title>Not found</title></head><body><h1>Not found</h1><p>Please try again with a different URL</p></body></html>`,
@@ -613,7 +618,12 @@ function defaultMakeGetExecutionConfig(): (
             );
             releaseWaiters();
           } catch (error) {
-            releaseWaiters(error);
+            releaseWaiters(
+              requestErrorOrFallback(
+                error,
+                "Schema preparation failed without an error",
+              ),
+            );
           }
         })();
       } else {
@@ -717,7 +727,7 @@ export function convertHandlerResultToResult(
         request: { preferJSON },
       } = handlerResult;
 
-      handleErrors(payload);
+      const formatted = formatPayload(payload);
       const headers: Record<string, string> = {
         __proto__: null as never,
         ...eventStreamHeaders(dynamicOptions),
@@ -725,10 +735,10 @@ export function convertHandlerResultToResult(
         ...handlerResult.headers,
       };
       if (preferJSON && !outputDataAsString) {
-        return { type: "json", statusCode, headers, json: payload as any };
+        return { type: "json", statusCode, headers, json: formatted };
       } else {
         const buffer = Buffer.from(
-          stringifyPayload(payload as any, outputDataAsString),
+          stringifyPayload(formatted, outputDataAsString),
           "utf8",
         );
         headers["content-length"] = String(buffer.length);
@@ -753,9 +763,9 @@ export function convertHandlerResultToResult(
       const bufferIterator = mapIterator(
         iterator,
         (payload) => {
-          handleErrors(payload);
+          const formatted = formatPayload(payload);
           const payloadBuffer = Buffer.from(
-            stringifyPayload(payload as any, outputDataAsString),
+            stringifyPayload(formatted, outputDataAsString),
             "utf8",
           );
           return Buffer.concat([DIVIDE, payloadBuffer]);
@@ -877,8 +887,9 @@ export function convertHandlerResultToResult(
 }
 
 export const convertErrorToErrorResult = (
-  error: Error & { statusCode?: number },
+  reason: Error & { statusCode?: number },
 ): ErrorResult => {
+  const error: Error & { statusCode?: number } = requestErrorOrFallback(reason);
   // TODO: need to assert `error` is not a GraphQLError, that should be handled elsewhere.
   const statusCode = error.statusCode ?? 500;
   return {

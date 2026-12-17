@@ -109,7 +109,8 @@ export function transformSchema(
       ? (Object.fromEntries(
           Object.entries(args)
             .filter(
-              ([_argName, arg]) => !trimDeprecated || !arg.deprecationReason,
+              ([_argName, arg]) =>
+                !trimDeprecated || arg.deprecationReason == null,
             )
             .map(([argName, arg]) => [
               argName,
@@ -192,7 +193,7 @@ export function transformSchema(
         const config = type.toConfig();
         const values: GraphQLEnumValueConfigMap = Object.fromEntries(
           Object.entries(config.values)
-            .filter(([, v]) => !trimDeprecated || !v.deprecationReason)
+            .filter(([, v]) => !trimDeprecated || v.deprecationReason == null)
             .map(([k, v]) => [k, maybeTrimDescription(v)]),
         );
         return new GraphQLEnumType(

@@ -791,7 +791,7 @@ export function extendSchema<
                     ...(valueValue !== undefined && valueValue !== valueName
                       ? { value: valueValue }
                       : null),
-                    ...(valueDeprecationReason
+                    ...(valueDeprecationReason != null
                       ? { deprecationReason: valueDeprecationReason }
                       : null),
                     ...(valueDescription
@@ -1394,7 +1394,7 @@ export function extendSchema<
           if (arg.kind === "Argument") {
             const argName = getName(arg.name);
             const argValue = getValue(arg.value);
-            if (argumentValues[name]) {
+            if (argName in argumentValues) {
               throw new Error(
                 `Argument '${argName}' of directive '${name}' must only be used once.`,
               );
@@ -1407,7 +1407,7 @@ export function extendSchema<
           }
           return argumentValues;
         },
-        Object.create(null),
+        Object.create(null) as Record<string, any>,
       );
       directivesList.push({ directiveName: name, args: value });
       return directivesList;
@@ -1435,9 +1435,9 @@ export function extendSchema<
           const deprecationReason = deprecatedDirective?.args.reason;
           memo[name] = {
             type,
-            ...(defaultValue != null ? { defaultValue } : null),
+            ...(defaultValue !== undefined ? { defaultValue } : null),
             ...(description ? { description } : null),
-            ...(deprecationReason ? { deprecationReason } : null),
+            ...(deprecationReason != null ? { deprecationReason } : null),
           } as GraphQLArgumentConfig;
         } else {
           throw new Error(
@@ -1526,7 +1526,7 @@ export function extendSchema<
           const spec = possiblePlan ?? possibleResolver;
           const fieldSpecGenerator = (): GrafastFieldConfig<Step> => {
             return {
-              ...(deprecationReason ? { deprecationReason } : null),
+              ...(deprecationReason != null ? { deprecationReason } : null),
               ...(description ? { description } : null),
               ...(build.graphql.isObjectType(Self) && typeof spec === "function"
                 ? {

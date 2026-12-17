@@ -7,6 +7,14 @@ import type {
 
 type QueryClient = Pick<PgClient, "query">;
 
+/** Keep the rejection reason consistent for all borrowers of a failed query. */
+export function pgQueryError(cause: unknown) {
+  const hasReason = Boolean(cause);
+  return hasReason
+    ? cause
+    : new Error("PostgreSQL query failed without an error", { cause });
+}
+
 export interface SharedPgClientAdaptor<TPgClient extends PgClient = PgClient> {
   /** Build per-borrower helpers. Issue SQL through client.query. */
   extendSharedClient?(client: QueryClient, source: TPgClient): object;
@@ -177,8 +185,9 @@ async function submitQuery<TData>(
   try {
     return await query;
   } catch (e) {
-    checkout.fail(e);
-    throw e;
+    const error = pgQueryError(e);
+    checkout.fail(error);
+    throw error;
   } finally {
     tx?.queries.delete(query);
   }

@@ -4,6 +4,7 @@ hide_table_of_contents: true
 ---
 
 import clsx from "clsx";
+import Admonition from "@theme/Admonition";
 
 import Sponsor from "@site/src/components/Sponsor";
 import Sponsors from "@site/src/components/Sponsors";
@@ -20,6 +21,20 @@ import TierList from "@site/src/components/Tiers";
   to fund ongoing development on PostGraphile through sponsorship. THANK YOU!
 </h3>
 
+<p>
+  <img
+    className="crowdfund-prose-icon"
+    src="/img/crowdfund/memory/speedometer.svg"
+    width="24"
+    height="24"
+    alt=""
+    style={{ verticalAlign: "middle" }}
+  />{" "}
+  {"Special thanks to those who have also contributed to our "}
+  <Link to="/crowdfund/memory">{"memory and performance crowdfund"}</Link>
+  {"."}
+</p>
+
 {/* SPONSORS_BEGIN */}
 
 <Sponsors level="featured">
@@ -28,6 +43,7 @@ import TierList from "@site/src/components/Tiers";
     avatar="/images/sponsors/steelhead.svg"
     href="https://gosteelhead.com/"
     business
+    crowdfund
   />
   <Sponsor
     name="Outbank"
@@ -38,7 +54,9 @@ import TierList from "@site/src/components/Tiers";
   <Sponsor
     name="Constructive"
     avatar="/images/sponsors/constructive.svg"
+    href="https://constructive.io"
     business
+    crowdfund
   />
 </Sponsors>
 <Sponsors level="leaders">
@@ -83,6 +101,35 @@ import TierList from "@site/src/components/Tiers";
 </Sponsors>
 
 {/* SPONSORS_END */}
+
+<Admonition
+  type="info"
+  title="Help fund our next performance improvements"
+  icon={
+    <img
+      className="crowdfund-prose-icon"
+      src="/img/crowdfund/memory/speedometer.svg"
+      width="24"
+      height="24"
+      alt=""
+      style={{ verticalAlign: "middle" }}
+    />
+  }
+>
+  <p>
+    We’re crowdfunding development work to reduce memory usage and improve the
+    performance of PostGraphile and Gra<em>fast</em>. Both existing sponsors and
+    new contributors are encouraged to take part.
+  </p>
+  <div className="text--center">
+    <Link
+      className="button button--primary button--lg text--no-decoration"
+      to="/crowdfund/memory"
+    >
+      {"Explore the crowdfund"}
+    </Link>
+  </div>
+</Admonition>
 
 ## Sponsor tiers &amp; benefits
 

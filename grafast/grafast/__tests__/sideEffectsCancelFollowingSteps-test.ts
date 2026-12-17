@@ -4,6 +4,7 @@ import { resolvePreset } from "graphile-config";
 import { it } from "mocha";
 
 import {
+  constant,
   context,
   grafast,
   inhibitOnNull,
@@ -207,4 +208,39 @@ it("does not reuse a context access step across mutation fields", async () => {
     },
   });
   assert.deepEqual(contextValue, { number: 3 });
+});
+
+it("finishes async descendants before starting the next mutation field", async () => {
+  let completed = false;
+  const schema = makeGrafastSchema({
+    typeDefs: `
+      type Query { noop: Int }
+      type Mutation { first: Payload, second: Boolean! }
+      type Payload { value: Int }
+    `,
+    objects: {
+      Mutation: {
+        plans: {
+          first: () => constant({}),
+          second: () => sideEffect(null, () => completed),
+        },
+      },
+      Payload: {
+        plans: {
+          value: () =>
+            sideEffect(null, async () => {
+              await Promise.resolve();
+              completed = true;
+              return 1;
+            }),
+        },
+      },
+    },
+  });
+  const result = await grafast({
+    schema,
+    source: "mutation { first { value } second }",
+    resolvedPreset,
+  });
+  assert.deepEqual(result, { data: { first: { value: 1 }, second: true } });
 });

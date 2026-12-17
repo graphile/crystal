@@ -359,3 +359,26 @@ it("raises planning error from bad poly planForType", async () => {
     ],
   });
 });
+
+it("reports a falsy planning failure on its field", async () => {
+  const schema = makeGrafastSchema({
+    typeDefs: "type Query { broken: String }",
+    objects: {
+      Query: {
+        plans: {
+          broken() {
+            throw 0;
+          },
+        },
+      },
+    },
+  });
+  const result = (await grafast({
+    schema,
+    source: "{ broken }",
+  })) as ExecutionResult;
+  expect(result.data).to.deep.equal({ broken: null });
+  expect(result.errors).to.have.length(1);
+  expect(result.errors![0].path).to.deep.equal(["broken"]);
+  expect(result.errors![0].originalError?.cause).to.equal(0);
+});

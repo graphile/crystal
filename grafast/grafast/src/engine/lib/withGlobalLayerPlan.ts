@@ -102,12 +102,14 @@ export function currentFieldStreamDetails():
   const { ifStepId, initialCountStepId } = globalData_stepStreamOptions;
   return operationPlan().withRootLayerPlan(() => {
     const $obj = object({
-      if: ifStepId
-        ? operationPlan().dangerouslyGetStep(ifStepId)
-        : constant(undefined),
-      initialCount: initialCountStepId
-        ? operationPlan().dangerouslyGetStep(initialCountStepId)
-        : constant(undefined),
+      if:
+        ifStepId != null
+          ? operationPlan().dangerouslyGetStep(ifStepId)
+          : constant(undefined),
+      initialCount:
+        initialCountStepId != null
+          ? operationPlan().dangerouslyGetStep(initialCountStepId)
+          : constant(undefined),
     });
     return lambda($obj, resolveStreamDetails, true);
   });

@@ -1,5 +1,14 @@
 # graphile-config
 
+## 1.1.3
+
+### Patch Changes
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)
+  Thanks [@benjie](https://github.com/benjie)! - Stricter handling of falsy
+  values.
+
 ## 1.1.2
 
 ### Patch Changes

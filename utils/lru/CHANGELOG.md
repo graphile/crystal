@@ -1,5 +1,14 @@
 # @graphile/lru
 
+## 5.0.2
+
+### Patch Changes
+
+- [#3300](https://github.com/graphile/crystal/pull/3300)
+  [`e858595`](https://github.com/graphile/crystal/commit/e858595ef5b57521592e7ef8890fc88943f9af61)
+  Thanks [@benjie](https://github.com/benjie)! - Fix bug in LRU reset causing
+  LRU max size after reset to be 1
+
 ## 5.0.1
 
 ### Patch Changes

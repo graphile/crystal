@@ -450,6 +450,8 @@ export interface PgClass extends PgClassData {
   getOfType(): PgType | undefined;
   getOwner(): PgRoles | undefined;
   getAttributes(): PgAttribute[];
+  /** Cached names in the same order as getAttributes(). */
+  getAttributeNames(): readonly string[];
   getAttribute(
     by: { number: number } | { name: string },
   ): PgAttribute | undefined;
@@ -479,6 +481,8 @@ export interface PgIndex extends PgIndexData {
    * is an expression rather than a column.
    */
   getKeys(): Array<PgAttribute | null>;
+  /** Cached names in index order, with null for each expression. */
+  getAttributeNames(): readonly (string | null)[];
   getDescription(): string | undefined;
   getTagsAndDescription(): PgSmartTagsAndDescription;
   /** Convenience method for getTagsAndDescription().tags */
@@ -498,10 +502,19 @@ export interface PgConstraint extends PgConstraintData {
   _type: "PgConstraint";
   getNamespace(): PgNamespace | undefined;
   getClass(): PgClass | undefined;
+  /**
+   * The supporting index, if any. For foreign keys this is on the referenced
+   * table. Requires the `indexes` collection.
+   */
+  getIndex(): PgIndex | undefined;
   getAttributes(): PgAttribute[] | undefined;
+  /** Cached names in constraint order. */
+  getAttributeNames(): readonly string[] | undefined;
   getType(): PgType | undefined;
   getForeignClass(): PgClass | undefined;
   getForeignAttributes(): PgAttribute[] | undefined;
+  /** Cached names on the referenced table, in foreign key order. */
+  getForeignAttributeNames(): readonly string[] | undefined;
   getDescription(): string | undefined;
   getTagsAndDescription(): PgSmartTagsAndDescription;
   /** Convenience method for getTagsAndDescription().tags */

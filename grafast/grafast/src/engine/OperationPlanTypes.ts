@@ -13,7 +13,7 @@ import type { SelectionSetDigest } from "../graphqlCollectFields.ts";
 import type { LocationDetails, Maybe } from "../interfaces.ts";
 import type { Step } from "../step.ts";
 import type { LayerPlan, LayerPlanReasonListItemStream } from "./LayerPlan.ts";
-import type { OutputPlan } from "./OutputPlan.ts";
+import type { OutputPlan, OutputPlanTypeArray } from "./OutputPlan.ts";
 
 export type StreamDetails = {
   if: Step<boolean>;
@@ -76,6 +76,7 @@ export interface PlanSelectionSetDetails
 
 export interface PlanListItemDetails
   extends CommonPlanningDetails<GraphQLList<GraphQLOutputType>> {
+  outputPlan: OutputPlan<OutputPlanTypeArray>;
   resolverEmulation: boolean;
   selections: readonly SelectionNode[] | undefined;
   listDepth: number;

@@ -12,6 +12,7 @@ interface KeyOrder {
 /** @internal */
 interface OptionsMatcher {
   matches(left: unknown, right: unknown): boolean;
+  readonly leadingKey?: PropertyKey;
   /**
    * Appends this value's components to the flat key used to find candidate
    * batches. Nested matchers append to the same array. The index shares
@@ -139,26 +140,32 @@ function makeObjectMatcher(
   rules?: Map<PropertyKey, OptionsMatcher>,
   defaultRule = strictMatcher,
 ): OptionsMatcher {
+  const leadingRule = rules?.entries().next().value;
+  const leadingPropertyKey = leadingRule?.[0];
+  const leadingOptionsMatcher = leadingRule?.[1];
   return {
+    leadingKey:
+      leadingOptionsMatcher === strictMatcher ? leadingPropertyKey : undefined,
     matches(left, right) {
       if (left === right) {
         return true;
       } else if (
         !isOptionsObject(left) ||
+        !isOptionsObject(right) ||
         Object.getPrototypeOf(left) !== Object.getPrototypeOf(right)
       ) {
         return false;
       }
       const keys = Reflect.ownKeys(left);
-      if (keys.length !== Reflect.ownKeys(right as typeof left).length) {
+      if (keys.length !== Reflect.ownKeys(right).length) {
         return false;
       }
       for (const key of keys) {
-        if (!Object.hasOwn(right as typeof left, key)) {
+        if (!Object.hasOwn(right, key)) {
           return false;
         }
         const rule = rules?.get(key) ?? defaultRule;
-        if (!rule.matches(left[key], (right as typeof left)[key])) {
+        if (!rule.matches(left[key], right[key])) {
           return false;
         }
       }
@@ -260,6 +267,12 @@ export function getOptionsMatcher(
   return matcher;
 }
 
+function leadingValue(options: BatchOptions, key: PropertyKey): unknown {
+  return options != null && Object.hasOwn(options, key)
+    ? (options as Record<PropertyKey, unknown>)[key]
+    : undefined;
+}
+
 interface OptionsIndex<TOptions, TEntry> extends KeyOrder {
   byIdentity: Map<TOptions, TEntry>;
   keys: BatchTupleIndex<readonly unknown[]>;
@@ -277,6 +290,10 @@ export class BatchOptionsIndex<
   TResult,
 > {
   private first: BatchFamily<TOptions, TKeyset, TResult> | null = null;
+  private byLeadingKey: Map<
+    unknown,
+    BatchFamily<TOptions, TKeyset, TResult>
+  > | null = null;
   private index: OptionsIndex<
     TOptions,
     BatchFamily<TOptions, TKeyset, TResult>
@@ -310,6 +327,23 @@ export class BatchOptionsIndex<
       return (this.first = this.createFamily(options));
     }
 
+    // Save the first family for each distinct strict value. If another
+    // family shares its value, use the usual structural index for the rest.
+    const { leadingKey } = this.matcher;
+    if (leadingKey !== undefined && first.options !== options) {
+      const key = leadingValue(options, leadingKey);
+      if (key !== leadingValue(first.options, leadingKey)) {
+        const byLeadingKey = (this.byLeadingKey ??= new Map());
+        const entry = byLeadingKey.get(key);
+        if (entry === undefined) {
+          const family = this.createFamily(options);
+          byLeadingKey.set(key, family);
+          return family;
+        } else if (this.matcher.matches(entry.options, options)) {
+          return entry;
+        }
+      }
+    }
     let index = this.index;
     if (index === null) {
       if (this.matcher.matches(first.options, options)) {

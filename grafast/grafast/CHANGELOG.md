@@ -1,5 +1,79 @@
 # grafast
 
+## 1.3.0
+
+### Minor Changes
+
+- [#3257](https://github.com/graphile/crystal/pull/3257)
+  [`9043312`](https://github.com/graphile/crystal/commit/90433121721ae55ddbc58bc0671343b62369aa61)
+  Thanks [@benjie](https://github.com/benjie)! - Add (experimentally) cross-step
+  batch requests as a core feature. Previously this was left for user-space to
+  solve, `loadOne`/`loadMany` had their own solution and `pgSelect`/`pgUnionAll`
+  used their own solution... Now we've standardized a common interface for all
+  of them to use in the form of the `ExecutionDetails.batch` function passed to
+  Step execute methods.
+
+  We then rewrote the aforementioned steps to use this new batching. Amongst
+  other improvements, this managed to reduce the number of SQL queries that our
+  test suite run, so hopefully it will have a positive impact on your apps too!
+
+  Batching works via an executor - your callback function - and compatible calls
+  from steps that become ready in the same tick get batched. Executors accept
+  both a list of keysets and optionally some options. The options objects are
+  deduplicated (otherwise you wouldn't get shared batching!) but you control how
+  via an `optionsMatch` spec. Similarly, each keyset in the keysets list can be
+  deduplicated via strict, tuple, or object equality checks. Results are
+  designed to be returned from the `execute` method: they remain in the caller's
+  original key order, including duplicates. Compatible calls share in-flight
+  work and cached results for the lifetime of the execution scope. Mutation
+  fields and subscription events each have their own scope.
+
+  (We also added the `defineBatchExecutor` TypeScript Identity Function to help
+  you define batch executors with strong types in your own code.)
+
+### Patch Changes
+
+- [#3266](https://github.com/graphile/crystal/pull/3266)
+  [`6290ef9`](https://github.com/graphile/crystal/commit/6290ef93dc25748c5dbc74ec35d6a79fc4f765cd)
+  Thanks [@benjie](https://github.com/benjie)! - Steps whose execute method
+  raise an error no longer gain FLAG_STOPPED - can now `trap(...)` such steps as
+  if they had instead returned an error for each value.
+
+- [#3269](https://github.com/graphile/crystal/pull/3269)
+  [`81e4bd4`](https://github.com/graphile/crystal/commit/81e4bd40e92fbab863bebe5708d335f1eac923ec)
+  Thanks [@dilame](https://github.com/dilame)! - Cache conversion of default
+  values to value nodes for schema arguments/input fields.
+
+- [#3260](https://github.com/graphile/crystal/pull/3260)
+  [`6e438e0`](https://github.com/graphile/crystal/commit/6e438e058efd6822cd2838c53e2f5c3a3af1f868)
+  Thanks [@dilame](https://github.com/dilame)! - Fix definition of
+  `Step::hasSideEffects` to avoid V8 dictionary-properties mode.
+
+- [#3258](https://github.com/graphile/crystal/pull/3258)
+  [`12a8bd0`](https://github.com/graphile/crystal/commit/12a8bd0c1df0466d42d3b2217bf964b0834169ee)
+  Thanks [@benjie](https://github.com/benjie)! - Fix a bug where `@defer`
+  incorrectly doesn't share caches (via meta) with parent execution.
+
+## 1.2.2
+
+### Patch Changes
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)
+  Thanks [@benjie](https://github.com/benjie)! - Preserve argument defaults of
+  `0`, `false`, `""`, and `null` when an argument or its variable is omitted.
+
+  Preserve explicit `null` argument defaults declared with `extendSchema`.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)
+  Thanks [@benjie](https://github.com/benjie)! - Stricter handling of falsy
+  values.
+
+- Updated dependencies
+  [[`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)]:
+  - graphile-config@1.1.3
+
 ## 1.2.1
 
 ### Patch Changes

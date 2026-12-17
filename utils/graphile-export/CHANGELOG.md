@@ -1,5 +1,46 @@
 # graphile-export
 
+## 1.1.0
+
+### Minor Changes
+
+- [#3249](https://github.com/graphile/crystal/pull/3249)
+  [`20946f9`](https://github.com/graphile/crystal/commit/20946f936f4ff38ae3ac9048159eecd07e68ba3c)
+  Thanks [@Dodobibi](https://github.com/Dodobibi),
+  [@benjie](https://github.com/benjie)! - Add
+  `dangerouslyDisableConsistencyChecks` option to `exportSchema` (default
+  `false`). Set it to `true` to skip the sanity check that runs after the file
+  is written. This check can often take longer than the export itself; however
+  disabling it is dangerous, if you choose to do so please ensure suitable
+  alternative protections are in place.
+
+- [#3183](https://github.com/graphile/crystal/pull/3183)
+  [`e72cf19`](https://github.com/graphile/crystal/commit/e72cf194a810e634ce1b3c15406b2aa8061e4cd4)
+  Thanks [@Dodobibi](https://github.com/Dodobibi)! - Make `exportSchema` up to
+  4x faster by extending cache key.
+
+### Patch Changes
+
+- [#3251](https://github.com/graphile/crystal/pull/3251)
+  [`8aa5408`](https://github.com/graphile/crystal/commit/8aa5408f9a31390f2335b9f18b7b1765ab087e83)
+  Thanks [@benjie](https://github.com/benjie)! - Allow `@types/node` versions
+  22, 24 and 26, making it easier for consumers to use the Node.js types that
+  match their projects.
+
+## 1.0.4
+
+### Patch Changes
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830)
+  Thanks [@benjie](https://github.com/benjie)! - Treat an empty deprecation
+  reason as a deprecation.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)
+  Thanks [@benjie](https://github.com/benjie)! - Stricter handling of falsy
+  values.
+
 ## 1.0.3
 
 ### Patch Changes

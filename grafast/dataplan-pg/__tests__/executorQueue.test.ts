@@ -157,6 +157,25 @@ test("starts a fresh checkout for reads issued after a shared query error", asyn
   expect(seen.map((entry) => entry.clientNumber)).toEqual([1, 2]);
 });
 
+test("wraps falsy database rejection reasons", async () => {
+  const executor = makeExecutor();
+  for (const reason of [null, undefined, false, 0, -0, 0n, "", NaN]) {
+    const { context } = makeContext(() => Promise.reject(reason));
+    const result = run(executor, context, "select $1", "bad");
+    await expect(result).rejects.toThrow(
+      "PostgreSQL query failed without an error",
+    );
+    await expect(result).rejects.toHaveProperty("cause", reason);
+  }
+});
+
+test("preserves database errors", async () => {
+  const executor = makeExecutor();
+  const error = Object.assign(new Error("unique violation"), { code: "23505" });
+  const { context } = makeContext(() => Promise.reject(error));
+  await expect(run(executor, context, "select $1", "bad")).rejects.toBe(error);
+});
+
 test("dedicated reads with identical SQL acquire separate clients", async () => {
   const executor = makeExecutor();
   const { context, withPgClient } = makeContext(async (opts) => ({

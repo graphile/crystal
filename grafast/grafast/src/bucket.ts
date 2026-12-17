@@ -149,10 +149,8 @@ export interface Bucket {
   isComplete: boolean;
 
   /**
-   * A union of all the ExecutionEntryStates in this bucket. Generally, if it's
-   * non-zero then we need to perform careful (and slower) handling.
-   *
-   * Initialize it to 0.
+   * Must include every flag in the store, including those of copied entries.
+   * Extra flags inherited from parent buckets only trigger additional checks.
    */
   flagUnion: ExecutionEntryFlags;
 
@@ -162,7 +160,7 @@ export interface Bucket {
   children: {
     [layerPlanId: number]: {
       bucket: Bucket;
-      map: Map<number, number | number[]>;
+      map: Pick<ReadonlyMap<number, number | number[]>, "get">;
     };
   };
 }

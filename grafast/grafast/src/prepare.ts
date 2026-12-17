@@ -32,11 +32,7 @@ import { executeOutputPlan } from "./engine/executeOutputPlan.ts";
 import type { OperationPlan } from "./engine/OperationPlan.ts";
 import { POLYMORPHIC_ROOT_PATH } from "./engine/OperationPlan.ts";
 import type { OutputPlan } from "./engine/OutputPlan.ts";
-import {
-  coerceError,
-  getChildBucketAndIndex,
-  getDirectLayerPlanChild,
-} from "./engine/OutputPlan.ts";
+import { coerceError, getChildBucketAndIndex } from "./engine/OutputPlan.ts";
 import type {
   ErrorBehavior,
   GrafastInternalExecutionArgs,
@@ -50,7 +46,6 @@ import { _plan } from "./plan.ts";
 import { timeSource } from "./timeSource.ts";
 import {
   abortable,
-  arrayOfLength,
   asyncIteratorWithCleanup,
   consume,
   isPromiseLike,
@@ -276,10 +271,8 @@ function outputBucket(
   } else {
     const c = getChildBucketAndIndex(
       outputPlan.layerPlan,
-      null,
       rootBucket,
       rootBucketIndex,
-      null,
     );
     if (!c) {
       throw new Error(
@@ -304,9 +297,67 @@ function outputBucket(
       [],
     );
     ctx.root.errors.push(error);
+    // A null result has no descendants to stream or defer. The finally block
+    // will release any iterators that output had already registered.
+    ctx.root.streams.length = 0;
+    ctx.root.queue.length = 0;
     return [ctx, null];
   } finally {
     releaseUnusedIterators(rootBucket, rootBucketIndex, ctx.root.streams);
+  }
+}
+
+class RequestAbortController {
+  private controller: AbortController | null = null;
+  private aborted = false;
+  private reason: unknown = undefined;
+
+  get signal(): AbortSignal {
+    let controller = this.controller;
+    if (controller === null) {
+      controller = this.controller = new AbortController();
+      if (this.aborted) {
+        controller.abort(this.reason);
+      }
+    }
+    return controller.signal;
+  }
+
+  abort(reason?: unknown): void {
+    if (!this.aborted) {
+      this.aborted = true;
+      this.reason = reason;
+      this.controller?.abort(reason);
+    }
+  }
+}
+
+class ExecutionRequestTools implements RequestTools {
+  readonly args: GrafastInternalExecutionArgs;
+  readonly onError: ErrorBehavior;
+  readonly startTime: number;
+  readonly stopTime: number | null;
+  readonly eventEmitter: RequestTools["eventEmitter"];
+  private readonly abortController: RequestAbortController;
+
+  constructor(
+    args: GrafastInternalExecutionArgs,
+    onError: ErrorBehavior,
+    startTime: number,
+    stopTime: number | null,
+    abortController: RequestAbortController,
+  ) {
+    this.args = args;
+    this.onError = onError;
+    this.startTime = startTime;
+    this.stopTime = stopTime;
+    this.eventEmitter = args[$$eventEmitter];
+    this.abortController = abortController;
+  }
+
+  // Keep the getter shared across requests so request tools use fast properties.
+  get abortSignal(): AbortSignal {
+    return this.abortController.signal;
   }
 }
 
@@ -318,7 +369,7 @@ function executePreemptive(
   onError: ErrorBehavior,
   outputDataAsString: boolean,
   executionTimeout: number | null,
-  requestAbortSignal: AbortSignal,
+  requestAbortController: RequestAbortController,
 ): PromiseOrDirect<
   ExecutionResult | AsyncGenerator<AsyncExecutionResult, void, void>
 > {
@@ -354,15 +405,13 @@ function executePreemptive(
   const startTime = timeSource.now();
   const stopTime =
     executionTimeout !== null ? startTime + executionTimeout : null;
-  const requestContext: RequestTools = {
+  const requestContext = new ExecutionRequestTools(
     args,
     onError,
     startTime,
     stopTime,
-    // toSerialize: [],
-    eventEmitter: args[$$eventEmitter],
-    abortSignal: requestAbortSignal,
-  };
+    requestAbortController,
+  );
 
   const bucketPromise = executeBucket(rootBucket, requestContext);
 
@@ -473,6 +522,7 @@ function executePreemptive(
       // `releaseUnusedIterators(rootBucket, rootBucketIndex, null)` here.
       const arr = bucketRootValue as StreamMoreableArray;
       const stream = arr[$$streamMore];
+      const requestAbortSignal = requestAbortController.signal;
       const iteratorAbortController = new AbortController();
       const abortIteratorWhenRequestAborts = () =>
         iteratorAbortController.abort();
@@ -482,21 +532,20 @@ function executePreemptive(
         { once: true },
       );
       const iteratorAbortSignal = iteratorAbortController.signal;
+      let sourceDone = false;
       const iterator = newIterator((e) => {
         iteratorAbortController.abort();
         requestAbortSignal.removeEventListener(
           "abort",
           abortIteratorWhenRequestAborts,
         );
-        if (e != null) {
+        if (!sourceDone) {
           try {
-            consume(stream.throw?.(e));
-          } catch {
-            /*noop*/
-          }
-        } else {
-          try {
-            consume(stream.return?.());
+            if (e != null && stream.throw != null) {
+              consume(stream.throw(e));
+            } else {
+              consume(stream.return?.());
+            }
           } catch {
             /*noop*/
           }
@@ -504,19 +553,17 @@ function executePreemptive(
       });
       (async () => {
         let i = 0;
-        // eslint-disable-next-line no-constant-condition
-        while (true) {
+        while (!iteratorAbortSignal.aborted) {
           const next = await abortable(
             iteratorAbortSignal,
             undefined,
             stream.next(),
           );
           if (next === undefined) {
-            consume(stream.return?.());
             break;
           }
           if (next.done) {
-            // Stream already exited
+            sourceDone = true;
             break;
           }
           try {
@@ -615,7 +662,7 @@ export function grafastPrepare(
   }
 
   const executionTimeout = args.timeouts?.execution ?? null;
-  const abortController = new AbortController();
+  const abortController = new RequestAbortController();
   try {
     const result = executePreemptive(
       args,
@@ -624,7 +671,7 @@ export function grafastPrepare(
       onError,
       args.outputDataAsString ?? false,
       executionTimeout,
-      abortController.signal,
+      abortController,
     );
     if (isPromiseLike(result)) {
       return result.then(
@@ -768,26 +815,26 @@ async function processStream(
     const polymorphicPathList: (string | null)[] = [];
     const iterators: Array<Set<AsyncIterator<any> | Iterator<any>>> = [];
 
-    const directLayerPlanChild = getDirectLayerPlanChild(
-      spec.bucket.layerPlan,
-      spec.outputPlan.layerPlan,
-    );
+    const directLayerPlanChild = spec.arrayOutputPlan.type.listItemLayerPlan!;
     const { id: listItemStepId, _isUnary: isUnary } =
       directLayerPlanChild.rootStep!;
 
+    let flagUnion = NO_FLAGS;
     for (const copyStepId of directLayerPlanChild.copyStepIds) {
       const executionValue = spec.bucket.store.get(copyStepId)!;
       if (!executionValue) {
         throw new Error(
-          `GrafastInternalError<2db7b749-399f-486b-bd12-7ca337b937e4>: ${spec.bucket.layerPlan} doesn't seem to include ${copyStepId} (required by ${directLayerPlanChild} via ${spec.outputPlan})`,
+          `GrafastInternalError<2db7b749-399f-486b-bd12-7ca337b937e4>: ${spec.bucket.layerPlan} doesn't seem to include ${copyStepId} (required by ${directLayerPlanChild} via ${spec.arrayOutputPlan})`,
         );
       }
+      const flags = executionValue._flagsAt(spec.bucketIndex);
+      flagUnion |= flags;
       if (executionValue.isBatch) {
-        const values: any[] = arrayOfLength(
-          size,
-          executionValue.at(spec.bucketIndex),
+        // All items in this stream share the same parent and its flags.
+        store.set(
+          copyStepId,
+          unaryExecutionValue(executionValue.at(spec.bucketIndex), flags),
         );
-        store.set(copyStepId, batchExecutionValue(values));
       } else {
         store.set(copyStepId, executionValue);
       }
@@ -813,7 +860,7 @@ async function processStream(
       layerPlan: directLayerPlanChild,
       size,
       store,
-      flagUnion: NO_FLAGS,
+      flagUnion,
       polymorphicPathList,
       polymorphicType: null,
       iterators,
@@ -827,7 +874,7 @@ async function processStream(
         const actualIndex = entries[bucketIndex][1];
         // NOTE: this is a stream, so rootBucket.reason.type === 'listItem'
         const [ctx, result] = outputBucket(
-          spec.outputPlan,
+          spec.arrayOutputPlan.child!,
           rootBucket,
           bucketIndex,
           requestContext,
@@ -957,14 +1004,21 @@ function processSingleDeferred(
     }
   }
 
+  let flagUnion = NO_FLAGS;
   for (const copyStepId of outputPlan.layerPlan.copyStepIds) {
     const executionValue = firstBucket.store.get(copyStepId)!;
-    if (executionValue!.isBatch) {
-      const values = specs.map(([, spec]) =>
-        executionValue.at(spec.bucketIndex),
-      );
-      store.set(copyStepId, batchExecutionValue(values));
+    if (executionValue.isBatch) {
+      const copy = batchExecutionValue([]);
+      for (let i = 0; i < size; i++) {
+        flagUnion |= copy._copyResult(
+          i,
+          executionValue,
+          specs[i][1].bucketIndex,
+        );
+      }
+      store.set(copyStepId, copy);
     } else {
+      flagUnion |= executionValue._entryFlags;
       store.set(copyStepId, executionValue);
     }
   }
@@ -983,7 +1037,7 @@ function processSingleDeferred(
     layerPlan: outputPlan.layerPlan,
     size,
     store,
-    flagUnion: NO_FLAGS,
+    flagUnion,
     polymorphicPathList,
     polymorphicType: null,
     iterators,
@@ -1143,7 +1197,7 @@ function processDeferred(
  * If so, wrap it so that we know when the generator completes.
  */
 function handleMaybeIterator(
-  abortController: AbortController,
+  abortController: RequestAbortController,
   result:
     | graphql.ExecutionResult
     | AsyncGenerator<graphql.AsyncExecutionResult, void, void>,

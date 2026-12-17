@@ -7,7 +7,7 @@ const TierList = [
     title: "Supporter",
     tagline: "Thank you!",
     pricing: "$25",
-    link: "https://github.com/sponsors/benjie/sponsorships?tier_id=369",
+    link: "https://github.com/sponsors/benjie/sponsorships?tier_id=369&metadata_source=postgraphile",
     buttonText: "",
     description: (
       <>
@@ -35,7 +35,7 @@ const TierList = [
     title: "Production Sponsor",
     tagline: "Support sustainability",
     pricing: "$100",
-    link: "https://github.com/sponsors/benjie/sponsorships?tier_id=368",
+    link: "https://github.com/sponsors/benjie/sponsorships?tier_id=368&metadata_source=postgraphile",
     buttonText: "",
     description: (
       <>
@@ -76,7 +76,7 @@ const TierList = [
     title: "Featured Sponsor",
     tagline: "Get featured in the project",
     pricing: "$500",
-    link: "https://github.com/sponsors/benjie/sponsorships?tier_id=367",
+    link: "https://github.com/sponsors/benjie/sponsorships?tier_id=367&metadata_source=postgraphile",
     buttonText: "",
     description: (
       <>

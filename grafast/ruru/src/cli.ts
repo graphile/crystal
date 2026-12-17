@@ -81,7 +81,7 @@ async function configFromArgs(args: ArgsFromOptions<typeof options>) {
     ruru: {} as RuruConfig,
   } satisfies GraphileConfig.Preset;
 
-  if (port) {
+  if (port != null) {
     preset.ruru.port = port;
   }
   if (endpoint) {
@@ -90,10 +90,10 @@ async function configFromArgs(args: ArgsFromOptions<typeof options>) {
   if (subscriptionEndpoint) {
     preset.ruru.subscriptionEndpoint = subscriptionEndpoint;
   }
-  if (subscriptions) {
+  if (subscriptions != null) {
     preset.ruru.subscriptions = subscriptions;
   }
-  if (enableProxy) {
+  if (enableProxy != null) {
     preset.ruru.enableProxy = enableProxy;
   }
 
@@ -207,8 +207,11 @@ export async function run(args: ArgsFromOptions<typeof options>) {
   }
 
   server.listen(port, () => {
+    const address = server.address();
+    const listeningPort =
+      address != null && typeof address === "object" ? address.port : port;
     console.log(
-      `Serving Ruru at http://localhost:${port} for GraphQL API at '${endpoint}'`,
+      `Serving Ruru at http://localhost:${listeningPort} for GraphQL API at '${endpoint}'`,
     );
   });
 }

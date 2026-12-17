@@ -1,5 +1,50 @@
 # pgl
 
+## 5.0.3
+
+### Patch Changes
+
+- [#3251](https://github.com/graphile/crystal/pull/3251)
+  [`8aa5408`](https://github.com/graphile/crystal/commit/8aa5408f9a31390f2335b9f18b7b1765ab087e83)
+  Thanks [@benjie](https://github.com/benjie)! - Allow `@types/node` versions
+  22, 24 and 26, making it easier for consumers to use the Node.js types that
+  match their projects.
+- Updated dependencies
+  [[`978a2e8`](https://github.com/graphile/crystal/commit/978a2e826d3c48a2ee504c387af4eb059a983a88),
+  [`9043312`](https://github.com/graphile/crystal/commit/90433121721ae55ddbc58bc0671343b62369aa61),
+  [`4e3eed9`](https://github.com/graphile/crystal/commit/4e3eed927a09f0a36938d482f2eda86cab15156a),
+  [`85c2ae5`](https://github.com/graphile/crystal/commit/85c2ae5807a30310e22c8b7f685603d2e362fdaf),
+  [`6290ef9`](https://github.com/graphile/crystal/commit/6290ef93dc25748c5dbc74ec35d6a79fc4f765cd),
+  [`81e4bd4`](https://github.com/graphile/crystal/commit/81e4bd40e92fbab863bebe5708d335f1eac923ec),
+  [`39bb5b6`](https://github.com/graphile/crystal/commit/39bb5b699addf676b0a12500a1f886b9cd2b6b8e),
+  [`f4a54b8`](https://github.com/graphile/crystal/commit/f4a54b852193f15a880375110026b467615b524b),
+  [`b47e1e8`](https://github.com/graphile/crystal/commit/b47e1e803c697853bb33a57a0ae370f0667b9849),
+  [`70ac137`](https://github.com/graphile/crystal/commit/70ac13730ff8a40d150f2557d8ee6938bd9054cd),
+  [`6e438e0`](https://github.com/graphile/crystal/commit/6e438e058efd6822cd2838c53e2f5c3a3af1f868),
+  [`a69dc10`](https://github.com/graphile/crystal/commit/a69dc107fdf6e1f1a0c33510233f59a56c76c9fe),
+  [`4006e74`](https://github.com/graphile/crystal/commit/4006e745910be3220ed1594ca0c4b56a4c7d4b1e),
+  [`061e748`](https://github.com/graphile/crystal/commit/061e7483703dbde46893577d247ddd38582132d2),
+  [`828c108`](https://github.com/graphile/crystal/commit/828c108b01dd2ec1178425a784c80dc61cd01ff1),
+  [`581dfed`](https://github.com/graphile/crystal/commit/581dfed305527b14d84c0ccf47173b05bda0a197),
+  [`8aa5408`](https://github.com/graphile/crystal/commit/8aa5408f9a31390f2335b9f18b7b1765ab087e83),
+  [`26f4188`](https://github.com/graphile/crystal/commit/26f418812f05f798bf3be5117e7933abf150ece8),
+  [`52b45ae`](https://github.com/graphile/crystal/commit/52b45aedc8e32cd17e8c86ec09f00d57f5765d6e),
+  [`8aa5408`](https://github.com/graphile/crystal/commit/8aa5408f9a31390f2335b9f18b7b1765ab087e83),
+  [`909bba2`](https://github.com/graphile/crystal/commit/909bba295280bbc46a365ef3a08bc3eae236b5fd),
+  [`5a5490e`](https://github.com/graphile/crystal/commit/5a5490e2cff4c7c0df4c0a9d605027cffea30068),
+  [`12a8bd0`](https://github.com/graphile/crystal/commit/12a8bd0c1df0466d42d3b2217bf964b0834169ee),
+  [`c27629f`](https://github.com/graphile/crystal/commit/c27629ff48ed9fe7e65590f41b6db2898ce31e3e),
+  [`cd04dd0`](https://github.com/graphile/crystal/commit/cd04dd095caaefe6477d2db609c421a2407cdd91),
+  [`220beb3`](https://github.com/graphile/crystal/commit/220beb352c94e84681b74603a0706d5db4e64609),
+  [`8f91f06`](https://github.com/graphile/crystal/commit/8f91f0621b4effa2c9c678ccffd17836252aa8b2),
+  [`71d38cf`](https://github.com/graphile/crystal/commit/71d38cfba66aae28afbe85192aedeedbac423e91)]:
+  - postgraphile@5.3.0
+  - grafast@1.3.0
+  - @dataplan/pg@1.3.0
+  - graphile-build-pg@5.3.0
+  - pg-introspection@2.0.0
+  - graphile-build@5.2.2
+
 ## 5.0.2
 
 ### Patch Changes

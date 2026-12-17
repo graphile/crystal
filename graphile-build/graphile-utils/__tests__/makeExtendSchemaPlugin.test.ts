@@ -141,6 +141,36 @@ it("supports scalars", async () => {
   });
 });
 
+it("preserves empty deprecation reasons and checks directive argument names", () => {
+  const makeSchema = (directive: string) =>
+    buildSchema(
+      {
+        plugins: [
+          QueryPlugin,
+          extendSchema({
+            typeDefs: gql`
+              directive @custom(custom: Boolean, other: Int) on FIELD_DEFINITION
+              extend type Query {
+                example(
+                  old: Int @deprecated(reason: "")
+                ): String @deprecated(reason: "") ${directive}
+              }
+            `,
+          }),
+        ],
+      },
+      {} as any,
+    );
+  const field = makeSchema("@custom(custom: true, other: 0)")
+    .getQueryType()!
+    .getFields().example;
+  expect(field.deprecationReason).toBe("");
+  expect(field.args[0].deprecationReason).toBe("");
+  expect(() => makeSchema("@custom(other: 0, other: 1)")).toThrow(
+    "Argument 'other' of directive 'custom' must only be used once",
+  );
+});
+
 it("infers scope", async () => {
   const preset: GraphileConfig.Preset = {
     extends: [PostGraphileAmberPreset],

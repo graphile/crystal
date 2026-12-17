@@ -1,0 +1,38 @@
+{
+  asc: {
+    edges: [
+      {
+        cursor: "WyJjY2ZhODYwZWY2IiwyLDFd",
+      },
+      {
+        cursor: "WyJjY2ZhODYwZWY2IiwyLDNd",
+      },
+      {
+        cursor: "WyJjY2ZhODYwZWY2IiwyLDVd",
+      },
+    ],
+  },
+  desc: {
+    edges: [
+      {
+        cursor: "WyJjY2ZhODYwZWY2IiwyLDVd",
+      },
+      {
+        cursor: "WyJjY2ZhODYwZWY2IiwyLDNd",
+      },
+      {
+        cursor: "WyJjY2ZhODYwZWY2IiwyLDFd",
+      },
+    ],
+  },
+  single: {
+    edges: [
+      {
+        cursor: "WyJhZTMxYmZkYjdlIiwiYnVkZC5kZWV5QGVtYWlsLmNvbSJd",
+        node: {
+          email: "budd.deey@email.com",
+        },
+      },
+    ],
+  },
+}

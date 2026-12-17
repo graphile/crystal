@@ -43,11 +43,8 @@ import sql, { $$symbolToIdentifier, $$toSQL, arraysMatch } from "pg-sql2";
 
 import type { PgCodecAttributes } from "../codecs.ts";
 import { listOfCodec, sqlValueWithCodec, TYPES } from "../codecs.ts";
-import type {
-  PgResource,
-  PgResourceParameter,
-  PgResourceUnique,
-} from "../datasource.ts";
+import type { PgResource, PgResourceParameter } from "../datasource.ts";
+import { getIdentifierUnique } from "../datasource.ts";
 import type { PgExecutorContext, PgExecutorInput } from "../executor.ts";
 import type {
   GetPgResourceAttributes,
@@ -2459,23 +2456,23 @@ function makeOrderUniqueIfPossible<
   if (info.isOrderUnique) return;
   // No need to order a unique record
   if (info.isUnique) return;
-  const {
-    alias,
-    resource: {
-      uniques,
-      codec: { attributes },
-    },
-  } = info;
-  const unique = (uniques as PgResourceUnique[])[0];
+  const { alias, resource } = info;
+  const unique = getIdentifierUnique(resource, false);
   // Nothing unique to order by
   if (unique == null) return;
 
   const firstDirection = info.orders[0]?.direction ?? "ASC";
 
   for (const c of unique.attributes) {
+    // A callback can transform the attribute into a non-unique expression.
+    if (info.orders.some((order) => order.attribute === c && !order.callback)) {
+      continue;
+    }
+    const attribute = resource.codec.attributes![c];
     info.orders.push({
-      fragment: sql`${alias}.${sql.identifier(c as string)}`,
-      codec: attributes![c].codec,
+      fragment: sql`${alias}.${sql.identifier(c)}`,
+      codec: attribute.codec,
+      nullable: !attribute.notNull && !attribute.codec.notNull,
       direction: firstDirection,
     });
   }
@@ -3267,11 +3264,11 @@ function buildTheQueryCore<
     // PERF: calculate cursorDigest here instead?
     if (info.orders.length > 0) {
       for (const o of info.orders) {
-        const { fragment: frag, codec } = getFragmentAndCodecFromOrder(
-          info.alias,
-          o,
-          info.resource.codec,
-        );
+        const {
+          fragment: frag,
+          codec,
+          isNullable,
+        } = getFragmentAndCodecFromOrder(info.alias, o, info.resource.codec);
         info.cursorIndicies.push({
           index: selectAndReturnIndex(
             codec.castFromPg
@@ -3279,6 +3276,7 @@ function buildTheQueryCore<
               : sql`${frag}::text`,
           ),
           codec,
+          nullable: isNullable,
         });
       }
     } else {

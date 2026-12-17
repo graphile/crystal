@@ -50,24 +50,20 @@ export const PgIndexBehaviorsPlugin: GraphileConfig.Plugin = {
 
         // If it's not indexed, remove the list/connection behaviors
         if (relation.isReferencee) {
-          const referencedAttributes = pgConstraint
-            .getAttributes()!
-            .map((att) => att.attname);
           const remoteTable = pgConstraint.getClass()!;
           if (!canHaveIndexes(remoteTable)) {
             // Views, composite types, etc. can't have indexes; give them the benefit of the doubt
             return;
           }
-          const remoteIndexes = remoteTable
-            .getIndexes()
-            .filter((idx) => !idx.indpred);
-
-          const isIndexed = remoteIndexes.some((idx) => {
-            const cols = idx.getKeys();
-            if (cols.length < referencedAttributes.length) {
+          const referencedAttributes = pgConstraint.getAttributeNames()!;
+          const isIndexed = remoteTable.getIndexes().some((idx) => {
+            if (
+              idx.indpred != null ||
+              idx.indkey.length < referencedAttributes.length
+            ) {
               return false;
             }
-            const firstColNames = cols.map((k) => k?.attname);
+            const firstColNames = idx.getAttributeNames();
             return referencedAttributes.every((key) =>
               firstColNames.includes(key),
             );

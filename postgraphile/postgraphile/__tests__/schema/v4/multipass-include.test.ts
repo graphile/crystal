@@ -101,9 +101,7 @@ test(
               const included = introspection
                 .getNamespace({ name: "enum_tables" })
                 ?.getClass({ name: "simple_enum" });
-              expect(
-                included?.getAttributes().map((attr) => attr.attname),
-              ).toContain("value");
+              expect(included?.getAttributeNames()).toContain("value");
               expect(included?.getTags().enum).toBe(true);
               expect(
                 introspection
@@ -114,8 +112,7 @@ test(
                 introspection
                   .getType({ schemaName: "b", name: "wrapped_url" })
                   ?.getClass()
-                  ?.getAttributes()
-                  .map((attr) => attr.attname),
+                  ?.getAttributeNames(),
               ).toEqual(["url"]);
               expect(
                 introspection

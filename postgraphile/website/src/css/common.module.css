@@ -133,7 +133,7 @@
 }
 
 .proTag {
-  background-color: rgb(255, 71, 81);
+  background-color: var(--postgraphile-color-red);
 }
 
 .sponTag {
@@ -163,6 +163,12 @@ tt {
 
 [data-theme="dark"] .intro {
   color: var(--ifm-color-primary-lighter);
+}
+
+@media (max-width: 575px) {
+  .contactButtonDetail {
+    display: none;
+  }
 }
 
 .intro li,

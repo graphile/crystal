@@ -58,6 +58,8 @@ import type {
   PgResourceUniqueExtensions,
 } from "./datasource.ts";
 import {
+  getIdentifierUnique,
+  isIdentifierUnique,
   makeRegistry,
   makeRegistryBuilder,
   PgResource,
@@ -342,9 +344,11 @@ export {
   enumCodec,
   generatePgParameterAnalysis,
   getCodecByPgCatalogTypeName,
+  getIdentifierUnique,
   getInnerCodec,
   getWithPgClientFromPgService,
   isEnumCodec,
+  isIdentifierUnique,
   LIST_TYPES,
   listOfCodec,
   loadManyWithPgClient,
@@ -406,6 +410,8 @@ export {
 };
 
 exportAsMany("@dataplan/pg", {
+  getIdentifierUnique,
+  isIdentifierUnique,
   assertPgClassSingleStep,
   domainOfCodec,
   getInnerCodec,

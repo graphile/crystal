@@ -110,3 +110,11 @@ export class SafeError<
 export function isSafeError(error: Error): error is SafeError {
   return (error as any)[$$safeError];
 }
+
+/** @internal */
+export function planningErrorOrFallback<T>(reason: T): T | Error {
+  const hasReason = Boolean(reason);
+  return hasReason
+    ? reason
+    : new Error("Query planning failed without an error", { cause: reason });
+}

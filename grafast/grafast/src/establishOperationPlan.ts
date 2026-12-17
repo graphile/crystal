@@ -6,6 +6,7 @@ import { $$cacheByOperation, $$timeout, $$ts } from "./constants.ts";
 import type { Constraint } from "./constraints.ts";
 import { matchesConstraints } from "./constraints.ts";
 import { isDev, noop } from "./dev.ts";
+import { planningErrorOrFallback } from "./error.ts";
 import { OperationPlan, SafeError } from "./index.ts";
 import type {
   BaseGraphQLRootValue,
@@ -225,7 +226,7 @@ export function establishOperationPlan<
       options,
     );
   } catch (e) {
-    error = e;
+    error = planningErrorOrFallback(e);
   }
 
   // Store it to the cache

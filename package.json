@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "fwd:update": "node ./scripts/fwd.mjs",
-    "check": "yarn clean && yarn lint && yarn build && yarn test",
+    "check": "yarn clean && yarn build && yarn lint && yarn test",
+    "lint": "yarn eslint . && yarn prettier:check",
     "lint:fix": "yarn run eslint --fix . && yarn prettier:fix",
     "pretest": "tsc -b && ./scripts/pretest && yarn workspaces foreach --all --topological-dev run pretest",
     "test": "NODE_ENV=test yarn workspaces foreach --all --topological-dev run test",
@@ -21,6 +22,7 @@
     "w": "yarn workspace",
     "postgraphile": "cd postgraphile/postgraphile && node dist/cli-run.js",
     "website:update": "node scripts/website-import-config.mjs && yarn prettier:fix",
+    "website:promote": "yarn workspaces foreach -A run promote",
     "website:grafast": "cd grafast/website && yarn start",
     "website:postgraphile": "cd postgraphile/website && yarn start",
     "website:build": "cd graphile-build/website && yarn start",
@@ -86,7 +88,7 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.47.0",
     "webpack": "^5.103.0",
-    "ws": "^8.22.0",
+    "ws": "^8.22.1",
     "zx": "^8.8.5"
   },
   "workspaces": [

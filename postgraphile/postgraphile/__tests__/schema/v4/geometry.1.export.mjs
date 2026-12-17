@@ -135,10 +135,7 @@ const geomCodec = recordCodec({
   },
   executor: executor
 });
-const geomUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
+const geomUniques_0_attributes = ["id"];
 const resource_geomPgResource = makeRegistry({
   pgExecutors: {
     __proto__: null,
@@ -178,7 +175,10 @@ const resource_geomPgResource = makeRegistry({
           name: "geom"
         }
       },
-      uniques: geomUniques
+      uniques: [{
+        attributes: geomUniques_0_attributes,
+        isPrimary: true
+      }]
     }
   },
   pgRelations: {
@@ -219,7 +219,7 @@ const nodeIdHandler_Geom = makeTableNodeIdHandler({
   identifier: "geoms",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_geomPgResource,
-  pk: geomUniques[0].attributes
+  pk: geomUniques_0_attributes
 });
 const specForHandlerCache = new Map();
 function specForHandler() {
@@ -293,27 +293,27 @@ const EMPTY_OBJECT3 = Object.freeze({});
 function queryPlan() {
   return constant(EMPTY_OBJECT3);
 }
-const getPgSelectSingleFromMutationResult = (pkAttributes, $mutation) => {
+const getPgSelectSingleFromMutationResult = $mutation => {
   const $result = $mutation.getStepForKey("result", true);
   if (!$result) return null;
   if ($result instanceof PgDeleteSingleStep) {
     return pgSelectFromRecord($result.resource, $result.record());
   } else {
-    const spec = pkAttributes.reduce((memo, attributeName) => {
+    const spec = geomUniques_0_attributes.reduce((memo, attributeName) => {
       memo[attributeName] = $result.get(attributeName);
       return memo;
     }, Object.create(null));
     return resource_geomPgResource.find(spec);
   }
 };
-const pgMutationPayloadEdge = (pkAttributes, $mutation, fieldArgs) => {
-  const $select = getPgSelectSingleFromMutationResult(pkAttributes, $mutation);
+const pgMutationPayloadEdge = ($mutation, fieldArgs) => {
+  const $select = getPgSelectSingleFromMutationResult($mutation);
   if (!$select) return constant(null);
   fieldArgs.apply($select, "orderBy");
   const $connection = connection($select);
   return new EdgeStep($connection, first($connection));
 };
-const CreateGeomPayload_geomEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(geomUniques[0].attributes, $mutation, fieldArgs);
+const CreateGeomPayload_geomEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge($mutation, fieldArgs);
 function applyClientMutationIdForCreate(qb, val) {
   qb.setMeta("clientMutationId", val);
 }
@@ -1082,7 +1082,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of geomUniques[0].attributes) {
+      for (const pkCol of geomUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_geomPgResource.get(spec);
@@ -1380,7 +1380,7 @@ export const enums = {
         });
       },
       PRIMARY_KEY_ASC(queryBuilder) {
-        geomUniques[0].attributes.forEach(attributeName => {
+        geomUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -1389,7 +1389,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        geomUniques[0].attributes.forEach(attributeName => {
+        geomUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"

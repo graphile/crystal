@@ -91,7 +91,7 @@ const entityKindsCodec = recordCodec({
   executor: executor
 });
 const locationTagsIdentifier = sql.identifier("partitions", "location_tags");
-const spec_locationTags_attributes_entity_kind_codec_EntityKindsEnum = enumCodec({
+const locationTagsAttributes_entity_kind_codec_EntityKindsEnum = enumCodec({
   name: "EntityKindsEnum",
   identifier: TYPES.text.sqlType,
   values: [{
@@ -124,7 +124,7 @@ const locationTagsCodec = recordCodec({
   attributes: {
     __proto__: null,
     entity_kind: {
-      codec: spec_locationTags_attributes_entity_kind_codec_EntityKindsEnum,
+      codec: locationTagsAttributes_entity_kind_codec_EntityKindsEnum,
       notNull: true
     },
     entity_id: {
@@ -302,7 +302,7 @@ const photoTagsCodec = recordCodec({
   attributes: {
     __proto__: null,
     entity_kind: {
-      codec: spec_locationTags_attributes_entity_kind_codec_EntityKindsEnum,
+      codec: locationTagsAttributes_entity_kind_codec_EntityKindsEnum,
       notNull: true
     },
     entity_id: {
@@ -352,7 +352,7 @@ const profileTagsCodec = recordCodec({
   attributes: {
     __proto__: null,
     entity_kind: {
-      codec: spec_locationTags_attributes_entity_kind_codec_EntityKindsEnum,
+      codec: locationTagsAttributes_entity_kind_codec_EntityKindsEnum,
       notNull: true
     },
     entity_id: {
@@ -402,7 +402,7 @@ const tagsCodec = recordCodec({
   attributes: {
     __proto__: null,
     entity_kind: {
-      codec: spec_locationTags_attributes_entity_kind_codec_EntityKindsEnum,
+      codec: locationTagsAttributes_entity_kind_codec_EntityKindsEnum,
       notNull: true
     },
     entity_id: {
@@ -475,10 +475,7 @@ const entity_kinds_resourceOptionsConfig = {
     isPrimary: true
   }]
 };
-const location_tagsUniques = [{
-  attributes: ["entity_kind", "entity_id", "tag"],
-  isPrimary: true
-}];
+const location_tagsUniques_0_attributes = ["entity_kind", "entity_id", "tag"];
 const location_tags_resourceOptionsConfig = {
   executor: executor,
   name: "location_tags",
@@ -496,12 +493,12 @@ const location_tags_resourceOptionsConfig = {
       name: "tags"
     }
   },
-  uniques: location_tagsUniques
+  uniques: [{
+    attributes: location_tagsUniques_0_attributes,
+    isPrimary: true
+  }]
 };
-const locationsUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
+const locationsUniques_0_attributes = ["id"];
 const locations_resourceOptionsConfig = {
   executor: executor,
   name: "locations",
@@ -515,12 +512,12 @@ const locations_resourceOptionsConfig = {
       name: "locations"
     }
   },
-  uniques: locationsUniques
+  uniques: [{
+    attributes: locationsUniques_0_attributes,
+    isPrimary: true
+  }]
 };
-const measurementsUniques = [{
-  attributes: ["timestamp", "key"],
-  isPrimary: true
-}];
+const measurementsUniques_0_attributes = ["timestamp", "key"];
 const measurements_resourceOptionsConfig = {
   executor: executor,
   name: "measurements",
@@ -535,7 +532,10 @@ const measurements_resourceOptionsConfig = {
     },
     hasPartitions: true
   },
-  uniques: measurementsUniques
+  uniques: [{
+    attributes: measurementsUniques_0_attributes,
+    isPrimary: true
+  }]
 };
 const measurements_y2022_resourceOptionsConfig = {
   executor: executor,
@@ -603,10 +603,7 @@ const measurements_y2024_resourceOptionsConfig = {
     isPrimary: true
   }]
 };
-const photo_tagsUniques = [{
-  attributes: ["entity_kind", "entity_id", "tag"],
-  isPrimary: true
-}];
+const photo_tagsUniques_0_attributes = ["entity_kind", "entity_id", "tag"];
 const photo_tags_resourceOptionsConfig = {
   executor: executor,
   name: "photo_tags",
@@ -624,12 +621,12 @@ const photo_tags_resourceOptionsConfig = {
       name: "tags"
     }
   },
-  uniques: photo_tagsUniques
+  uniques: [{
+    attributes: photo_tagsUniques_0_attributes,
+    isPrimary: true
+  }]
 };
-const photosUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
+const photosUniques_0_attributes = ["id"];
 const photos_resourceOptionsConfig = {
   executor: executor,
   name: "photos",
@@ -643,12 +640,12 @@ const photos_resourceOptionsConfig = {
       name: "photos"
     }
   },
-  uniques: photosUniques
+  uniques: [{
+    attributes: photosUniques_0_attributes,
+    isPrimary: true
+  }]
 };
-const profile_tagsUniques = [{
-  attributes: ["entity_kind", "entity_id", "tag"],
-  isPrimary: true
-}];
+const profile_tagsUniques_0_attributes = ["entity_kind", "entity_id", "tag"];
 const profile_tags_resourceOptionsConfig = {
   executor: executor,
   name: "profile_tags",
@@ -666,12 +663,12 @@ const profile_tags_resourceOptionsConfig = {
       name: "tags"
     }
   },
-  uniques: profile_tagsUniques
+  uniques: [{
+    attributes: profile_tagsUniques_0_attributes,
+    isPrimary: true
+  }]
 };
-const profilesUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
+const profilesUniques_0_attributes = ["id"];
 const profiles_resourceOptionsConfig = {
   executor: executor,
   name: "profiles",
@@ -685,7 +682,10 @@ const profiles_resourceOptionsConfig = {
       name: "profiles"
     }
   },
-  uniques: profilesUniques
+  uniques: [{
+    attributes: profilesUniques_0_attributes,
+    isPrimary: true
+  }]
 };
 const tags_resourceOptionsConfig = {
   executor: executor,
@@ -709,10 +709,7 @@ const tags_resourceOptionsConfig = {
     isPrimary: true
   }]
 };
-const usersUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
+const usersUniques_0_attributes = ["id"];
 const users_resourceOptionsConfig = {
   executor: executor,
   name: "users",
@@ -726,7 +723,10 @@ const users_resourceOptionsConfig = {
       name: "users"
     }
   },
-  uniques: usersUniques
+  uniques: [{
+    attributes: usersUniques_0_attributes,
+    isPrimary: true
+  }]
 };
 const registry = makeRegistry({
   pgExecutors: {
@@ -743,7 +743,7 @@ const registry = makeRegistry({
     int4: TYPES.int,
     entityKinds: entityKindsCodec,
     locationTags: locationTagsCodec,
-    EntityKindsEnum: spec_locationTags_attributes_entity_kind_codec_EntityKindsEnum,
+    EntityKindsEnum: locationTagsAttributes_entity_kind_codec_EntityKindsEnum,
     locations: locationsCodec,
     measurements: measurementsCodec,
     measurementsY2022: measurementsY2022Codec,
@@ -1011,7 +1011,7 @@ const nodeIdHandler_LocationTag = makeTableNodeIdHandler({
   identifier: "location_tags",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_location_tagsPgResource,
-  pk: location_tagsUniques[0].attributes
+  pk: location_tagsUniques_0_attributes
 });
 const specForHandlerCache = new Map();
 function specForHandler(handler) {
@@ -1045,7 +1045,7 @@ const nodeIdHandler_Location = makeTableNodeIdHandler({
   identifier: "locations",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_locationsPgResource,
-  pk: locationsUniques[0].attributes
+  pk: locationsUniques_0_attributes
 });
 const nodeFetcher_Location = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Location));
@@ -1056,7 +1056,7 @@ const nodeIdHandler_Measurement = makeTableNodeIdHandler({
   identifier: "measurements",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_measurementsPgResource,
-  pk: measurementsUniques[0].attributes
+  pk: measurementsUniques_0_attributes
 });
 const nodeFetcher_Measurement = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Measurement));
@@ -1067,7 +1067,7 @@ const nodeIdHandler_PhotoTag = makeTableNodeIdHandler({
   identifier: "photo_tags",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_photo_tagsPgResource,
-  pk: photo_tagsUniques[0].attributes
+  pk: photo_tagsUniques_0_attributes
 });
 const nodeFetcher_PhotoTag = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_PhotoTag));
@@ -1078,7 +1078,7 @@ const nodeIdHandler_Photo = makeTableNodeIdHandler({
   identifier: "photos",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_photosPgResource,
-  pk: photosUniques[0].attributes
+  pk: photosUniques_0_attributes
 });
 const nodeFetcher_Photo = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Photo));
@@ -1089,7 +1089,7 @@ const nodeIdHandler_ProfileTag = makeTableNodeIdHandler({
   identifier: "profile_tags",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_profile_tagsPgResource,
-  pk: profile_tagsUniques[0].attributes
+  pk: profile_tagsUniques_0_attributes
 });
 const nodeFetcher_ProfileTag = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_ProfileTag));
@@ -1100,7 +1100,7 @@ const nodeIdHandler_Profile = makeTableNodeIdHandler({
   identifier: "profiles",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_profilesPgResource,
-  pk: profilesUniques[0].attributes
+  pk: profilesUniques_0_attributes
 });
 const nodeFetcher_Profile = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Profile));
@@ -1111,7 +1111,7 @@ const nodeIdHandler_User = makeTableNodeIdHandler({
   identifier: "users",
   nodeIdCodec: base64JSONNodeIdCodec,
   resource: resource_usersPgResource,
-  pk: usersUniques[0].attributes
+  pk: usersUniques_0_attributes
 });
 const nodeFetcher_User = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_User));
@@ -1191,7 +1191,7 @@ function applyAttributeCondition(attributeName, attributeCodec, $condition, val)
     }
   });
 }
-const LocationTagCondition_entityKindApply = ($condition, val) => applyAttributeCondition("entity_kind", spec_locationTags_attributes_entity_kind_codec_EntityKindsEnum, $condition, val);
+const LocationTagCondition_entityKindApply = ($condition, val) => applyAttributeCondition("entity_kind", locationTagsAttributes_entity_kind_codec_EntityKindsEnum, $condition, val);
 const LocationTagCondition_entityIdApply = ($condition, val) => applyAttributeCondition("entity_id", TYPES.uuid, $condition, val);
 const LocationTagCondition_tagApply = ($condition, val) => applyAttributeCondition("tag", TYPES.citext, $condition, val);
 const LocationTagsOrderBy_ENTITY_KIND_ASCApply = queryBuilder => {
@@ -1199,14 +1199,12 @@ const LocationTagsOrderBy_ENTITY_KIND_ASCApply = queryBuilder => {
     attribute: "entity_kind",
     direction: "ASC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const LocationTagsOrderBy_ENTITY_KIND_DESCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "entity_kind",
     direction: "DESC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const LocationTagsOrderBy_ENTITY_ID_ASCApply = queryBuilder => {
   queryBuilder.orderBy({
@@ -1316,7 +1314,7 @@ const pgMutationPayloadEdge = (resource, pkAttributes, $mutation, fieldArgs) => 
   const $connection = connection($select);
   return new EdgeStep($connection, first($connection));
 };
-const CreateLocationTagPayload_locationTagEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_location_tagsPgResource, location_tagsUniques[0].attributes, $mutation, fieldArgs);
+const CreateLocationTagPayload_locationTagEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_location_tagsPgResource, location_tagsUniques_0_attributes, $mutation, fieldArgs);
 const CreateLocationTagPayload_locationByEntityIdPlan = $record => resource_locationsPgResource.get({
   id: $record.get("result").get("entity_id")
 });
@@ -1337,11 +1335,11 @@ function LocationTagInput_entityIdApply(obj, val, info) {
 function LocationTagInput_tagApply(obj, val, info) {
   obj.set("tag", bakedInputRuntime(info.schema, info.field.type, val));
 }
-const CreateLocationPayload_locationEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_locationsPgResource, locationsUniques[0].attributes, $mutation, fieldArgs);
+const CreateLocationPayload_locationEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_locationsPgResource, locationsUniques_0_attributes, $mutation, fieldArgs);
 function LocationInput_idApply(obj, val, info) {
   obj.set("id", bakedInputRuntime(info.schema, info.field.type, val));
 }
-const CreateMeasurementPayload_measurementEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_measurementsPgResource, measurementsUniques[0].attributes, $mutation, fieldArgs);
+const CreateMeasurementPayload_measurementEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_measurementsPgResource, measurementsUniques_0_attributes, $mutation, fieldArgs);
 const CreateMeasurementPayload_userByUserIdPlan = $record => resource_usersPgResource.get({
   id: $record.get("result").get("user_id")
 });
@@ -1357,17 +1355,17 @@ function MeasurementInput_valueApply(obj, val, info) {
 function MeasurementInput_userIdApply(obj, val, info) {
   obj.set("user_id", bakedInputRuntime(info.schema, info.field.type, val));
 }
-const CreatePhotoTagPayload_photoTagEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_photo_tagsPgResource, photo_tagsUniques[0].attributes, $mutation, fieldArgs);
+const CreatePhotoTagPayload_photoTagEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_photo_tagsPgResource, photo_tagsUniques_0_attributes, $mutation, fieldArgs);
 const CreatePhotoTagPayload_photoByEntityIdPlan = $record => resource_photosPgResource.get({
   id: $record.get("result").get("entity_id")
 });
-const CreatePhotoPayload_photoEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_photosPgResource, photosUniques[0].attributes, $mutation, fieldArgs);
-const CreateProfileTagPayload_profileTagEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_profile_tagsPgResource, profile_tagsUniques[0].attributes, $mutation, fieldArgs);
+const CreatePhotoPayload_photoEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_photosPgResource, photosUniques_0_attributes, $mutation, fieldArgs);
+const CreateProfileTagPayload_profileTagEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_profile_tagsPgResource, profile_tagsUniques_0_attributes, $mutation, fieldArgs);
 const CreateProfileTagPayload_profileByEntityIdPlan = $record => resource_profilesPgResource.get({
   id: $record.get("result").get("entity_id")
 });
-const CreateProfilePayload_profileEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_profilesPgResource, profilesUniques[0].attributes, $mutation, fieldArgs);
-const CreateUserPayload_userEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_usersPgResource, usersUniques[0].attributes, $mutation, fieldArgs);
+const CreateProfilePayload_profileEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_profilesPgResource, profilesUniques_0_attributes, $mutation, fieldArgs);
+const CreateUserPayload_userEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(resource_usersPgResource, usersUniques_0_attributes, $mutation, fieldArgs);
 function UserInput_nameApply(obj, val, info) {
   obj.set("name", bakedInputRuntime(info.schema, info.field.type, val));
 }
@@ -4960,7 +4958,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of locationsUniques[0].attributes) {
+      for (const pkCol of locationsUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_locationsPgResource.get(spec);
@@ -4989,7 +4987,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of location_tagsUniques[0].attributes) {
+      for (const pkCol of location_tagsUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_location_tagsPgResource.get(spec);
@@ -5019,7 +5017,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of measurementsUniques[0].attributes) {
+      for (const pkCol of measurementsUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_measurementsPgResource.get(spec);
@@ -5058,7 +5056,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of photosUniques[0].attributes) {
+      for (const pkCol of photosUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_photosPgResource.get(spec);
@@ -5087,7 +5085,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of photo_tagsUniques[0].attributes) {
+      for (const pkCol of photo_tagsUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_photo_tagsPgResource.get(spec);
@@ -5126,7 +5124,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of profilesUniques[0].attributes) {
+      for (const pkCol of profilesUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_profilesPgResource.get(spec);
@@ -5155,7 +5153,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of profile_tagsUniques[0].attributes) {
+      for (const pkCol of profile_tagsUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_profile_tagsPgResource.get(spec);
@@ -5270,7 +5268,7 @@ export const objects = {
     },
     planType($specifier) {
       const spec = Object.create(null);
-      for (const pkCol of usersUniques[0].attributes) {
+      for (const pkCol of usersUniques_0_attributes) {
         spec[pkCol] = get2($specifier, pkCol);
       }
       return resource_usersPgResource.get(spec);
@@ -5759,7 +5757,7 @@ export const enums = {
       ID_ASC: LocationsOrderBy_ID_ASCApply,
       ID_DESC: LocationsOrderBy_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        locationsUniques[0].attributes.forEach(attributeName => {
+        locationsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -5768,7 +5766,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        locationsUniques[0].attributes.forEach(attributeName => {
+        locationsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -5785,7 +5783,7 @@ export const enums = {
       ENTITY_KIND_ASC: LocationTagsOrderBy_ENTITY_KIND_ASCApply,
       ENTITY_KIND_DESC: LocationTagsOrderBy_ENTITY_KIND_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        location_tagsUniques[0].attributes.forEach(attributeName => {
+        location_tagsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -5794,7 +5792,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        location_tagsUniques[0].attributes.forEach(attributeName => {
+        location_tagsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -5821,7 +5819,7 @@ export const enums = {
         });
       },
       PRIMARY_KEY_ASC(queryBuilder) {
-        measurementsUniques[0].attributes.forEach(attributeName => {
+        measurementsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -5830,7 +5828,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        measurementsUniques[0].attributes.forEach(attributeName => {
+        measurementsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -5843,14 +5841,12 @@ export const enums = {
           attribute: "timestamp",
           direction: "ASC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       TIMESTAMP_DESC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "timestamp",
           direction: "DESC"
         });
-        queryBuilder.setOrderIsUnique();
       },
       USER_ID_ASC(queryBuilder) {
         queryBuilder.orderBy({
@@ -5883,7 +5879,7 @@ export const enums = {
       ID_ASC: LocationsOrderBy_ID_ASCApply,
       ID_DESC: LocationsOrderBy_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        photosUniques[0].attributes.forEach(attributeName => {
+        photosUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -5892,7 +5888,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        photosUniques[0].attributes.forEach(attributeName => {
+        photosUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -5909,7 +5905,7 @@ export const enums = {
       ENTITY_KIND_ASC: LocationTagsOrderBy_ENTITY_KIND_ASCApply,
       ENTITY_KIND_DESC: LocationTagsOrderBy_ENTITY_KIND_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        photo_tagsUniques[0].attributes.forEach(attributeName => {
+        photo_tagsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -5918,7 +5914,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        photo_tagsUniques[0].attributes.forEach(attributeName => {
+        photo_tagsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -5935,7 +5931,7 @@ export const enums = {
       ID_ASC: LocationsOrderBy_ID_ASCApply,
       ID_DESC: LocationsOrderBy_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        profilesUniques[0].attributes.forEach(attributeName => {
+        profilesUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -5944,7 +5940,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        profilesUniques[0].attributes.forEach(attributeName => {
+        profilesUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -5961,7 +5957,7 @@ export const enums = {
       ENTITY_KIND_ASC: LocationTagsOrderBy_ENTITY_KIND_ASCApply,
       ENTITY_KIND_DESC: LocationTagsOrderBy_ENTITY_KIND_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
-        profile_tagsUniques[0].attributes.forEach(attributeName => {
+        profile_tagsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -5970,7 +5966,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        profile_tagsUniques[0].attributes.forEach(attributeName => {
+        profile_tagsUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
@@ -5999,7 +5995,7 @@ export const enums = {
         });
       },
       PRIMARY_KEY_ASC(queryBuilder) {
-        usersUniques[0].attributes.forEach(attributeName => {
+        usersUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "ASC"
@@ -6008,7 +6004,7 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       PRIMARY_KEY_DESC(queryBuilder) {
-        usersUniques[0].attributes.forEach(attributeName => {
+        usersUniques_0_attributes.forEach(attributeName => {
           queryBuilder.orderBy({
             attribute: attributeName,
             direction: "DESC"
