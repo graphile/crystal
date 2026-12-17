@@ -9,6 +9,7 @@ import type {
 } from "../interfaces.ts";
 import { isPojo } from "../utils.ts";
 import type { CompositeEntry, PendingBatch } from "./batchInterfaces.ts";
+import { $$cachedUndefined, PendingItem } from "./batchInterfaces.ts";
 import { BatchOptionsIndex } from "./batchOptions.ts";
 import { canonicalizeObject, canonicalizeTuple } from "./canonicalize.ts";
 import { checkExecutor } from "./checkExecutor.ts";
@@ -90,7 +91,7 @@ export function batchInMeta<
       throw new Error(`Unknown keysetEquality: '${never}'`);
     }
   }
-  const { cache, pending } = family;
+  const { cache } = family;
   /**
    * Map from the fetch promise to a list where the even (0-indexed) entries
    * are the index in the batch request, and the odd entries are the target index to
@@ -107,17 +108,19 @@ export function batchInMeta<
      */
     const entryI = entries?.[i];
     const keyset = entryI === undefined ? keysets[i] : entryI.keyset;
-    if (entryI === undefined ? cache.has(keyset) : entryI.batch === null) {
-      const existingResult = (
-        entryI === undefined ? cache.get(keyset) : entryI.result
-      ) as TResult;
-      results.push(existingResult);
+    const cached = entryI === undefined ? cache.get(keyset) : undefined;
+    /** strict mode: PendingItem?; otherwise `batch` is nullable and `index` might be -1 */
+    const request =
+      cached !== undefined && PendingItem.is(cached) ? cached : entryI;
+    if (cached !== undefined && request === undefined) {
+      const existingResult = cached === $$cachedUndefined ? undefined : cached;
+      results.push(existingResult as TResult);
+    } else if (entryI?.batch === null) {
+      results.push(entryI.result as TResult);
     } else {
       // Placeholder; we'll overwrite this once fetched
       const targetIndex = results.push(null as TResult) - 1;
 
-      /** strict mode: PendingItem?; otherwise `batch` is nullable and `index` might be -1 */
-      const request = entryI === undefined ? pending.get(keyset) : entryI;
       let batchForKey: PendingBatch<TKeyset, TResult>;
       let sourceIndex: number;
       if (request?.batch == null) {
@@ -146,7 +149,7 @@ export function batchInMeta<
         sourceIndex = index;
         if (entryI === undefined) {
           // strict mode
-          pending.set(keyset, { batch: loadBatch, index });
+          cache.set(keyset, new PendingItem(loadBatch, index));
         } else {
           // tuple/object mode
           entryI.batch = loadBatch;
